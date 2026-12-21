@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema xmlns="http://www.w3.org/2001/XMLSchema" xmlns:core="http://www.opengis.net/citygml/3.0"
+        xmlns:ex="http://example.org/ade/constructs" elementFormDefault="qualified"
+        targetNamespace="http://example.org/ade/constructs" version="0.1">
+  <import namespace="http://www.opengis.net/citygml/3.0" schemaLocation="http://schemas.opengis.net/citygml/3.0/core.xsd"/>
+  <element name="Thing" substitutionGroup="core:AbstractFeature" type="ex:ThingType"/>
+  <complexType name="ThingType">
+    <complexContent>
+      <extension base="core:AbstractFeatureType">
+        <sequence>
+          <element minOccurs="0" name="status" type="ex:StatusType"/>
+          <choice>
+            <element name="stringValue" type="string"/>
+            <sequence>
+              <element name="intValue" type="int"/>
+              <element minOccurs="0" name="uom" type="anyURI"/>
+            </sequence>
+          </choice>
+          <sequence maxOccurs="unbounded" minOccurs="0">
+            <element maxOccurs="2" name="tag" type="string"/>
+          </sequence>
+          <choice maxOccurs="unbounded">
+            <element name="a" type="string"/>
+            <element name="b" type="string"/>
+          </choice>
+          <element name="cityObject" type="core:AbstractCityObjectPropertyType"/>
+        </sequence>
+        <attribute name="flag" type="boolean"/>
+      </extension>
+    </complexContent>
+  </complexType>
+  <simpleType name="StatusType">
+    <restriction base="string">
+      <enumeration value="isOnlyHeated"/>
+      <enumeration value="unknown"/>
+    </restriction>
+  </simpleType>
+</schema>

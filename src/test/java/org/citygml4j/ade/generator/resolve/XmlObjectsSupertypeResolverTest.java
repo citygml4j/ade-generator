@@ -1,0 +1,80 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ * Copyright Claus Nagel <claus.nagel@gmail.com>
+ */
+
+package org.citygml4j.ade.generator.resolve;
+
+import org.citygml4j.ade.generator.model.CoreRef;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import javax.xml.namespace.QName;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class XmlObjectsSupertypeResolverTest {
+    private static final String CORE = "http://www.opengis.net/citygml/3.0";
+    private static final String BLDG = "http://www.opengis.net/citygml/building/3.0";
+    private static final String CON = "http://www.opengis.net/citygml/construction/3.0";
+    private static final String GML = "http://www.opengis.net/gml/3.2";
+
+    private static XmlObjectsSupertypeResolver resolver;
+
+    @BeforeAll
+    static void createResolver() throws Exception {
+        resolver = XmlObjectsSupertypeResolver.newInstance();
+    }
+
+    @Test
+    void resolvesConcreteElementsThroughBuilders() {
+        assertResolves(BLDG, "Building", "org.citygml4j.core.model.building.Building");
+        assertResolves(BLDG, "BuildingPart", "org.citygml4j.core.model.building.BuildingPart");
+        assertResolves(CON, "OtherConstruction", "org.citygml4j.core.model.construction.OtherConstruction");
+        assertResolves(CON, "RoofSurface", "org.citygml4j.core.model.construction.RoofSurface");
+        assertResolves(CORE, "Address", "org.citygml4j.core.model.core.Address");
+        assertResolves(GML, "MultiSurface", "org.xmlobjects.gml.model.geometry.aggregates.MultiSurface");
+    }
+
+    @Test
+    void resolvesAbstractElementsThroughPackages() {
+        assertResolves(CORE, "AbstractOccupiedSpace", "org.citygml4j.core.model.core.AbstractOccupiedSpace");
+        assertResolves(CORE, "AbstractCityObject", "org.citygml4j.core.model.core.AbstractCityObject");
+        assertResolves(CORE, "AbstractFeature", "org.citygml4j.core.model.core.AbstractFeature");
+        assertResolves(BLDG, "ADEOfAbstractBuilding", "org.citygml4j.core.model.building.ADEOfAbstractBuilding");
+        assertResolves(GML, "AbstractGeometry", "org.xmlobjects.gml.model.geometry.AbstractGeometry");
+        assertResolves(GML, "AbstractSurface", "org.xmlobjects.gml.model.geometry.primitives.AbstractSurface");
+    }
+
+    @Test
+    void resolvesGmlRoots() {
+        assertResolves(GML, "AbstractObject", "org.xmlobjects.gml.model.GMLObject");
+        assertResolves(GML, "AbstractGML", "org.xmlobjects.gml.model.base.AbstractGML");
+        assertResolves(GML, "AbstractFeature", "org.xmlobjects.gml.model.feature.AbstractFeature");
+    }
+
+    @Test
+    void resolvesCityGML2Elements() {
+        String core = "http://www.opengis.net/citygml/2.0";
+        String bldg = "http://www.opengis.net/citygml/building/2.0";
+        String gml = "http://www.opengis.net/gml";
+        assertResolves(bldg, "Building", "org.citygml4j.core.model.building.Building");
+        assertResolves(bldg, "_AbstractBuilding", "org.citygml4j.core.model.building.AbstractBuilding");
+        assertResolves(core, "_CityObject", "org.citygml4j.core.model.core.AbstractCityObject");
+        assertResolves(gml, "_Geometry", "org.xmlobjects.gml.model.geometry.AbstractGeometry");
+        assertResolves(gml, "_Feature", "org.xmlobjects.gml.model.feature.AbstractFeature");
+        assertEquals(Optional.empty(), resolver.resolve(new QName(core, "_Site")));
+    }
+
+    @Test
+    void doesNotResolveUnknownElements() {
+        assertEquals(Optional.empty(), resolver.resolve(new QName(BLDG, "NoSuchElement")));
+        assertEquals(Optional.empty(), resolver.resolve(new QName("http://example.org/unknown", "Building")));
+    }
+
+    private static void assertResolves(String namespace, String name, String className) {
+        assertEquals(Optional.of(new CoreRef(className)), resolver.resolve(new QName(namespace, name)),
+                namespace + " " + name);
+    }
+}

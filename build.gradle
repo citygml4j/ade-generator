@@ -7,11 +7,12 @@ description = 'Generates citygml4j ADE modules from CityGML ADE XML Schemas'
 dependencies {
     implementation project(':citygml4j-xml')
     implementation 'com.palantir.javapoet:javapoet:0.24.0'
+    implementation 'info.picocli:picocli:4.7.7'
     implementation 'tools.jackson.core:jackson-databind:3.3.0'
 }
 
 application {
-    mainClass = 'org.citygml4j.ade.generator.AdeGenerator'
+    mainClass = 'org.citygml4j.ade.generator.AdeGeneratorCommand'
 }
 
 // the generator is a tool, not public API

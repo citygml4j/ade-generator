@@ -6,7 +6,11 @@
 package org.citygml4j.ade.generator.model;
 
 public sealed interface ValueRef permits ValueRef.Simple, ValueRef.Library, ValueRef.Ade, ValueRef.Core {
-    record Simple(SimpleType type) implements ValueRef {
+    record Simple(SimpleType type, boolean list) implements ValueRef {
+
+        public Simple(SimpleType type) {
+            this(type, false);
+        }
     }
 
     record Library(String className) implements ValueRef {

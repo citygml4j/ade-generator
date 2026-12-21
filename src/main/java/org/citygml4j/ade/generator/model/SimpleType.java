@@ -12,5 +12,12 @@ public enum SimpleType {
     DOUBLE,
     DATE,
     DATE_TIME,
+    TIME,
+    DURATION,
+    G_YEAR,
+    G_YEAR_MONTH,
+    G_MONTH_DAY,
+    G_MONTH,
+    G_DAY,
     URI
 }

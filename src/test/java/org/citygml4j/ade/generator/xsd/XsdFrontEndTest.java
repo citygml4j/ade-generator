@@ -1,0 +1,209 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ * Copyright Claus Nagel <claus.nagel@gmail.com>
+ */
+
+package org.citygml4j.ade.generator.xsd;
+
+import org.citygml4j.ade.generator.model.*;
+import org.citygml4j.ade.generator.report.Report;
+import org.citygml4j.ade.generator.resolve.SupertypeResolver;
+import org.citygml4j.ade.generator.resolve.XmlObjectsSupertypeResolver;
+import org.citygml4j.core.model.CityGMLVersion;
+import org.junit.jupiter.api.Test;
+
+import javax.xml.namespace.QName;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.citygml4j.ade.generator.xsd.TestADESchemaTest.TESTADE_NAMESPACE;
+import static org.citygml4j.ade.generator.xsd.TestADESchemaTest.testADESchema;
+import static org.junit.jupiter.api.Assertions.*;
+
+class XsdFrontEndTest {
+    private static final String CORE = "http://www.opengis.net/citygml/3.0";
+    private static final String BLDG = "http://www.opengis.net/citygml/building/3.0";
+    private static final String CON = "http://www.opengis.net/citygml/construction/3.0";
+    private static final String GML = "http://www.opengis.net/gml/3.2";
+    private static final String CONSTRUCTS = "http://example.org/ade/constructs";
+
+    private static final Map<QName, String> CORE_CLASSES = Map.of(
+            new QName(CORE, "AbstractOccupiedSpace"), "org.citygml4j.core.model.core.AbstractOccupiedSpace",
+            new QName(CORE, "AbstractFeature"), "org.citygml4j.core.model.core.AbstractFeature",
+            new QName(CORE, "Address"), "org.citygml4j.core.model.core.Address",
+            new QName(BLDG, "ADEOfAbstractBuilding"), "org.citygml4j.core.model.building.ADEOfAbstractBuilding",
+            new QName(BLDG, "Building"), "org.citygml4j.core.model.building.Building",
+            new QName(BLDG, "BuildingPart"), "org.citygml4j.core.model.building.BuildingPart",
+            new QName(CON, "OtherConstruction"), "org.citygml4j.core.model.construction.OtherConstruction",
+            new QName(CON, "RoofSurface"), "org.citygml4j.core.model.construction.RoofSurface",
+            new QName(GML, "AbstractObject"), "org.xmlobjects.gml.model.GMLObject",
+            new QName(GML, "AbstractGML"), "org.xmlobjects.gml.model.base.AbstractGML");
+
+    private static final SupertypeResolver<QName> RESOLVER =
+            name -> Optional.ofNullable(CORE_CLASSES.get(name)).map(CoreRef::new);
+
+    @Test
+    void readsTestADE() throws Exception {
+        Report report = new Report();
+        AdeModel model = new XsdFrontEnd(XmlObjectsSupertypeResolver.newInstance(), report).read(testADESchema(), "TestADE");
+
+        assertEquals(List.of(), report.getEntries());
+        assertEquals("TestADE", model.name());
+        assertEquals("2.0", model.version());
+        assertEquals(CityGMLVersion.v3_0, model.cityGMLVersion());
+        assertEquals(1, model.namespaces().size());
+
+        AdeNamespace namespace = model.namespaces().get(0);
+        assertEquals(TESTADE_NAMESPACE, namespace.uri());
+        assertEquals("test", namespace.prefix());
+        assertEquals(testADESchema().toUri(), namespace.source());
+        assertEquals(List.of("AbstractBuildingUnderground", "BuildingProperties", "BuildingUnderground",
+                        "BuildingUndergroundPart", "ElectricalAppliance", "EnergyPerformanceCertification", "Facility",
+                        "IndustrialBuilding", "IndustrialBuildingPart", "LightingFacility", "MovingConstruction",
+                        "SolarRoofSurface"),
+                namespace.types().stream().map(TypeDef::name).toList());
+
+        ObjectType underground = objectType(namespace, "AbstractBuildingUnderground");
+        assertTrue(underground.isAbstract());
+        assertEquals(core("core.AbstractOccupiedSpace"), underground.supertype());
+        assertEquals(List.of(
+                property("class", 0, 1, gml("basictypes.Code"), Association.NONE, new QName(GML, "CodeType")),
+                property("usage", 0, -1, gml("basictypes.Code"), Association.NONE, new QName(GML, "CodeType")),
+                property("energyPerformanceCertification", 0, -1, ade("EnergyPerformanceCertification"),
+                        Association.INLINE, test("EnergyPerformanceCertificationPropertyType")),
+                property("lod0GenericGeometry", 0, 1,
+                        new ValueRef.Core(new CoreRef("org.xmlobjects.gml.model.geometry.AbstractGeometry")),
+                        Association.BY_VALUE_OR_REFERENCE,
+                        new QName(GML, "GeometryPropertyType")),
+                property("address", 0, -1, new ValueRef.Core(core("core.Address")),
+                        Association.BY_VALUE_OR_REFERENCE, new QName(CORE, "AddressPropertyType")),
+                property("equippedWith", 0, -1, ade("Facility"), Association.BY_VALUE_OR_REFERENCE, null),
+                property("function", 0, -1, gml("basictypes.Code"), Association.NONE, new QName(GML, "CodeType"))),
+                underground.properties());
+        assertEquals(List.of(new TypeEncoding.Xml(test("AbstractBuildingUnderground"),
+                        test("AbstractBuildingUndergroundType"), new QName(CORE, "AbstractOccupiedSpace"))),
+                underground.encodings());
+
+        HookType hook = assertInstanceOf(HookType.class, type(namespace, "BuildingProperties"));
+        assertEquals(core("building.ADEOfAbstractBuilding"), hook.target());
+        assertEquals(List.of(
+                property("ownerName", 0, 1, new ValueRef.Simple(SimpleType.STRING), Association.NONE,
+                        new QName("http://www.w3.org/2001/XMLSchema", "string")),
+                property("energyPerformanceCertification", 1, 1, ade("EnergyPerformanceCertification"),
+                        Association.INLINE, test("EnergyPerformanceCertificationPropertyType")),
+                property("buildingUnderground", 0, -1, ade("BuildingUnderground"), Association.FEATURE, null),
+                property("floorArea", 0, 1, gml("measures.Area"), Association.NONE, new QName(GML, "AreaType"))),
+                hook.properties());
+
+        ObjectType building = objectType(namespace, "BuildingUnderground");
+        assertFalse(building.isAbstract());
+        assertEquals(new AdeRef(TESTADE_NAMESPACE, "AbstractBuildingUnderground"), building.supertype());
+        assertEquals(List.of(property("consistsOf", 0, -1, ade("BuildingUndergroundPart"), Association.FEATURE,
+                null)), building.properties());
+
+        assertEquals(List.of(), objectType(namespace, "BuildingUndergroundPart").properties());
+        assertEquals(new AdeRef(TESTADE_NAMESPACE, "Facility"),
+                objectType(namespace, "ElectricalAppliance").supertype());
+        assertEquals(new AdeRef(TESTADE_NAMESPACE, "Facility"),
+                objectType(namespace, "LightingFacility").supertype());
+
+        ObjectType certification = objectType(namespace, "EnergyPerformanceCertification");
+        assertEquals(new CoreRef("org.xmlobjects.gml.model.GMLObject"), certification.supertype());
+        assertEquals(List.of(new Multiplicity(1, -1), new Multiplicity(1, 1)),
+                certification.properties().stream().map(PropertyDef::multiplicity).toList());
+
+        ObjectType facility = objectType(namespace, "Facility");
+        assertEquals(new CoreRef("org.xmlobjects.gml.model.base.AbstractGML"), facility.supertype());
+        assertEquals(List.of(property("electricalPower", 1, 1, gml("basictypes.Measure"), Association.NONE,
+                new QName(GML, "MeasureType"))), facility.properties());
+
+        ObjectType industrialBuilding = objectType(namespace, "IndustrialBuilding");
+        assertEquals(core("building.Building"), industrialBuilding.supertype());
+        assertEquals(List.of(new TypeEncoding.Xml(test("IndustrialBuilding"), test("IndustrialBuildingType"),
+                new QName(BLDG, "Building"))), industrialBuilding.encodings());
+        assertEquals(core("building.BuildingPart"), objectType(namespace, "IndustrialBuildingPart").supertype());
+
+        ObjectType construction = objectType(namespace, "MovingConstruction");
+        assertEquals(core("construction.OtherConstruction"), construction.supertype());
+        assertEquals(List.of("remark", "coveredBy"),
+                construction.properties().stream().map(PropertyDef::name).toList());
+        assertEquals(new PropertyDef("coveredBy", new Multiplicity(0, -1), ade("SolarRoofSurface"),
+                        Association.FEATURE, null, null, List.of(new PropertyEncoding.Xml(test("coveredBy"), null))),
+                construction.properties().get(1));
+        assertEquals(core("construction.RoofSurface"), objectType(namespace, "SolarRoofSurface").supertype());
+    }
+
+    @Test
+    void readsChoicesAndEnumerations() throws Exception {
+        Report report = new Report();
+        AdeModel model = new XsdFrontEnd(RESOLVER, report)
+                .read(Path.of(getClass().getResource("constructs.xsd").toURI()), "Constructs");
+
+        assertEquals("0.1", model.version());
+        AdeNamespace namespace = model.namespaces().get(0);
+        assertEquals("ex", namespace.prefix());
+
+        EnumType status = assertInstanceOf(EnumType.class, type(namespace, "Status"));
+        assertEquals(List.of("isOnlyHeated", "unknown"), status.values());
+
+        ObjectType thing = objectType(namespace, "Thing");
+        assertEquals(core("core.AbstractFeature"), thing.supertype());
+
+        ChoiceGroup first = new ChoiceGroup("choice1", 0);
+        ChoiceGroup second = new ChoiceGroup("choice1", 1);
+        assertEquals(List.of("status", "stringValue", "intValue", "uom", "tag"),
+                thing.properties().stream().map(PropertyDef::name).toList());
+        assertEquals(new ValueRef.Ade(new AdeRef(CONSTRUCTS, "Status")), thing.properties().get(0).value());
+        assertEquals(List.of(new Multiplicity(0, 1), new Multiplicity(0, 1), new Multiplicity(0, 1),
+                        new Multiplicity(0, 1), new Multiplicity(0, -1)),
+                thing.properties().stream().map(PropertyDef::multiplicity).toList());
+        assertEquals(java.util.Arrays.asList(null, first, second, second, null),
+                thing.properties().stream().map(PropertyDef::choice).toList());
+        assertEquals(new ValueRef.Simple(SimpleType.INTEGER), thing.properties().get(2).value());
+        assertEquals(new ValueRef.Simple(SimpleType.URI), thing.properties().get(3).value());
+
+        assertEquals(List.of(
+                        new Report.Entry(Report.Level.WARNING, "ex:ThingType",
+                                "XML attributes are not supported and are skipped."),
+                        new Report.Entry(Report.Level.ERROR, "ex:ThingType",
+                                "Repeating choices are not supported."),
+                        new Report.Entry(Report.Level.ERROR, "ex:ThingType/cityObject",
+                                "Failed to resolve core:AbstractCityObject to a citygml4j class.")),
+                report.getEntries());
+    }
+
+    private static TypeDef type(AdeNamespace namespace, String name) {
+        return namespace.types().stream()
+                .filter(type -> type.name().equals(name))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("No type " + name + "."));
+    }
+
+    private static ObjectType objectType(AdeNamespace namespace, String name) {
+        return assertInstanceOf(ObjectType.class, type(namespace, name));
+    }
+
+    private static PropertyDef property(String name, int min, int max, ValueRef value, Association association,
+                                        QName type) {
+        return new PropertyDef(name, new Multiplicity(min, max), value, association, null, null,
+                List.of(new PropertyEncoding.Xml(test(name), type)));
+    }
+
+    private static CoreRef core(String className) {
+        return new CoreRef("org.citygml4j.core.model." + className);
+    }
+
+    private static ValueRef gml(String className) {
+        return new ValueRef.Library("org.xmlobjects.gml.model." + className);
+    }
+
+    private static ValueRef ade(String name) {
+        return new ValueRef.Ade(new AdeRef(TESTADE_NAMESPACE, name));
+    }
+
+    private static QName test(String name) {
+        return new QName(TESTADE_NAMESPACE, name);
+    }
+}

@@ -1,0 +1,534 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ * Copyright Claus Nagel <claus.nagel@gmail.com>
+ */
+
+package org.citygml4j.ade.generator.xsd;
+
+import com.sun.xml.xsom.*;
+import org.citygml4j.ade.generator.model.*;
+import org.citygml4j.ade.generator.report.Report;
+import org.citygml4j.ade.generator.resolve.SupertypeResolver;
+import org.citygml4j.core.model.CityGMLVersion;
+import org.citygml4j.xml.schema.CityGMLSchemaHandler;
+import org.xmlobjects.schema.SchemaHandlerException;
+
+import javax.xml.XMLConstants;
+import javax.xml.namespace.QName;
+import java.net.URI;
+import java.nio.file.Path;
+import java.util.*;
+import java.util.stream.Collectors;
+
+public class XsdFrontEnd {
+    private static final String CITYGML_3 = "http://www.opengis.net/citygml/3.0";
+    private static final String CITYGML_2 = "http://www.opengis.net/citygml/2.0";
+    private static final String CITYGML_NAMESPACE_PREFIX = "http://www.opengis.net/citygml/";
+    private static final QName GML_ABSTRACT_OBJECT = new QName(ValueTypes.GML, "AbstractObject");
+    private static final QName GML_3_1_OBJECT = new QName(ValueTypes.GML_3_1, "_Object");
+    private static final String GML_FEATURE_MEMBER = "AbstractFeatureMemberType";
+    private static final String GML_ASSOCIATION_ATTRIBUTES = "AssociationAttributeGroup";
+    private static final String HOOK_PREFIX_3 = "ADEOf";
+    private static final String HOOK_PREFIX_2 = "_GenericApplicationPropertyOf";
+
+    private final SupertypeResolver<QName> resolver;
+    private final Report report;
+
+    private XSSchemaSet schemaSet;
+    private CityGMLVersion version;
+    private final Set<String> adeNamespaces = new LinkedHashSet<>();
+    private final Map<String, String> prefixes = new HashMap<>();
+    private final Map<XSType, List<XSElementDecl>> elementsByType = new HashMap<>();
+
+    private enum Kind {
+        OBJECT,
+        HOOK,
+        PROPERTY,
+        DATA
+    }
+
+    private record Target(XSElementDecl element, Association association) {
+    }
+
+    private record Value(ValueRef ref, Association association) {
+    }
+
+    private static class Context {
+        final String subject;
+        int choices;
+
+        Context(String subject) {
+            this.subject = subject;
+        }
+    }
+
+    public XsdFrontEnd(SupertypeResolver<QName> resolver, Report report) {
+        this.resolver = Objects.requireNonNull(resolver, "The supertype resolver must not be null.");
+        this.report = Objects.requireNonNull(report, "The report must not be null.");
+    }
+
+    public AdeModel read(Path schemaFile, String adeName) throws SchemaHandlerException {
+        CityGMLSchemaHandler handler = CityGMLSchemaHandler.newInstance();
+        Set<String> knownNamespaces = Set.copyOf(handler.getTargetNamespaces());
+        handler.parseSchema(schemaFile);
+
+        SchemaHeader header = SchemaHeader.read(schemaFile.toUri());
+        schemaSet = handler.getSchemaSet(header.targetNamespace());
+        if (schemaSet == null) {
+            throw new SchemaHandlerException("No schema found for the target namespace " +
+                    header.targetNamespace() + ".");
+        }
+
+        if (schemaSet.getSchema(CITYGML_3) != null) {
+            version = CityGMLVersion.v3_0;
+        } else if (schemaSet.getSchema(CITYGML_2) != null) {
+            version = CityGMLVersion.v2_0;
+            report.error(header.targetNamespace(), "CityGML 2.0 ADEs are not supported yet.");
+        } else {
+            throw new SchemaHandlerException("The schema " + schemaFile + " does not import CityGML 2.0 or 3.0.");
+        }
+
+        adeNamespaces.clear();
+        adeNamespaces.add(header.targetNamespace());
+        schemaSet.getSchemas().stream()
+                .map(XSSchema::getTargetNamespace)
+                .filter(namespace -> !knownNamespaces.contains(namespace)
+                        && !XMLConstants.W3C_XML_SCHEMA_NS_URI.equals(namespace)
+                        && !XMLConstants.XML_NS_URI.equals(namespace))
+                .sorted()
+                .forEach(namespace -> {
+                    if (usesGmlOrCityGML(schemaSet.getSchema(namespace))) {
+                        adeNamespaces.add(namespace);
+                    } else {
+                        report.note(namespace, "Not treated as ADE namespace because it does not use " +
+                                "GML or CityGML types.");
+                    }
+                });
+
+        elementsByType.clear();
+        schemaSet.iterateElementDecls().forEachRemaining(element -> {
+            if (!isHook2(element)) {
+                elementsByType.computeIfAbsent(element.getType(), k -> new ArrayList<>()).add(element);
+            }
+        });
+
+        prefixes.clear();
+        List<AdeNamespace> namespaces = new ArrayList<>();
+        for (String namespace : adeNamespaces) {
+            XSSchema schema = schemaSet.getSchema(namespace);
+            URI source = namespace.equals(header.targetNamespace()) ?
+                    schemaFile.toUri() :
+                    URI.create(schema.getLocator().getSystemId());
+            SchemaHeader schemaHeader = source.equals(schemaFile.toUri()) ? header : SchemaHeader.read(source);
+            schemaHeader.prefixes().forEach(prefixes::putIfAbsent);
+
+            String prefix = schemaHeader.prefixes().get(namespace);
+            if (prefix == null) {
+                report.warning(namespace, "The schema declares no prefix for its target namespace.");
+            }
+
+            namespaces.add(new AdeNamespace(namespace, prefix, source, readTypes(schema)));
+        }
+
+        return new AdeModel(adeName, header.version(), version, namespaces);
+    }
+
+    private List<TypeDef> readTypes(XSSchema schema) {
+        for (XSElementDecl element : schema.getElementDecls().values()) {
+            if (isHook2(element)) {
+                report.error(name(element), "CityGML 2.0 hook elements are not supported yet.");
+                // map the value anyway to report unsupported value types
+                value(element.getType(), name(element));
+            } else if (element.getType().isLocal()) {
+                report.error(name(element), "Elements with an anonymous type are not supported.");
+            }
+        }
+
+        List<XSType> types = new ArrayList<>();
+        types.addAll(schema.getComplexTypes().values());
+        types.addAll(schema.getSimpleTypes().values());
+        types.sort(Comparator.comparing((XSType type) -> type.getLocator().getSystemId())
+                .thenComparingInt(type -> type.getLocator().getLineNumber()));
+
+        List<TypeDef> typeDefs = new ArrayList<>();
+        for (XSType type : types) {
+            TypeDef typeDef = type.isComplexType() ?
+                    readComplexType(type.asComplexType()) :
+                    readSimpleType(type.asSimpleType());
+            if (typeDef != null) {
+                typeDefs.add(typeDef);
+            }
+        }
+
+        return typeDefs;
+    }
+
+    private TypeDef readComplexType(XSComplexType type) {
+        Kind kind = kind(type);
+        if (kind == Kind.PROPERTY) {
+            return null;
+        }
+
+        String subject = name(type);
+        if (type.getContentType().asSimpleType() != null) {
+            report.error(subject, "Complex types with simple content are not supported.");
+            return null;
+        } else if (type.getBaseType() != schemaSet.getAnyType() && type.getDerivationMethod() != XSType.EXTENSION) {
+            report.error(subject, "Complex types derived by restriction are not supported.");
+            return null;
+        }
+
+        if (!type.getDeclaredAttributeUses().isEmpty() || !type.getAttGroups().isEmpty()) {
+            report.warning(subject, "XML attributes are not supported and are skipped.");
+        }
+
+        XSElementDecl element = element(type);
+        List<TypeEncoding> encodings = List.of(new TypeEncoding.Xml(
+                element != null ? qName(element) : null,
+                qName(type),
+                element != null && element.getSubstAffiliation() != null ?
+                        qName(element.getSubstAffiliation()) :
+                        null));
+
+        List<PropertyDef> properties = readProperties(type, subject);
+        if (kind == Kind.HOOK) {
+            CoreRef target = resolveCore(element(type.getBaseType()), subject);
+            return new HookType(typeDefName(type), target, properties, encodings);
+        } else {
+            return new ObjectType(typeDefName(type), type.isAbstract(), supertype(type, subject), properties,
+                    encodings);
+        }
+    }
+
+    private TypeDef readSimpleType(XSSimpleType type) {
+        if (!isEnumeration(type)) {
+            return null;
+        }
+
+        List<String> values = type.asRestriction().getDeclaredFacets(XSFacet.FACET_ENUMERATION).stream()
+                .map(facet -> facet.getValue().value)
+                .toList();
+
+        return new EnumType(typeDefName(type), values, List.of(new TypeEncoding.Xml(null, qName(type), null)));
+    }
+
+    private SuperRef supertype(XSComplexType type, String subject) {
+        XSType base = type.getBaseType();
+        if (base == schemaSet.getAnyType()) {
+            return resolveCore(version == CityGMLVersion.v2_0 ? GML_3_1_OBJECT : GML_ABSTRACT_OBJECT, subject);
+        } else if (isAde(base)) {
+            return new AdeRef(base.getTargetNamespace(), typeDefName(base));
+        } else {
+            return resolveCore(element(base), subject);
+        }
+    }
+
+    private CoreRef resolveCore(XSElementDecl element, String subject) {
+        if (element == null) {
+            report.error(subject, "The supertype has no unique global element.");
+            return null;
+        }
+
+        return resolveCore(qName(element), subject);
+    }
+
+    private CoreRef resolveCore(QName element, String subject) {
+        Optional<CoreRef> ref = resolver.resolve(element);
+        if (ref.isEmpty()) {
+            report.error(subject, "Failed to resolve " + name(element) + " to a citygml4j class.");
+        }
+
+        return ref.orElse(null);
+    }
+
+    private List<PropertyDef> readProperties(XSComplexType type, String subject) {
+        XSContentType content = type.getBaseType() == schemaSet.getAnyType() ?
+                type.getContentType() :
+                type.getExplicitContent();
+
+        List<PropertyDef> properties = new ArrayList<>();
+        if (content != null && content.asParticle() != null) {
+            collect(content.asParticle(), 1, 1, null, new Context(subject), properties);
+        }
+
+        return properties;
+    }
+
+    private void collect(XSParticle particle, int min, int max, ChoiceGroup choice, Context context,
+                         List<PropertyDef> properties) {
+        min = min * particle.getMinOccurs().intValue();
+        max = multiply(max, particle.getMaxOccurs().intValue());
+
+        XSTerm term = particle.getTerm();
+        if (term.isElementDecl()) {
+            PropertyDef property = readProperty(term.asElementDecl(), new Multiplicity(min, max), choice, context);
+            if (property != null) {
+                properties.add(property);
+            }
+        } else if (term.isModelGroupDecl()) {
+            collect(term.asModelGroupDecl().getModelGroup(), min, max, choice, context, properties);
+        } else if (term.isModelGroup()) {
+            collect(term.asModelGroup(), min, max, choice, context, properties);
+        } else {
+            report.warning(context.subject, "Wildcards are not supported and are skipped.");
+        }
+    }
+
+    private void collect(XSModelGroup group, int min, int max, ChoiceGroup choice, Context context,
+                         List<PropertyDef> properties) {
+        if (group.getCompositor() == XSModelGroup.Compositor.CHOICE && group.getSize() > 1) {
+            if (choice != null) {
+                report.error(context.subject, "Nested choices are not supported.");
+            } else if (max == Multiplicity.UNBOUNDED || max > 1) {
+                report.error(context.subject, "Repeating choices are not supported.");
+            } else {
+                String id = "choice" + (++context.choices);
+                for (int i = 0; i < group.getSize(); i++) {
+                    collect(group.getChild(i), 0, max, new ChoiceGroup(id, i), context, properties);
+                }
+            }
+        } else {
+            for (XSParticle child : group.getChildren()) {
+                collect(child, min, max, choice, context, properties);
+            }
+        }
+    }
+
+    private PropertyDef readProperty(XSElementDecl element, Multiplicity multiplicity, ChoiceGroup choice,
+                                     Context context) {
+        String subject = context.subject + "/" + element.getName();
+        if (element.isGlobal()) {
+            report.error(subject, "Element references in object types are not supported.");
+            return null;
+        }
+
+        XSType type = element.getType();
+        Value value = value(type, subject);
+        return value != null ?
+                new PropertyDef(element.getName(), multiplicity, value.ref(), value.association(), choice, null,
+                        List.of(new PropertyEncoding.Xml(qName(element), type.isLocal() ? null : qName(type)))) :
+                null;
+    }
+
+    private Value value(XSType type, String subject) {
+        if (type == schemaSet.getAnyType()) {
+            report.error(subject, "Properties of type anyType are not supported.");
+            return null;
+        } else if (!type.isLocal() && ValueTypes.library(qName(type)) != null) {
+            return new Value(ValueTypes.library(qName(type)), Association.NONE);
+        } else if (!type.isLocal() && ValueTypes.unsupported(qName(type)) != null) {
+            report.error(subject, "The type " + name(type) + " is not supported: " +
+                    ValueTypes.unsupported(qName(type)) + ".");
+            return null;
+        } else if (type.isSimpleType()) {
+            ValueRef ref = simpleValue(type.asSimpleType(), subject);
+            return ref != null ? new Value(ref, Association.NONE) : null;
+        }
+
+        XSComplexType complexType = type.asComplexType();
+        Kind kind = type.isLocal() || !isAde(type) ? Kind.PROPERTY : kind(complexType);
+        switch (kind) {
+            case OBJECT, DATA -> {
+                return new Value(new ValueRef.Ade(new AdeRef(type.getTargetNamespace(), typeDefName(type))),
+                        Association.NONE);
+            }
+            case HOOK -> {
+                report.error(subject, "Properties holding hook types are not supported.");
+                return null;
+            }
+            default -> {
+                Target target = target(complexType);
+                if (target == null) {
+                    report.error(subject, "The " + (type.isLocal() ? "anonymous property type" :
+                            "property type " + name(type)) + " is not supported.");
+                    return null;
+                }
+
+                ValueRef ref = targetValue(target.element(), subject);
+                return ref != null ? new Value(ref, target.association()) : null;
+            }
+        }
+    }
+
+    private ValueRef targetValue(XSElementDecl element, String subject) {
+        if (isAde(element)) {
+            return new ValueRef.Ade(new AdeRef(element.getTargetNamespace(), typeDefName(element.getType())));
+        } else {
+            CoreRef ref = resolveCore(qName(element), subject);
+            return ref != null ? new ValueRef.Core(ref) : null;
+        }
+    }
+
+    private ValueRef simpleValue(XSSimpleType type, String subject) {
+        if (isEnumeration(type)) {
+            if (type.isLocal() || !isAde(type)) {
+                report.error(subject, "Enumerations without a global name in the ADE namespace are not supported.");
+                return null;
+            }
+
+            return new ValueRef.Ade(new AdeRef(type.getTargetNamespace(), typeDefName(type)));
+        }
+
+        for (XSSimpleType current = type; current != null; current = current.getSimpleBaseType()) {
+            if (current.isList()) {
+                SimpleType itemType = builtin(current.asList().getItemType());
+                if (itemType != null) {
+                    return new ValueRef.Simple(itemType, true);
+                }
+
+                break;
+            } else if (current.isUnion()) {
+                return new ValueRef.Simple(SimpleType.STRING);
+            } else if (current == schemaSet.getAnySimpleType()) {
+                break;
+            } else if (current.isGlobal() && ValueTypes.builtin(qName(current)) != null) {
+                return new ValueRef.Simple(ValueTypes.builtin(qName(current)));
+            }
+        }
+
+        report.error(subject, "The simple type " + (type.isLocal() ? "" : name(type) + " ") + "is not supported.");
+        return null;
+    }
+
+    private SimpleType builtin(XSSimpleType type) {
+        for (XSSimpleType current = type; current != null && current.isRestriction();
+             current = current.getSimpleBaseType()) {
+            if (current.isGlobal() && ValueTypes.builtin(qName(current)) != null) {
+                return ValueTypes.builtin(qName(current));
+            } else if (current == schemaSet.getAnySimpleType()) {
+                break;
+            }
+        }
+
+        return null;
+    }
+
+    private Kind kind(XSComplexType type) {
+        if (elementsByType.containsKey(type)) {
+            XSType base = type.getBaseType();
+            return !isAde(base) && base.getName() != null && base.getName().startsWith(HOOK_PREFIX_3) ?
+                    Kind.HOOK :
+                    Kind.OBJECT;
+        } else {
+            return target(type) != null ? Kind.PROPERTY : Kind.DATA;
+        }
+    }
+
+    private Target target(XSComplexType type) {
+        XSContentType content = type.getDerivationMethod() == XSType.EXTENSION ?
+                type.getExplicitContent() :
+                type.getContentType();
+        XSElementDecl element = content != null && content.asParticle() != null ?
+                singleElement(content.asParticle()) :
+                null;
+        if (element == null) {
+            return null;
+        }
+
+        Association association = Association.INLINE;
+        for (XSType current = type; current != schemaSet.getAnyType(); current = current.getBaseType()) {
+            if (isGml(current, GML_FEATURE_MEMBER)) {
+                association = Association.FEATURE;
+                break;
+            } else if (current.asComplexType().getAttGroups().stream()
+                    .anyMatch(group -> isGml(group, GML_ASSOCIATION_ATTRIBUTES))) {
+                association = Association.BY_VALUE_OR_REFERENCE;
+            }
+        }
+
+        return new Target(element, association);
+    }
+
+    private XSElementDecl singleElement(XSParticle particle) {
+        XSTerm term = particle.getTerm();
+        if (term.isElementDecl()) {
+            return term.asElementDecl().isGlobal() ? term.asElementDecl() : null;
+        }
+
+        XSModelGroup group = term.isModelGroupDecl() ? term.asModelGroupDecl().getModelGroup() : term.asModelGroup();
+        return group != null && group.getSize() == 1 ? singleElement(group.getChild(0)) : null;
+    }
+
+    private XSElementDecl element(XSType type) {
+        List<XSElementDecl> elements = elementsByType.get(type);
+        return elements != null && elements.size() == 1 ? elements.get(0) : null;
+    }
+
+    private String typeDefName(XSType type) {
+        List<XSElementDecl> elements = elementsByType.get(type);
+        if (elements != null && !elements.isEmpty()) {
+            if (elements.size() > 1) {
+                report.warning(name(type), "The type is used by several elements: " + elements.stream()
+                        .map(this::name)
+                        .collect(Collectors.joining(", ")) + ". Using the first one.");
+            }
+
+            return elements.get(0).getName();
+        }
+
+        String name = type.getName();
+        return name.endsWith("Type") && name.length() > 4 ? name.substring(0, name.length() - 4) : name;
+    }
+
+    private boolean isEnumeration(XSSimpleType type) {
+        return type.isRestriction()
+                && !type.asRestriction().getDeclaredFacets(XSFacet.FACET_ENUMERATION).isEmpty();
+    }
+
+    private boolean usesGmlOrCityGML(XSSchema schema) {
+        return schema.getComplexTypes().values().stream()
+                .anyMatch(type -> isGmlOrCityGML(type.getBaseType()))
+                || schema.getElementDecls().values().stream()
+                .anyMatch(element -> isGmlOrCityGML(element.getSubstAffiliation())
+                        || isGmlOrCityGML(element.getType()));
+    }
+
+    private boolean isGmlOrCityGML(XSDeclaration declaration) {
+        if (declaration == null) {
+            return false;
+        }
+
+        String namespace = declaration.getTargetNamespace();
+        return ValueTypes.GML.equals(namespace)
+                || ValueTypes.GML_3_1.equals(namespace)
+                || namespace.startsWith(CITYGML_NAMESPACE_PREFIX);
+    }
+
+    private boolean isHook2(XSElementDecl element) {
+        XSElementDecl head = element.getSubstAffiliation();
+        return head != null && head.getName().startsWith(HOOK_PREFIX_2);
+    }
+
+    private boolean isAde(XSDeclaration declaration) {
+        return adeNamespaces.contains(declaration.getTargetNamespace());
+    }
+
+    private boolean isGml(XSDeclaration declaration, String name) {
+        return (ValueTypes.GML.equals(declaration.getTargetNamespace())
+                || ValueTypes.GML_3_1.equals(declaration.getTargetNamespace()))
+                && name.equals(declaration.getName());
+    }
+
+    private QName qName(XSDeclaration declaration) {
+        return new QName(declaration.getTargetNamespace(), declaration.getName());
+    }
+
+    private String name(XSDeclaration declaration) {
+        return name(qName(declaration));
+    }
+
+    private String name(QName name) {
+        String prefix = prefixes.get(name.getNamespaceURI());
+        return prefix != null ? prefix + ":" + name.getLocalPart() : name.toString();
+    }
+
+    private static int multiply(int a, int b) {
+        if (a == 0 || b == 0) {
+            return 0;
+        } else if (a == Multiplicity.UNBOUNDED || b == Multiplicity.UNBOUNDED) {
+            return Multiplicity.UNBOUNDED;
+        } else {
+            return a * b;
+        }
+    }
+}
