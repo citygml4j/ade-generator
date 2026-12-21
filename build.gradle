@@ -1,0 +1,24 @@
+plugins {
+    id 'application'
+}
+
+description = 'Generates citygml4j ADE modules from CityGML ADE XML Schemas'
+
+dependencies {
+    implementation project(':citygml4j-xml')
+    implementation 'com.palantir.javapoet:javapoet:0.24.0'
+    implementation 'tools.jackson.core:jackson-databind:3.3.0'
+}
+
+application {
+    mainClass = 'org.citygml4j.ade.generator.AdeGenerator'
+}
+
+// the generator is a tool, not public API
+tasks.named('javadoc') {
+    enabled = false
+}
+
+tasks.named('test') {
+    systemProperty 'citygml4j.samples.dir', project(':citygml4j-samples').projectDir.absolutePath
+}

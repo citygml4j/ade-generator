@@ -1,0 +1,20 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ * Copyright Claus Nagel <claus.nagel@gmail.com>
+ */
+
+package org.citygml4j.ade.generator.model;
+
+public sealed interface ValueRef permits ValueRef.Simple, ValueRef.Library, ValueRef.Ade, ValueRef.Core {
+    record Simple(SimpleType type) implements ValueRef {
+    }
+
+    record Library(String className) implements ValueRef {
+    }
+
+    record Ade(AdeRef type) implements ValueRef {
+    }
+
+    record Core(CoreRef type) implements ValueRef {
+    }
+}

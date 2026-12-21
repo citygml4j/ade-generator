@@ -224,6 +224,32 @@ but has no override. As a result, `TestADEWalker.visit(MovingConstruction)` is n
 `coveredBy` solar roof surfaces are not walked. This was found by reading the code; it has not been confirmed
 by running it.
 
+## ADE walker: generated
+
+Decided: the generator emits an `ADEWalker` subclass, although walking would work without one.
+
+`ObjectWalker.visit(ADEObject)` has a reflection default, like envelope and geometry info. If no walker has a
+`visit` method for an ADE class, it calls the `visit` method of the nearest superclass and then walks all fields
+of the ADE classes below it (`ADEWalkerHelper.visitFields`). The default is not enough for users who write their
+own algorithm, though. The documented pattern (`processing_citygml/ADEObjectWalker.java` in the samples) is to
+subclass the ADE walker, override `visit(BuildingUnderground)`, and call `super.visit(...)` to continue walking.
+A user could also declare `visit(BuildingUnderground)` in an `ObjectWalker` subclass, but once such a method
+exists, the field walk is skipped for that class, and `visitFields` is package-private, so there is nothing to
+call to continue. The generated walker provides that continuation.
+
+Rules:
+
+1. One `visit(X)` method per ADE class: abstract and concrete object types, and hook types such as
+   `BuildingProperties`.
+2. Each method first walks the supertype: `visit((AbstractBuildingUnderground) x)` for an ADE supertype,
+   `walker.visit((AbstractOccupiedSpace) x)` for a core supertype.
+3. It then walks every property declared by that class that can hold objects: properties, geometries and
+   nested ADE objects. Simple values (`String`, numbers, enums) are skipped.
+
+Walking therefore gives the same result whether the generated walker is loaded or not. The hand-written
+`TestADEWalker` walks less than the reflection default: it skips `lod0GenericGeometry` and
+`energyPerformanceCertifications`. The generated walker walks them.
+
 ## Proposed approach
 
 A separate module, usable as a CLI, using JavaPoet with an optional mapping file for overrides. It generates
@@ -236,6 +262,93 @@ once (see question 1), so a Gradle plugin is not needed. Milestones that each pr
 3. Run Noise ADE (the smallest real one), then Energy ADE 3.0, i-UR and 3CIM as stress tests. Energy ADE 3.0
    comes with 20 `.gml` test datasets in `C:\devel\vcs\Energy_ADE\test_data` and `FME\input_citygml`
    (for example `Alderaan_Energy_ADE_All.gml`), which can be used for round-trip tests.
+
+## Milestone 1 design
+
+Agreed 2026-12-21.
+
+### Module
+
+Gradle module `citygml4j-ade-generator`, a CLI tool (`application` plugin), not published. Dependencies:
+`citygml4j-xml` (XSOM, `CityGMLSchemaHandler`, adapters, `XMLObjects` registry), Palantir JavaPoet, and Jackson for
+the optional JSON mapping file. Base package `org.citygml4j.ade.generator`:
+
+| Package | Content |
+|---|---|
+| (root) | `AdeGenerator`, the CLI entry point |
+| `config` | generator configuration and mapping file |
+| `model` | intermediate model: records only, no XSOM, JavaPoet or XML types |
+| `xsd` | XSD front end: XSOM through `CityGMLSchemaHandler`, tagged values, value-type table |
+| `resolve` | `SupertypeResolver` interface and its `XMLObjects` implementation |
+| `binding` | Java binding: names, plurals, property classes, heuristics, overrides |
+| `codegen.model` | model classes, property classes, enums |
+| `codegen.xml` | adapters, `ADEModule`, `CityGMLADE` class, walker, schema copy |
+| `report` | warnings for unresolved supertypes, name clashes and skipped constructs |
+
+Pipeline: front end → intermediate model → Java binding → back ends. The binding sits between model and back ends
+because the model back end, the XML back end and later a CityJSON back end need the same Java names. Mapping-file
+overrides apply there.
+
+### Intermediate model
+
+- `AdeModel` (name, version, CityGML version) holds `AdeNamespace`s (URI, prefix, schema source), which hold
+  `TypeDef`s.
+- `TypeDef` is one of `ObjectType` (abstract flag, supertype, properties), `HookType` (the `ADEOf<X>` core class
+  it extends, properties) and `EnumType` (values).
+- Supertypes are an `AdeRef` (namespace, name) or a `CoreRef` (citygml4j model class name). Core classes are shared
+  by all encodings, so a model class name is format-neutral.
+- `PropertyDef`: name, multiplicity, value, association, optional choice group, optional LoD (from tagged values),
+  encodings. Values are a simple type, a library model class (`Code`, `Area`, `GeometryProperty`, …), an ADE type,
+  a core type or an ADE enum. Association is `NONE`, `INLINE` (`AbstractInlineProperty`), `BY_VALUE_OR_REFERENCE`
+  (`AbstractProperty`) or `FEATURE` (`FeatureProperty`).
+- Element names, type names and substitution heads are attached only as XML encoding records.
+- Property classes are not modelled. The binding derives one `<Target>Property` class per target and association
+  that is used, so unused property types such as `IndustrialBuildingPropertyType` produce no code.
+
+### Supertype resolution
+
+The `XMLObjects` registry only knows concrete elements. Concrete supertypes (`bldg:Building`) resolve through the
+builder registered for the element and the type argument of its `ObjectBuilder<T>`. Abstract supertypes
+(`core:AbstractOccupiedSpace`) resolve through a namespace → package table to
+`org.citygml4j.core.model.<module>.<Name>`, and their adapter to `org.citygml4j.xml.adapter.<module>.<Name>Adapter`
+if that exists. A small table covers the GML roots (`gml:AbstractGML`, `gml:AbstractObject` or no base type →
+`GMLObject`). `ADEOf*` types have a model class but no adapter.
+
+Adapter superclass: the supertype's generic abstract adapter if there is one; `CompositeObjectAdapter` if it only
+has a concrete adapter; otherwise the adapter implements `ObjectBuilder` and `ObjectSerializer` itself. A concrete
+ADE type with ADE subtypes gets `Abstract<Name>Adapter<T>` plus `<Name>Adapter`, as `Facility` in the sample.
+
+### Binding rules for TestADE
+
+- List fields get plural names (`usage` → `usages`, `address` → `addresses`), except names ending in a preposition
+  (`With`, `Of`, `By`, `In`, `On`, `To`, `For`, `From`, `At`).
+- `class` 0..1, `function` 0..* and `usage` 0..* of type `gml:CodeType` make the class implement
+  `StandardObjectClassifier`. `class` is always named `classifier`.
+- `accept(ObjectVisitor)` is overridden whenever a superclass declares it.
+- Abstract methods left open by the core superclass get a stub; `isValidBoundary` returns `false` and is reported
+  for hand editing.
+- Lists of simple values use `ArrayList`, lists of objects `ChildList` with `asChild`.
+- With a single namespace, packages are `<base>.model`, `<base>.adapter`, `<base>.module` and `<base>.walker`,
+  without a prefix segment.
+
+### Checks
+
+- Generate with base package `implementing_ades` and `diff -r` against the sample. Each difference is classified
+  as a generator rule to fix, a sample choice that needs an override, or a sample bug.
+- Round trip: compile the generated code in a test source set, read, write, compare the XML and validate it
+  against the schema. `test_ade_objects_v3.gml` lacks `consistsOf`, `BuildingUndergroundPart`,
+  `IndustrialBuilding(Part)`, `ElectricalAppliance`, `class`/`function`/`usage` and `address`, so a second dataset
+  covering every ADE element is added.
+
+Expected differences from the sample:
+
+1. `MovingConstruction` gets the `accept` override (see "Visitor dispatch").
+2. `BuildingUnderground.getConsistsOf()` in the sample returns `new ChildList<>(this)` without assigning it to the
+   field, so parts added through the getter, including everything the adapter reads, are lost. Found by reading
+   the code; the round trip should confirm it.
+3. Fields are declared in schema order; the sample sometimes uses interface order. Write order is the same.
+4. No `@LevelOfDetail(0)` on `lod0GenericGeometry` (see "Envelope and geometry info").
+5. The walker also walks `lod0GenericGeometry` and `energyPerformanceCertifications` (see "ADE walker").
 
 ## One model for both versions
 
