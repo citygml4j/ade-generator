@@ -1,0 +1,665 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ * Copyright Claus Nagel <claus.nagel@gmail.com>
+ */
+
+package org.citygml4j.ade.generator.binding;
+
+import com.palantir.javapoet.*;
+import org.citygml4j.ade.generator.config.Mapping;
+import org.citygml4j.ade.generator.model.*;
+import org.citygml4j.ade.generator.report.Report;
+import org.citygml4j.core.model.ade.ADEObject;
+import org.citygml4j.core.model.core.ImplicitGeometryProperty;
+import org.citygml4j.core.model.core.StandardObjectClassifier;
+import org.citygml4j.core.util.CityGMLPatterns;
+import org.citygml4j.core.visitor.ObjectVisitor;
+import org.xmlobjects.gml.model.basictypes.Code;
+import org.xmlobjects.gml.model.geometry.GeometryProperty;
+import org.xmlobjects.model.Child;
+
+import javax.xml.datatype.Duration;
+import javax.xml.namespace.QName;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.*;
+import java.util.regex.Matcher;
+
+public class Binder {
+    private static final String GML_PACKAGE = "org.xmlobjects.gml.";
+    private static final List<Association> ASSOCIATION_PREFERENCE = List.of(
+            Association.FEATURE, Association.BY_VALUE_OR_REFERENCE, Association.INLINE);
+
+    private final String basePackage;
+    private final Mapping mapping;
+    private final ClassLoader classLoader;
+    private final Report report;
+
+    private final Map<AdeRef, TypeDef> typeDefs = new HashMap<>();
+    private final Map<AdeRef, ClassName> classNames = new HashMap<>();
+    private final Map<AdeRef, String> packages = new HashMap<>();
+    private final Map<String, String> prefixes = new HashMap<>();
+    private final Map<AdeRef, Map<Association, ClassName>> propertyClasses = new HashMap<>();
+    private final Set<String> usedMappings = new HashSet<>();
+
+    public Binder(String basePackage, Mapping mapping, ClassLoader classLoader, Report report) {
+        this.basePackage = Objects.requireNonNull(basePackage, "The base package must not be null.");
+        this.mapping = Objects.requireNonNull(mapping, "The mapping must not be null.");
+        this.classLoader = Objects.requireNonNull(classLoader, "The class loader must not be null.");
+        this.report = Objects.requireNonNull(report, "The report must not be null.");
+    }
+
+    public Binding bind(AdeModel model) {
+        typeDefs.clear();
+        classNames.clear();
+        packages.clear();
+        prefixes.clear();
+        propertyClasses.clear();
+        usedMappings.clear();
+
+        boolean single = model.namespaces().size() == 1;
+        for (AdeNamespace namespace : model.namespaces()) {
+            prefixes.put(namespace.uri(), namespace.prefix());
+            String packageName = single ? basePackage : basePackage + "." + packageSegment(namespace);
+            for (TypeDef typeDef : namespace.types()) {
+                AdeRef ref = new AdeRef(namespace.uri(), typeDef.name());
+                typeDefs.put(ref, typeDef);
+                packages.put(ref, packageName);
+                classNames.put(ref, ClassName.get(packageName + ".model", JavaNames.className(typeDef.name())));
+            }
+        }
+
+        collectPropertyClasses(model);
+
+        List<BoundNamespace> namespaces = new ArrayList<>();
+        for (AdeNamespace namespace : model.namespaces()) {
+            String packageName = single ? basePackage : basePackage + "." + packageSegment(namespace);
+            List<BoundType> types = new ArrayList<>();
+            for (TypeDef typeDef : namespace.types()) {
+                BoundType type = bind(namespace, typeDef);
+                if (type != null) {
+                    types.add(type);
+                }
+            }
+
+            List<PropertyClass> properties = new ArrayList<>();
+            for (TypeDef typeDef : namespace.types()) {
+                AdeRef ref = new AdeRef(namespace.uri(), typeDef.name());
+                propertyClasses.getOrDefault(ref, Map.of()).forEach((association, className) ->
+                        properties.add(new PropertyClass(className, classNames.get(ref), association)));
+            }
+
+            checkClassNames(namespace, types, properties);
+            namespaces.add(new BoundNamespace(namespace, packageName, types, properties));
+        }
+
+        mapping.properties().keySet().stream()
+                .filter(key -> !usedMappings.contains(key))
+                .sorted()
+                .forEach(key -> report.error(key, "The mapping file entry matches no property of the schema."));
+
+        return new Binding(model, namespaces);
+    }
+
+    private String packageSegment(AdeNamespace namespace) {
+        if (namespace.prefix() == null) {
+            report.error(namespace.uri(), "A namespace prefix is needed for the Java package name.");
+            return "ns" + Integer.toHexString(namespace.uri().hashCode());
+        }
+
+        return JavaNames.identifier(namespace.prefix()).toLowerCase(Locale.ROOT);
+    }
+
+    private void collectPropertyClasses(AdeModel model) {
+        Map<AdeRef, Set<Association>> used = new LinkedHashMap<>();
+        for (AdeNamespace namespace : model.namespaces()) {
+            for (TypeDef typeDef : namespace.types()) {
+                for (PropertyDef property : properties(typeDef)) {
+                    if (property.value() instanceof ValueRef.Ade(AdeRef target)
+                            && property.association() != Association.NONE) {
+                        used.computeIfAbsent(target, k -> EnumSet.noneOf(Association.class))
+                                .add(property.association());
+                    }
+                }
+            }
+        }
+
+        used.forEach((target, associations) -> {
+            ClassName targetName = classNames.get(target);
+            if (targetName == null) {
+                return;
+            }
+
+            Map<Association, ClassName> names = new EnumMap<>(Association.class);
+            boolean first = true;
+            for (Association association : ASSOCIATION_PREFERENCE) {
+                if (associations.contains(association)) {
+                    String suffix = first ? "Property" : suffix(association) + "Property";
+                    names.put(association, ClassName.get(targetName.packageName(),
+                            targetName.simpleName() + suffix));
+                    if (!first) {
+                        report.warning(name(target), "The type is used with several kinds of property. The " +
+                                association + " property class is named " + targetName.simpleName() + suffix +
+                                ".");
+                    }
+
+                    first = false;
+                }
+            }
+
+            propertyClasses.put(target, names);
+        });
+    }
+
+    private String suffix(Association association) {
+        return switch (association) {
+            case FEATURE -> "Feature";
+            case BY_VALUE_OR_REFERENCE -> "Reference";
+            case INLINE -> "Inline";
+            case NONE -> "";
+        };
+    }
+
+    private BoundType bind(AdeNamespace namespace, TypeDef typeDef) {
+        AdeRef ref = new AdeRef(namespace.uri(), typeDef.name());
+        ClassName className = classNames.get(ref);
+        return switch (typeDef) {
+            case EnumType enumType -> bindEnum(enumType, className);
+            case ObjectType objectType -> bindObject(namespace, objectType, className);
+            case HookType hookType -> bindHook(namespace, hookType, className);
+        };
+    }
+
+    private BoundEnum bindEnum(EnumType enumType, ClassName className) {
+        List<BoundEnum.Constant> constants = new ArrayList<>();
+        Set<String> names = new HashSet<>();
+        for (String value : enumType.values()) {
+            String name = JavaNames.enumConstant(value);
+            if (!names.add(name)) {
+                report.error(typeSubject(enumType), "The enumeration values give the constant " + name +
+                        " more than once.");
+            }
+
+            constants.add(new BoundEnum.Constant(name, value));
+        }
+
+        return new BoundEnum(enumType, className, constants);
+    }
+
+    private BoundClass bindObject(AdeNamespace namespace, ObjectType objectType, ClassName className) {
+        String subject = typeSubject(objectType);
+        ClassName superclass;
+        boolean adeSuperclass;
+        if (objectType.supertype() instanceof AdeRef ref) {
+            superclass = classNames.get(ref);
+            adeSuperclass = true;
+            if (superclass == null) {
+                report.error(subject, "The ADE supertype " + name(ref) + " is not part of the schema.");
+                return null;
+            }
+        } else if (objectType.supertype() instanceof CoreRef ref) {
+            superclass = className(ref.className(), subject);
+            adeSuperclass = false;
+            if (superclass == null) {
+                return null;
+            }
+        } else {
+            // unresolved supertype, already reported by the front end
+            return null;
+        }
+
+        Class<?> coreClass = coreClass(objectType);
+        if (coreClass == null) {
+            return null;
+        }
+
+        List<ClassName> interfaces = new ArrayList<>();
+        boolean classifier = isStandardObjectClassifier(objectType, coreClass, subject);
+        if (classifier) {
+            interfaces.add(ClassName.get(StandardObjectClassifier.class));
+        }
+
+        if (!adeSuperclass) {
+            interfaces.add(ClassName.get(ADEObject.class));
+        }
+
+        List<BoundField> fields = bindFields(namespace, objectType, objectType.properties(), coreClass,
+                inheritedFieldNames(objectType), classifier, subject);
+
+        return new BoundClass(objectType, className, superclass, adeSuperclass, objectType.isAbstract(),
+                interfaces, fields, !adeSuperclass && overridesAccept(coreClass),
+                adeSuperclass ? List.of() : stubs(coreClass, subject));
+    }
+
+    private BoundClass bindHook(AdeNamespace namespace, HookType hookType, ClassName className) {
+        String subject = typeSubject(hookType);
+        if (hookType.target() == null) {
+            // unresolved hook target, already reported by the front end
+            return null;
+        }
+
+        ClassName superclass = className(hookType.target().className(), subject);
+        Class<?> coreClass = load(hookType.target().className());
+        if (superclass == null || coreClass == null) {
+            return null;
+        }
+
+        List<BoundField> fields = bindFields(namespace, hookType, hookType.properties(), coreClass, Set.of(),
+                false, subject);
+
+        return new BoundClass(hookType, className, superclass, false, false, List.of(), fields,
+                overridesAccept(coreClass), stubs(coreClass, subject));
+    }
+
+    private List<BoundField> bindFields(AdeNamespace namespace, TypeDef typeDef, List<PropertyDef> properties,
+                                        Class<?> coreClass, Set<String> inherited, boolean classifier,
+                                        String subject) {
+        List<BoundField> fields = new ArrayList<>();
+        Set<String> names = new HashSet<>(inherited);
+        for (PropertyDef property : properties) {
+            String propertySubject = subject + "/" + elementName(property);
+            BoundField field = bindField(namespace, typeDef, property, classifier, propertySubject);
+            if (field == null) {
+                continue;
+            }
+
+            if (!names.add(field.name())) {
+                report.error(propertySubject, "The Java field name " + field.name() + " is used more than once " +
+                        "in the class or its ADE superclasses.");
+            }
+
+            checkInheritedGetter(field, coreClass, propertySubject);
+            fields.add(field);
+        }
+
+        return fields;
+    }
+
+    private BoundField bindField(AdeNamespace namespace, TypeDef typeDef, PropertyDef property,
+                                 boolean classifier, String subject) {
+        boolean list = property.multiplicity().isMany();
+        String name = JavaNames.fieldName(property.name(), list);
+
+        TypeName type;
+        boolean child;
+        Class<?> javaClass = null;
+        switch (property.value()) {
+            case ValueRef.Simple simple -> {
+                if (simple.list() && list) {
+                    report.error(subject, "Repeated list values are not supported.");
+                    return null;
+                }
+
+                type = simpleType(simple.type());
+                if (simple.list()) {
+                    list = true;
+                }
+
+                child = false;
+            }
+            case ValueRef.Library library -> {
+                javaClass = load(library.className());
+                if (javaClass == null) {
+                    report.error(subject, "The class " + library.className() + " is not available.");
+                    return null;
+                }
+
+                type = typeName(javaClass);
+                child = Child.class.isAssignableFrom(javaClass);
+            }
+            case ValueRef.Ade(AdeRef target) -> {
+                TypeDef targetDef = typeDefs.get(target);
+                if (targetDef == null) {
+                    report.error(subject, "The ADE type " + name(target) + " is not part of the schema.");
+                    return null;
+                }
+
+                if (property.association() == Association.NONE) {
+                    type = classNames.get(target);
+                    child = !(targetDef instanceof EnumType);
+                } else {
+                    type = propertyClasses.get(target).get(property.association());
+                    child = true;
+                }
+            }
+            case ValueRef.Core(CoreRef target) -> {
+                javaClass = property.association() == Association.NONE ?
+                        load(target.className()) :
+                        propertyClass(target.className());
+                if (javaClass == null) {
+                    report.error(subject, property.association() == Association.NONE ?
+                            "The class " + target.className() + " is not available." :
+                            "No property class found for " + target.className() + ".");
+                    return null;
+                }
+
+                type = typeName(javaClass);
+                child = Child.class.isAssignableFrom(javaClass);
+            }
+        }
+
+        boolean overrides = classifier && isClassifierProperty(property);
+        return new BoundField(property, name, type, list, child, lod(namespace, typeDef, property, javaClass, subject),
+                overrides);
+    }
+
+    private Integer lod(AdeNamespace namespace, TypeDef typeDef, PropertyDef property, Class<?> javaClass,
+                        String subject) {
+        boolean geometry = javaClass != null && (GeometryProperty.class.isAssignableFrom(javaClass)
+                || ImplicitGeometryProperty.class.isAssignableFrom(javaClass));
+
+        String key = mappingKey(namespace, typeDef, property);
+        Mapping.PropertyMapping propertyMapping = key != null ? mapping.properties().get(key) : null;
+        if (propertyMapping != null) {
+            usedMappings.add(key);
+            if (propertyMapping.lod() != null) {
+                if (geometry) {
+                    return propertyMapping.lod();
+                }
+
+                report.warning(subject, "The LoD from the mapping file is ignored because the property is not " +
+                        "a geometry property.");
+            }
+        }
+
+        if (!geometry) {
+            return null;
+        } else if (property.lod() != null) {
+            return property.lod();
+        }
+
+        String elementName = elementName(property);
+        Matcher matcher = CityGMLPatterns.LOD_FROM_PROPERTY_NAME.matcher(elementName);
+        return matcher.matches() ? Integer.valueOf(matcher.group(1)) : null;
+    }
+
+    private String mappingKey(AdeNamespace namespace, TypeDef typeDef, PropertyDef property) {
+        QName type = typeDef.encodings().stream()
+                .filter(TypeEncoding.Xml.class::isInstance)
+                .map(encoding -> ((TypeEncoding.Xml) encoding).type())
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
+
+        return type != null && namespace.prefix() != null ?
+                namespace.prefix() + ":" + type.getLocalPart() + "/" + elementName(property) :
+                null;
+    }
+
+    private boolean isStandardObjectClassifier(ObjectType objectType, Class<?> coreClass, String subject) {
+        Map<String, PropertyDef> properties = new HashMap<>();
+        objectType.properties().forEach(property -> properties.put(property.name(), property));
+
+        PropertyDef classifier = properties.get("class");
+        PropertyDef function = properties.get("function");
+        PropertyDef usage = properties.get("usage");
+        if (classifier == null || function == null || usage == null
+                || !isCode(classifier) || !isCode(function) || !isCode(usage)
+                || classifier.multiplicity().isMany()
+                || !function.multiplicity().isMany()
+                || !usage.multiplicity().isMany()) {
+            return false;
+        } else if (StandardObjectClassifier.class.isAssignableFrom(coreClass)) {
+            report.warning(subject, "The class, function and usage properties duplicate those inherited from " +
+                    coreClass.getName() + ".");
+            return false;
+        } else if (objectType.supertype() instanceof AdeRef ref && implementsClassifier(ref)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    private boolean implementsClassifier(AdeRef ref) {
+        for (TypeDef typeDef = typeDefs.get(ref); typeDef instanceof ObjectType objectType;
+             typeDef = objectType.supertype() instanceof AdeRef superRef ? typeDefs.get(superRef) : null) {
+            Set<String> names = new HashSet<>();
+            objectType.properties().forEach(property -> names.add(property.name()));
+            if (names.containsAll(List.of("class", "function", "usage"))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private boolean isClassifierProperty(PropertyDef property) {
+        return switch (property.name()) {
+            case "class", "function", "usage" -> property.choice() == null && isCode(property);
+            default -> false;
+        };
+    }
+
+    private boolean isCode(PropertyDef property) {
+        return property.value() instanceof ValueRef.Library(String className)
+                && className.equals(Code.class.getName());
+    }
+
+    private Set<String> inheritedFieldNames(ObjectType objectType) {
+        Set<String> names = new HashSet<>();
+        SuperRef supertype = objectType.supertype();
+        while (supertype instanceof AdeRef ref && typeDefs.get(ref) instanceof ObjectType superType) {
+            superType.properties().forEach(property ->
+                    names.add(JavaNames.fieldName(property.name(), property.multiplicity().isMany())));
+            supertype = superType.supertype();
+        }
+
+        return names;
+    }
+
+    private void checkInheritedGetter(BoundField field, Class<?> coreClass, String subject) {
+        if (field.overrides()) {
+            return;
+        }
+
+        for (Method method : coreClass.getMethods()) {
+            if (method.getParameterCount() == 0 && method.getName().equals(field.getter())) {
+                report.error(subject, "The getter " + field.getter() + "() clashes with the method inherited " +
+                        "from " + method.getDeclaringClass().getName() + ".");
+                return;
+            }
+        }
+    }
+
+    private Class<?> coreClass(ObjectType objectType) {
+        SuperRef supertype = objectType.supertype();
+        Set<AdeRef> visited = new HashSet<>();
+        while (supertype instanceof AdeRef ref) {
+            if (!visited.add(ref) || !(typeDefs.get(ref) instanceof ObjectType superType)) {
+                report.error(typeSubject(objectType), "The ADE supertype chain does not end in a citygml4j class.");
+                return null;
+            }
+
+            supertype = superType.supertype();
+        }
+
+        if (supertype instanceof CoreRef(String className)) {
+            Class<?> type = load(className);
+            if (type == null) {
+                report.error(typeSubject(objectType), "The class " + className + " is not available.");
+            }
+
+            return type;
+        }
+
+        return null;
+    }
+
+    private boolean overridesAccept(Class<?> coreClass) {
+        try {
+            Method method = coreClass.getMethod("accept", ObjectVisitor.class);
+            return !method.getDeclaringClass().isInterface();
+        } catch (NoSuchMethodException e) {
+            return false;
+        }
+    }
+
+    private List<Method> stubs(Class<?> coreClass, String subject) {
+        if (!Modifier.isAbstract(coreClass.getModifiers())) {
+            return List.of();
+        }
+
+        Map<String, Method> abstractMethods = new LinkedHashMap<>();
+        Set<String> implemented = new HashSet<>();
+        Deque<Class<?>> queue = new ArrayDeque<>();
+        Set<Class<?>> visited = new HashSet<>();
+
+        // every generated class is an ADEObject, whose default methods count as implemented
+        queue.add(ADEObject.class);
+        for (Class<?> type = coreClass; type != null; type = type.getSuperclass()) {
+            for (Method method : type.getDeclaredMethods()) {
+                if (method.isSynthetic() || Modifier.isPrivate(method.getModifiers())
+                        || Modifier.isStatic(method.getModifiers())) {
+                    continue;
+                }
+
+                String signature = signature(method);
+                if (Modifier.isAbstract(method.getModifiers())) {
+                    if (!implemented.contains(signature)) {
+                        abstractMethods.putIfAbsent(signature, method);
+                    }
+                } else {
+                    implemented.add(signature);
+                }
+            }
+
+            queue.addAll(List.of(type.getInterfaces()));
+        }
+
+        while (!queue.isEmpty()) {
+            Class<?> type = queue.poll();
+            if (!visited.add(type)) {
+                continue;
+            }
+
+            for (Method method : type.getDeclaredMethods()) {
+                String signature = signature(method);
+                if (method.isDefault()) {
+                    implemented.add(signature);
+                } else if (Modifier.isAbstract(method.getModifiers()) && !implemented.contains(signature)) {
+                    abstractMethods.putIfAbsent(signature, method);
+                }
+            }
+
+            queue.addAll(List.of(type.getInterfaces()));
+        }
+
+        List<Method> stubs = new ArrayList<>();
+        abstractMethods.forEach((signature, method) -> {
+            if (!implemented.contains(signature)) {
+                stubs.add(method);
+                report.note(subject, "The method " + method.getName() + " inherited from " +
+                        method.getDeclaringClass().getName() + " gets a stub; edit it by hand.");
+            }
+        });
+
+        return stubs;
+    }
+
+    private String signature(Method method) {
+        return method.getName() + Arrays.toString(method.getParameterTypes());
+    }
+
+    private Class<?> propertyClass(String targetClassName) {
+        int index = targetClassName.lastIndexOf('.');
+        String packageName = targetClassName.substring(0, index);
+        String simpleName = targetClassName.substring(index + 1);
+        if (targetClassName.startsWith(GML_PACKAGE) && simpleName.startsWith("Abstract")) {
+            simpleName = simpleName.substring("Abstract".length());
+        }
+
+        return load(packageName + "." + simpleName + "Property");
+    }
+
+    private TypeName simpleType(SimpleType type) {
+        return switch (type) {
+            case STRING, URI -> ClassName.get(String.class);
+            case BOOLEAN -> ClassName.get(Boolean.class);
+            case INTEGER -> ClassName.get(Integer.class);
+            case DOUBLE -> ClassName.get(Double.class);
+            case DATE -> ClassName.get(LocalDate.class);
+            case DURATION -> ClassName.get(Duration.class);
+            case DATE_TIME, TIME, G_YEAR, G_YEAR_MONTH, G_MONTH_DAY, G_MONTH, G_DAY ->
+                    ClassName.get(OffsetDateTime.class);
+        };
+    }
+
+    private TypeName typeName(Class<?> type) {
+        ClassName className = ClassName.get(type);
+        int parameters = type.getTypeParameters().length;
+        if (parameters == 0) {
+            return className;
+        }
+
+        TypeName[] arguments = new TypeName[parameters];
+        Arrays.fill(arguments, WildcardTypeName.subtypeOf(Object.class));
+        return ParameterizedTypeName.get(className, arguments);
+    }
+
+    private ClassName className(String name, String subject) {
+        Class<?> type = load(name);
+        if (type == null) {
+            report.error(subject, "The class " + name + " is not available.");
+            return null;
+        }
+
+        return ClassName.get(type);
+    }
+
+    private Class<?> load(String className) {
+        try {
+            return Class.forName(className, false, classLoader);
+        } catch (ClassNotFoundException e) {
+            return null;
+        }
+    }
+
+    private void checkClassNames(AdeNamespace namespace, List<BoundType> types, List<PropertyClass> properties) {
+        Map<String, Integer> counts = new HashMap<>();
+        types.forEach(type -> counts.merge(type.className().simpleName(), 1, Integer::sum));
+        properties.forEach(property -> counts.merge(property.className().simpleName(), 1, Integer::sum));
+        counts.forEach((name, count) -> {
+            if (count > 1) {
+                report.error(namespace.uri(), "The Java class name " + name + " is used more than once.");
+            }
+        });
+    }
+
+    private List<PropertyDef> properties(TypeDef typeDef) {
+        return switch (typeDef) {
+            case ObjectType objectType -> objectType.properties();
+            case HookType hookType -> hookType.properties();
+            case EnumType ignored -> List.of();
+        };
+    }
+
+    private String elementName(PropertyDef property) {
+        return property.encodings().stream()
+                .filter(PropertyEncoding.Xml.class::isInstance)
+                .map(encoding -> ((PropertyEncoding.Xml) encoding).element().getLocalPart())
+                .findFirst()
+                .orElse(property.name());
+    }
+
+    private String typeSubject(TypeDef typeDef) {
+        for (TypeEncoding encoding : typeDef.encodings()) {
+            if (encoding instanceof TypeEncoding.Xml xml && xml.type() != null) {
+                return name(xml.type());
+            }
+        }
+
+        return typeDef.name();
+    }
+
+    private String name(AdeRef ref) {
+        TypeDef typeDef = typeDefs.get(ref);
+        return typeDef != null ? typeSubject(typeDef) : name(new QName(ref.namespace(), ref.name()));
+    }
+
+    private String name(QName name) {
+        String prefix = prefixes.get(name.getNamespaceURI());
+        return prefix != null ? prefix + ":" + name.getLocalPart() : name.toString();
+    }
+}

@@ -493,6 +493,43 @@ built:
   TestADE 2.0 and 3CIM import the ShapeChange AppInfo schema from shapechange.net, which citygml4j does not ship,
   so XSOM downloads it: these two cases need network access.
 
+### Binding
+
+Implemented 2026-12-21 in `binding.Binder` (tests: `BinderTest`, `JavaNamesTest`) and `config.Mapping`. The result
+(`Binding` → `BoundNamespace` → `BoundClass`/`BoundEnum`, `BoundField`, `PropertyClass`) holds JavaPoet class names
+and is what both back ends will read. Rules as built, beyond "Binding rules for TestADE" and "Parent relations":
+
+- **Packages:** `<base>.model` for one namespace, `<base>.<prefix>.model` for several. A namespace without a prefix
+  is an error there.
+- **Names:** class names from the `TypeDef` name; characters that are not valid in Java start a new camel-case
+  word (`bas-006` → `Bas006`). A field name that is a Java keyword gets the suffix `Value`. Plurals: `y` after a
+  consonant → `ies`; `s`, `x`, `z`, `ch`, `sh` → `es`; otherwise `s`.
+- **Simple types:** `string`, `anyURI` → `String`; `boolean`, `integer`, `double` → boxed types; `date` →
+  `LocalDate` (as the core model, read through `toLocalDate()`); `dateTime`, `time` and the `g*` types →
+  `OffsetDateTime`; `duration` → `javax.xml.datatype.Duration`. A list type is a `List<T>` field read through
+  `TextContent`; a repeated list type is an error.
+- **Property class names:** a target used with one kind of association gets `<Target>Property`. If it is used with
+  several, the first in the order feature, by value or reference, inline keeps that name and the others get
+  `<Target>FeatureProperty`, `<Target>ReferenceProperty` or `<Target>InlineProperty`, with a warning. Library and
+  core property classes with type parameters are used with wildcards (`GeometryProperty<?>`).
+- **`StandardObjectClassifier`:** only if all three properties are present with the right multiplicities, and not
+  if the core superclass or an ADE superclass already provides them (warning in the first case).
+- **`accept` override:** on the first ADE class of a chain, if the core superclass inherits a concrete
+  `accept(ObjectVisitor)` from a class. Otherwise `ADEObject`'s default method applies.
+- **Stubs:** abstract methods still open in the core superclass, counting `ADEObject`'s default methods as
+  implemented, emitted on the first ADE class of a chain and reported as notes. For all abstract citygml4j model
+  classes this is only `isValidBoundary`; GML geometry, xAL and `gml:AbstractFeature` supertypes would get stubs for
+  `accept`, `computeEnvelope` and similar methods.
+- **Clash checks (errors):** a field name used twice in a class and its ADE superclasses, a getter that clashes with
+  a method of the core superclass, and a Java class name used twice in a package (types and property classes
+  together).
+- **Mapping file:** read with unknown keys rejected; an entry that matches no property is an error, a LoD on a
+  non-geometry property a warning.
+
+Checked against the sample by reflection on its compiled classes: superclasses, abstract flags, interfaces, field
+names and generic types, `@LevelOfDetail`, `@Override` on the classifier methods, `accept` (the `MovingConstruction`
+difference only), stubs and the five property classes with their base class and target all match.
+
 ## One model for both versions
 
 ### Shared model for two existing schemas: not in v1

@@ -9,6 +9,7 @@ dependencies {
     implementation 'com.palantir.javapoet:javapoet:0.24.0'
     implementation 'info.picocli:picocli:4.7.7'
     implementation 'tools.jackson.core:jackson-databind:3.3.0'
+    testImplementation project(':citygml4j-samples')
 }
 
 application {
