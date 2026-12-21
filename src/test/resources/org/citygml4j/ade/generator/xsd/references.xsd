@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema xmlns="http://www.w3.org/2001/XMLSchema" xmlns:core="http://www.opengis.net/citygml/3.0"
+        xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:ex="http://example.org/ade/references"
+        elementFormDefault="qualified" targetNamespace="http://example.org/ade/references" version="0.1">
+  <import namespace="http://www.opengis.net/citygml/3.0" schemaLocation="http://schemas.opengis.net/citygml/3.0/core.xsd"/>
+  <import namespace="http://www.opengis.net/gml/3.2" schemaLocation="http://schemas.opengis.net/gml/3.2.1/gml.xsd"/>
+  <element name="Thing" substitutionGroup="core:AbstractFeature" type="ex:ThingType"/>
+  <complexType name="ThingType">
+    <complexContent>
+      <extension base="core:AbstractFeatureType">
+        <sequence>
+          <element maxOccurs="unbounded" minOccurs="0" name="relatedTo" type="gml:ReferenceType">
+            <annotation>
+              <appinfo>
+                <targetElement xmlns="http://www.opengis.net/gml/3.2">core:AbstractCityObject</targetElement>
+              </appinfo>
+            </annotation>
+          </element>
+          <element minOccurs="0" name="other" type="gml:ReferenceType">
+            <annotation>
+              <appinfo>
+                <gml:targetElement>ex:Other</gml:targetElement>
+              </appinfo>
+            </annotation>
+          </element>
+          <element minOccurs="0" name="space" type="gml:ReferenceType">
+            <annotation>
+              <appinfo>
+                <gml:targetElement>core:AbstractSpace</gml:targetElement>
+              </appinfo>
+            </annotation>
+          </element>
+          <element minOccurs="0" name="plain" type="gml:ReferenceType"/>
+          <element minOccurs="0" name="surfaces" type="gml:SurfaceArrayPropertyType"/>
+          <element minOccurs="0" name="others" type="ex:OtherArrayPropertyType"/>
+        </sequence>
+      </extension>
+    </complexContent>
+  </complexType>
+  <element name="Other" substitutionGroup="gml:AbstractGML" type="ex:OtherType"/>
+  <complexType name="OtherType">
+    <complexContent>
+      <extension base="gml:AbstractGMLType">
+        <sequence>
+          <element minOccurs="0" name="name" type="string"/>
+        </sequence>
+      </extension>
+    </complexContent>
+  </complexType>
+  <complexType name="OtherArrayPropertyType">
+    <sequence maxOccurs="unbounded" minOccurs="0">
+      <element ref="ex:Other"/>
+    </sequence>
+  </complexType>
+</schema>

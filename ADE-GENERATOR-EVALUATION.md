@@ -313,7 +313,13 @@ overrides apply there.
 - `PropertyDef`: name, multiplicity, value, association, optional choice group, optional LoD (from tagged values),
   encodings. Values are a simple type, a library model class (`Code`, `Area`, `GeometryProperty`, …), an ADE type,
   a core type or an ADE enum. Association is `NONE`, `INLINE` (`AbstractInlineProperty`), `BY_VALUE_OR_REFERENCE`
-  (`AbstractProperty`) or `FEATURE` (`FeatureProperty`).
+  (`AbstractProperty`), `BY_REFERENCE` (`AbstractReference`) or `FEATURE` (`FeatureProperty`).
+- The association says how the target is held, not what it is. gml-objects has two more property kinds:
+  `AbstractArrayProperty` (GML array properties, reported as errors, see "XSD front end") and the deprecated
+  `AbstractMetadataProperty` (ignored). Geometry needs no kind of its own: GML geometry properties are
+  `BY_VALUE_OR_REFERENCE` with a library target, and the binder uses the existing class (`MultiSurfaceProperty`
+  extends `GeometryProperty`). Only an ADE that defines its own geometry type would need more: its property class
+  should then extend `GeometryProperty`, decided from the target's supertype chain. No profiled ADE does this.
 - Element names, type names and substitution heads are attached only as XML encoding records.
 - Property classes are not modelled. The binding derives one `<Target>Property` class per target and association
   that is used, so unused property types such as `IndustrialBuildingPropertyType` produce no code.
@@ -480,6 +486,14 @@ built:
   (`AbstractCityObjectProperty`), `<Name without Abstract>Property` for GML (`GeometryProperty`), checked by
   loading it. Simple types walk up to a built-in type (all XSD date, time and duration types included); list types
   of built-in items become a simple value with the list flag; unions become `STRING`.
+- **References:** an element of type `gml:ReferenceType` with a `gml:targetElement` appinfo becomes a
+  `BY_REFERENCE` property of the target, as CityGML 3.0 does for `core:relatedTo`. The schema handler is given
+  XSOM's `DomAnnotationParserFactory` to keep annotations; the prefix is resolved against the namespaces in scope
+  at the `targetElement` element. Without a `targetElement`, or if the target is not declared, it stays the
+  untyped `Reference` (warning in the second case).
+- **Arrays:** a property type whose member element repeats (`gml:*ArrayPropertyType` and ADE types built the same
+  way) is an error. Before this check such a type was read as an inline property of a single member and bound to
+  the wrong class without notice. No profiled ADE uses arrays.
 - **Multiplicity** multiplies the occurrences of enclosing groups. Alternatives of a choice get minimum 0 and a
   `ChoiceGroup` (`choice<n>` per type, branch index); all elements of a sequence branch share the branch.
   Repeating and nested choices are reported as errors.
@@ -512,6 +526,10 @@ and is what both back ends will read. Rules as built, beyond "Binding rules for 
   several, the first in the order feature, by value or reference, inline keeps that name and the others get
   `<Target>FeatureProperty`, `<Target>ReferenceProperty` or `<Target>InlineProperty`, with a warning. Library and
   core property classes with type parameters are used with wildcards (`GeometryProperty<?>`).
+- **Reference classes:** an ADE target used `BY_REFERENCE` gets `<Target>Reference`, as the core model names them
+  (`AbstractCityObjectReference`). For a core target the binder loads `<Target>Reference` next to the target
+  class; if there is none (for example `core:AbstractSpace`), it falls back to the untyped `Reference` with a
+  warning.
 - **`StandardObjectClassifier`:** only if all three properties are present with the right multiplicities, and not
   if the core superclass or an ADE superclass already provides them (warning in the first case).
 - **`accept` override:** on the first ADE class of a chain, if the core superclass inherits a concrete
@@ -529,6 +547,31 @@ and is what both back ends will read. Rules as built, beyond "Binding rules for 
 Checked against the sample by reflection on its compiled classes: superclasses, abstract flags, interfaces, field
 names and generic types, `@LevelOfDetail`, `@Override` on the classifier methods, `accept` (the `MovingConstruction`
 difference only), stubs and the five property classes with their base class and target all match.
+
+### Model code generation
+
+Implemented 2026-12-22 in `codegen.model.ModelGenerator` (test: `ModelGeneratorTest`), which returns JavaPoet
+`JavaFile`s, and `codegen.SourceFormatter`, which writes them in the citygml4j code style:
+
+- **Model classes:** fields in schema order with `@LevelOfDetail`, then stubs, then getter, `isSet` (lists only)
+  and setter per field, then the choice group methods, then `accept`. Accessors follow "Parent relations".
+- **Choices:** a setter sets the alternatives of the other branches to `null`. Group methods are named after the
+  longest common camel-case suffix of the alternatives (`codeValue`, `stringValue` → `isSetValue()`,
+  `unsetValue()`), else after the group id (`isSetChoice2()`), also if the name clashes with another method.
+- **Property classes:** constructors `()`, `(Target)` and, except for inline properties, `(String href)`, plus
+  `getTargetType()`. Reference classes follow `AbstractCityObjectReference`: `()`, `(String href)`, `(Target)`,
+  `(AssociationAttributes)`.
+- **Enums:** the `RelativeToTerrain` template.
+- **Stubs:** signature by reflection; the parameter name is `type` for a `Class` parameter, else the decapitalized
+  type name; the body returns `false`, `0` or `null`.
+- **Formatting:** JavaPoet sorts `java.*` imports first, puts a blank line between fields and enum constants, and
+  wraps parameter lists at 100 columns; none of this can be configured. `SourceFormatter` reorders the imports
+  (others, `javax.*`, `java.*`, static), removes those blank lines, joins the wrapped lines and adds the blank line
+  citygml4j puts after a class header when a constructor or method comes first.
+
+Checked against the sample: all 18 model files are generated, and 15 match the sample except for its license
+header. `MovingConstruction` differs by the `accept` override; `AbstractBuildingUnderground` and
+`BuildingProperties` differ in member order only (schema order vs. interface order).
 
 ## One model for both versions
 

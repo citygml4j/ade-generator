@@ -14,6 +14,7 @@ import org.citygml4j.core.model.core.ImplicitGeometryProperty;
 import org.citygml4j.core.model.core.StandardObjectClassifier;
 import org.citygml4j.core.util.CityGMLPatterns;
 import org.citygml4j.core.visitor.ObjectVisitor;
+import org.xmlobjects.gml.model.base.Reference;
 import org.xmlobjects.gml.model.basictypes.Code;
 import org.xmlobjects.gml.model.geometry.GeometryProperty;
 import org.xmlobjects.model.Child;
@@ -133,6 +134,11 @@ public class Binder {
             }
 
             Map<Association, ClassName> names = new EnumMap<>(Association.class);
+            if (associations.contains(Association.BY_REFERENCE)) {
+                names.put(Association.BY_REFERENCE, ClassName.get(targetName.packageName(),
+                        targetName.simpleName() + "Reference"));
+            }
+
             boolean first = true;
             for (Association association : ASSOCIATION_PREFERENCE) {
                 if (associations.contains(association)) {
@@ -158,7 +164,7 @@ public class Binder {
             case FEATURE -> "Feature";
             case BY_VALUE_OR_REFERENCE -> "Reference";
             case INLINE -> "Inline";
-            case NONE -> "";
+            case BY_REFERENCE, NONE -> "";
         };
     }
 
@@ -325,9 +331,12 @@ public class Binder {
                 }
             }
             case ValueRef.Core(CoreRef target) -> {
-                javaClass = property.association() == Association.NONE ?
-                        load(target.className()) :
-                        propertyClass(target.className());
+                javaClass = switch (property.association()) {
+                    case NONE -> load(target.className());
+                    case BY_REFERENCE -> referenceClass(target.className(), subject);
+                    default -> propertyClass(target.className());
+                };
+
                 if (javaClass == null) {
                     report.error(subject, property.association() == Association.NONE ?
                             "The class " + target.className() + " is not available." :
@@ -560,6 +569,17 @@ public class Binder {
 
     private String signature(Method method) {
         return method.getName() + Arrays.toString(method.getParameterTypes());
+    }
+
+    private Class<?> referenceClass(String targetClassName, String subject) {
+        Class<?> type = load(targetClassName + "Reference");
+        if (type == null) {
+            report.warning(subject, "No reference class found for " + targetClassName + ". The property is " +
+                    "mapped to an untyped reference.");
+            type = Reference.class;
+        }
+
+        return type;
     }
 
     private Class<?> propertyClass(String targetClassName) {

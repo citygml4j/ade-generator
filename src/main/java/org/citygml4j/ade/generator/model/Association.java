@@ -9,5 +9,6 @@ public enum Association {
     NONE,
     INLINE,
     BY_VALUE_OR_REFERENCE,
+    BY_REFERENCE,
     FEATURE
 }

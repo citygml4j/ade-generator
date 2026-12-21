@@ -174,6 +174,40 @@ class XsdFrontEndTest {
                 report.getEntries());
     }
 
+    @Test
+    void readsReferencesAndRejectsArrays() throws Exception {
+        Report report = new Report();
+        AdeModel model = new XsdFrontEnd(XmlObjectsSupertypeResolver.newInstance(), report)
+                .read(Path.of(getClass().getResource("references.xsd").toURI()), "References");
+
+        String references = "http://example.org/ade/references";
+        AdeNamespace namespace = model.namespaces().get(0);
+        assertEquals(List.of("Thing", "Other"), namespace.types().stream().map(TypeDef::name).toList());
+
+        ObjectType thing = objectType(namespace, "Thing");
+        assertEquals(List.of("relatedTo", "other", "space", "plain"),
+                thing.properties().stream().map(PropertyDef::name).toList());
+        assertEquals(List.of(
+                        new ValueRef.Core(core("core.AbstractCityObject")),
+                        new ValueRef.Ade(new AdeRef(references, "Other")),
+                        new ValueRef.Core(core("core.AbstractSpace")),
+                        gml("base.Reference")),
+                thing.properties().stream().map(PropertyDef::value).toList());
+        assertEquals(List.of(Association.BY_REFERENCE, Association.BY_REFERENCE, Association.BY_REFERENCE,
+                        Association.NONE),
+                thing.properties().stream().map(PropertyDef::association).toList());
+        assertEquals(new Multiplicity(0, -1), thing.properties().get(0).multiplicity());
+
+        assertEquals(List.of(
+                        new Report.Entry(Report.Level.ERROR, "ex:ThingType/surfaces",
+                                "The property type gml:SurfaceArrayPropertyType has a repeating member element, " +
+                                        "as GML array properties do. This is not supported."),
+                        new Report.Entry(Report.Level.ERROR, "ex:ThingType/others",
+                                "The property type ex:OtherArrayPropertyType has a repeating member element, " +
+                                        "as GML array properties do. This is not supported.")),
+                report.getEntries());
+    }
+
     private static TypeDef type(AdeNamespace namespace, String name) {
         return namespace.types().stream()
                 .filter(type -> type.name().equals(name))

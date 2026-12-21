@@ -6,12 +6,15 @@
 package org.citygml4j.ade.generator.xsd;
 
 import com.sun.xml.xsom.*;
+import com.sun.xml.xsom.util.DomAnnotationParserFactory;
 import org.citygml4j.ade.generator.model.*;
 import org.citygml4j.ade.generator.report.Report;
 import org.citygml4j.ade.generator.resolve.SupertypeResolver;
 import org.citygml4j.core.model.CityGMLVersion;
 import org.citygml4j.xml.schema.CityGMLSchemaHandler;
 import org.xmlobjects.schema.SchemaHandlerException;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
 
 import javax.xml.XMLConstants;
 import javax.xml.namespace.QName;
@@ -28,6 +31,8 @@ public class XsdFrontEnd {
     private static final QName GML_3_1_OBJECT = new QName(ValueTypes.GML_3_1, "_Object");
     private static final String GML_FEATURE_MEMBER = "AbstractFeatureMemberType";
     private static final String GML_ASSOCIATION_ATTRIBUTES = "AssociationAttributeGroup";
+    private static final String GML_REFERENCE = "ReferenceType";
+    private static final String GML_TARGET_ELEMENT = "targetElement";
     private static final String HOOK_PREFIX_3 = "ADEOf";
     private static final String HOOK_PREFIX_2 = "_GenericApplicationPropertyOf";
 
@@ -47,7 +52,7 @@ public class XsdFrontEnd {
         DATA
     }
 
-    private record Target(XSElementDecl element, Association association) {
+    private record Target(XSElementDecl element, Association association, boolean repeated) {
     }
 
     private record Value(ValueRef ref, Association association) {
@@ -70,6 +75,8 @@ public class XsdFrontEnd {
     public AdeModel read(Path schemaFile, String adeName) throws SchemaHandlerException {
         CityGMLSchemaHandler handler = CityGMLSchemaHandler.newInstance();
         Set<String> knownNamespaces = Set.copyOf(handler.getTargetNamespaces());
+        // keeps annotations as DOM elements, needed for gml:targetElement
+        handler.setAnnotationParserFactory(new DomAnnotationParserFactory());
         handler.parseSchema(schemaFile);
 
         SchemaHeader header = SchemaHeader.read(schemaFile.toUri());
@@ -303,7 +310,9 @@ public class XsdFrontEnd {
         }
 
         XSType type = element.getType();
-        Value value = value(type, subject);
+        Value value = !type.isLocal() && isGml(type, GML_REFERENCE) ?
+                reference(element, subject) :
+                value(type, subject);
         return value != null ?
                 new PropertyDef(element.getName(), multiplicity, value.ref(), value.association(), choice, null,
                         List.of(new PropertyEncoding.Xml(qName(element), type.isLocal() ? null : qName(type)))) :
@@ -344,10 +353,60 @@ public class XsdFrontEnd {
                     return null;
                 }
 
+                if (target.repeated()) {
+                    report.error(subject, "The " + (type.isLocal() ? "anonymous property type" :
+                            "property type " + name(type)) + " has a repeating member element, as GML array " +
+                            "properties do. This is not supported.");
+                    return null;
+                }
+
                 ValueRef ref = targetValue(target.element(), subject);
                 return ref != null ? new Value(ref, target.association()) : null;
             }
         }
+    }
+
+    private Value reference(XSElementDecl element, String subject) {
+        Value untyped = new Value(ValueTypes.library(qName(element.getType())), Association.NONE);
+        QName target = targetElement(element, subject);
+        if (target == null) {
+            return untyped;
+        }
+
+        XSElementDecl targetElement = schemaSet.getElementDecl(target.getNamespaceURI(), target.getLocalPart());
+        if (targetElement == null) {
+            report.warning(subject, "The target element " + name(target) + " is not declared. The property " +
+                    "is mapped to an untyped reference.");
+            return untyped;
+        }
+
+        ValueRef ref = targetValue(targetElement, subject);
+        return ref != null ? new Value(ref, Association.BY_REFERENCE) : null;
+    }
+
+    private QName targetElement(XSElementDecl element, String subject) {
+        XSAnnotation annotation = element.getAnnotation();
+        if (annotation == null || !(annotation.getAnnotation() instanceof Element root)) {
+            return null;
+        }
+
+        NodeList nodes = root.getElementsByTagNameNS(element.getType().getTargetNamespace(), GML_TARGET_ELEMENT);
+        if (nodes.getLength() == 0) {
+            return null;
+        }
+
+        Element node = (Element) nodes.item(0);
+        String value = node.getTextContent().trim();
+        int index = value.indexOf(':');
+        String prefix = index > 0 ? value.substring(0, index) : null;
+        String namespace = node.lookupNamespaceURI(prefix);
+        if (namespace == null) {
+            report.warning(subject, "The prefix of the target element " + value +
+                    " is not declared. The property is mapped to an untyped reference.");
+            return null;
+        }
+
+        return new QName(namespace, value.substring(index + 1));
     }
 
     private ValueRef targetValue(XSElementDecl element, String subject) {
@@ -418,9 +477,8 @@ public class XsdFrontEnd {
         XSContentType content = type.getDerivationMethod() == XSType.EXTENSION ?
                 type.getExplicitContent() :
                 type.getContentType();
-        XSElementDecl element = content != null && content.asParticle() != null ?
-                singleElement(content.asParticle()) :
-                null;
+        XSParticle particle = content != null ? content.asParticle() : null;
+        XSElementDecl element = particle != null ? singleElement(particle) : null;
         if (element == null) {
             return null;
         }
@@ -436,7 +494,21 @@ public class XsdFrontEnd {
             }
         }
 
-        return new Target(element, association);
+        return new Target(element, association, repeats(particle));
+    }
+
+    private boolean repeats(XSParticle particle) {
+        if (particle.isRepeated()) {
+            return true;
+        }
+
+        XSTerm term = particle.getTerm();
+        if (term.isElementDecl()) {
+            return false;
+        }
+
+        XSModelGroup group = term.isModelGroupDecl() ? term.asModelGroupDecl().getModelGroup() : term.asModelGroup();
+        return group != null && group.getSize() == 1 && repeats(group.getChild(0));
     }
 
     private XSElementDecl singleElement(XSParticle particle) {

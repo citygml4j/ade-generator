@@ -124,6 +124,7 @@ class BinderTest {
                 case INLINE -> "org.xmlobjects.gml.model.base.AbstractInlineProperty";
                 case BY_VALUE_OR_REFERENCE -> "org.xmlobjects.gml.model.base.AbstractProperty";
                 case FEATURE -> "org.xmlobjects.gml.model.feature.FeatureProperty";
+                case BY_REFERENCE -> "org.xmlobjects.gml.model.base.AbstractReference";
                 case NONE -> fail();
             }, sample.getSimpleName());
             assertEquals(superclass.getActualTypeArguments()[0].getTypeName(), property.target().reflectionName());
