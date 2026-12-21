@@ -57,11 +57,12 @@ well-defined subset of XSD.
 - **Extend or wrap:** reflection shows whether the base adapter is a generic abstract class or a concrete one.
   `AbstractOccupiedSpaceAdapter<T>` would be extended directly, while `BuildingAdapter` would go through
   `CompositeObjectAdapter`. That is the same rule the sample follows.
-- **Value and property types** (`gml:CodeType`, the measure types, geometry properties,
-  `core:AddressPropertyType`, `xs:*`) have no global element, so they need a hand-written lookup table. The
-  profiled schemas use 36 distinct such types. gml-objects already has adapters for all of them except
-  `gml:UnitOfMeasureType`, used 3 times in Energy ADE 3.0. `gml:integerList` is a plain list and can be handled
-  through `TextContent`.
+- **Value and property types:** the profiled schemas use 36 distinct non-ADE types. Only the types with text
+  content (codes, measures, `MeasureListType`, `TimeIntervalLengthType`, `app:Color`) need a hand-written table.
+  Property types such as the geometry properties or `core:AddressPropertyType` wrap one global element and resolve
+  through the registry like supertypes (see "XSD front end"). `xs:*` types map to simple types, and
+  `gml:integerList` is a list of them, read through `TextContent`. gml-objects has adapters for all of them except
+  `gml:UnitOfMeasureType`, used 3 times in Energy ADE 3.0.
 
 ### 3. Everything in `implementing_ades` follows fixed templates
 
@@ -118,9 +119,9 @@ Alternatives not chosen:
   - The mapping from 2.0 hook names to `ADEOf*` classes already exists in the adapters' private
     `substitutionGroups` arrays. It is not exposed in a usable way, so it would be one more lookup table of
     about 100 entries.
-- **2.0 supertypes without a clean 3.0 equivalent** may not resolve; for example, 3CIM extends
-  `tran:TransportationComplexType`. The registry lookup would detect this, and the generator should report it
-  rather than guess.
+- **2.0 supertypes without a clean 3.0 equivalent** may not resolve. The resolver reports `core:_Site` (TestADE
+  2.0), `bldg:_BoundarySurface` (TestADE 2.0, Energy ADE 3.0) and `tran:_TransportationObject` (Noise). 3CIM's
+  `tran:TransportationComplexType` does resolve, to citygml4j's deprecated `TransportationComplex` class.
 
 ## What needs heuristics or configuration
 
@@ -128,7 +129,8 @@ The sample makes some choices that the XSD alone does not determine:
 
 - **Code properties:** `class`, `function` and `usage` became `StandardObjectClassifier`, and `class` was
   renamed `classifier`. A heuristic can detect this pattern.
-- **LoD geometry:** `lod0GenericGeometry` carries `@LevelOfDetail(0)`, which can be derived from the name.
+- **LoD geometry:** `lod0GenericGeometry` carries `@LevelOfDetail(0)`, which can be derived from the name. The
+  generator emits it whenever the LoD is known (see "Envelope and geometry info").
 - **Space boundaries:** `isValidBoundary(...)` on `AbstractSpace` subclasses is not expressed in the XSD. It
   needs a default plus an override.
 - **Plural names for lists:** `usage` became `usages`, but `equippedWith` and `consistsOf` stayed as they are.
@@ -198,9 +200,20 @@ Consequences for the generator:
 - It does not need to generate `updateEnvelope` or `updateGeometryInfo` overrides. Generating them would
   even switch off the defaults, because the defaults only run when the class does not declare the method.
 - It only has to store every ADE property as an instance field, which the templates do anyway.
-- `@LevelOfDetail` is only needed when a geometry property's LoD is known but its name does not start with
-  `lod<N>`. The XSD rarely expresses that, so the generator would normally emit no annotation (or take the
-  LoD from the override file). On `lod0GenericGeometry` in the sample, the annotation is redundant.
+- Decided 2026-12-21: the generator emits `@LevelOfDetail(n)` whenever a geometry property's LoD is known, even
+  if the field name gives the same LoD. The default reads the Java field name, and the generated code is edited
+  by hand afterwards: if `lod0GenericGeometry` is later renamed to `genericGeometry`, only the annotation keeps
+  the LoD. It also matches the sample. The LoD is known, in this order of precedence, from:
+  1. the mapping file, which can set it for any property, including one whose name carries no LoD (see
+     "Mapping file");
+  2. a ShapeChange `lod` tagged value in the schema (`PropertyDef.lod`);
+  3. the XML element name, matched against `CityGMLPatterns.LOD_FROM_PROPERTY_NAME`. The XML name is used, not
+     the Java field name, so a renamed field still gets the right LoD.
+- The annotation only has an effect on fields holding a `GeometryProperty` (all GML geometry properties extend
+  it) or an `ImplicitGeometryProperty`, directly or in a list (`ADEGeometryInfoBuilder.updateGeometryInfo`).
+  The generator emits it only there. A LoD set in the mapping file for any other property is reported as a
+  warning and ignored; a LoD from the element name of a non-geometry property (`lod1Height` of type
+  `gml:LengthType`) is ignored without a warning.
 - The geometry-info default only collects geometry properties held directly by the ADE class. It does not
   descend into nested objects reached through properties. This is intended and matches the core model: none
   of the 33 `updateGeometryInfo` implementations in `citygml4j-core` follows a property to its object; each
@@ -270,12 +283,12 @@ Agreed 2026-12-21.
 ### Module
 
 Gradle module `citygml4j-ade-generator`, a CLI tool (`application` plugin), not published. Dependencies:
-`citygml4j-xml` (XSOM, `CityGMLSchemaHandler`, adapters, `XMLObjects` registry), Palantir JavaPoet, and Jackson for
+`citygml4j-xml` (XSOM, `CityGMLSchemaHandler`, adapters, `XMLObjects` registry), Palantir JavaPoet, picocli for the CLI, and Jackson for
 the optional JSON mapping file. Base package `org.citygml4j.ade.generator`:
 
 | Package | Content |
 |---|---|
-| (root) | `AdeGenerator`, the CLI entry point |
+| (root) | `AdeGenerator` (the pipeline) and `AdeGeneratorCommand` (picocli CLI entry point) |
 | `config` | generator configuration and mapping file |
 | `model` | intermediate model: records only, no XSOM, JavaPoet or XML types |
 | `xsd` | XSD front end: XSOM through `CityGMLSchemaHandler`, tagged values, value-type table |
@@ -314,6 +327,14 @@ builder registered for the element and the type argument of its `ObjectBuilder<T
 if that exists. A small table covers the GML roots (`gml:AbstractGML`, `gml:AbstractObject` or no base type →
 `GMLObject`). `ADEOf*` types have a model class but no adapter.
 
+Implemented 2026-12-21 in `resolve.XmlObjectsSupertypeResolver` for model classes; adapters come later. The
+namespace → package table is not written by hand: it is derived from `XMLObjects.getObjectTypes()`, the packages of
+all classes registered for a namespace. An abstract element resolves only if exactly one of those packages has a
+class of that name, which also covers GML, whose classes are spread over several packages (`gml:AbstractSurface` →
+`geometry.primitives.AbstractSurface`). 2.0 and GML 3.1.1 names lose their underscore and get `Abstract` if missing
+(`core:_CityObject` → `AbstractCityObject`, `gml:_Geometry` → `AbstractGeometry`). The GML roots table has the 3.2
+and 3.1.1 names of `AbstractObject`, `AbstractGML` and `AbstractFeature`.
+
 Adapter superclass: the supertype's generic abstract adapter if there is one; `CompositeObjectAdapter` if it only
 has a concrete adapter; otherwise the adapter implements `ObjectBuilder` and `ObjectSerializer` itself. A concrete
 ADE type with ADE subtypes gets `Abstract<Name>Adapter<T>` plus `<Name>Adapter`, as `Facility` in the sample.
@@ -327,28 +348,150 @@ ADE type with ADE subtypes gets `Abstract<Name>Adapter<T>` plus `<Name>Adapter`,
 - `accept(ObjectVisitor)` is overridden whenever a superclass declares it.
 - Abstract methods left open by the core superclass get a stub; `isValidBoundary` returns `false` and is reported
   for hand editing.
-- Lists of simple values use `ArrayList`, lists of objects `ChildList` with `asChild`.
+- Parent relations follow the rules in "Parent relations: `Child` and `ChildList`" below.
 - With a single namespace, packages are `<base>.model`, `<base>.adapter`, `<base>.module` and `<base>.walker`,
   without a prefix segment.
+
+### Parent relations: `Child` and `ChildList`
+
+citygml4j keeps a parent link on every model object (`org.xmlobjects.model.Child`). `GMLObject`, which every
+generated class extends directly or through a core class, provides `asChild(T)` and `asChild(List<T>)`; the latter
+wraps any list into a `ChildList` with the object as parent. `ChildList` sets the parent on `add`, `addAll`, `set`
+and `replaceAll`.
+
+Rules:
+
+1. **Child or not is decided by the field's Java type**, not by the XSD: a type is a child if it implements
+   `Child`. The generator checks this by reflection for library and core classes, which are on its classpath.
+   Generated model and property classes are always children. Strings, numbers, booleans, `java.time` types, URIs
+   and enums are not. The reflection check also covers less obvious cases: `Code`, `Measure`, the measure types
+   and `Color` extend `GMLObject` and are children.
+2. **Single child field:** the setter is `this.x = asChild(x)`.
+3. **List of children:** the field is declared as `List<T>`. The getter creates `new ChildList<>(this)` on first
+   use and assigns it to the field. The setter is `this.xs = asChild(xs)`, so a list passed in from outside also
+   gets the parent.
+4. **Simple values:** plain assignment. Lists are an `ArrayList`, created on first use in the getter and assigned
+   to the field.
+5. **Choices:** the setter of one alternative clears the others by setting them to `null`, as gml-objects'
+   `GeometricPositionList.setPosList` does. Exclusivity only holds through setters: adding to a list alternative
+   through its getter does not clear the others, as in the precedent. Reading valid XML fills only one alternative.
+6. **Property classes** only call `super(object)` or `super(href)`. The base classes (`AbstractInlineProperty`,
+   `AbstractInlineOrByReferenceProperty`, `FeatureProperty`) set the parent in `setObject`/`setInlineObject`. An
+   object held by reference (`setReferencedObject`) is deliberately not a child.
+7. **Hooks** (`ADEOf<X>` subclasses) need nothing extra: `AbstractFeature.getADEProperties()` is a `ChildList`, and
+   `addADEProperty` adds to it.
+8. **Adapters** only go through getters and setters (`object.getUsages().add(...)`, `object.setClassifier(...)`),
+   so every object read from XML gets its parent.
+
+Checked 2026-12-21 against the examples:
+
+- **citygml4j-core** (649 fields in `org.citygml4j.core.model`, scanned from source, element types classified by
+  reflection): all 170 child lists follow rule 3 exactly, and 228 of 233 single child setters use `asChild`. The
+  other 5 were gaps in citygml4j itself, not exceptions to the rule: `X3DMaterial.setDiffuseColor`,
+  `setEmissiveColor`, `setSpecularColor`, `ColorPlusOpacity.setColor` (`Color` is a child) and
+  `PointCloud.setMimeType` (`Code`). A second scan over all assignments found the same gap in the constructors of
+  `ColorPlusOpacity`, `PointCloud` and `RoomHeight`. All fixed 2026-12-21, with `ChildParentTest` in
+  citygml4j-core. Lists of simple values use a lazily assigned `ArrayList`, except
+  `TexCoordGen.getAxisLabels()`, which returns the field as is.
+- **The sample** (20 fields) follows rules 1–4 except `BuildingUnderground.getConsistsOf()`, which created the
+  `ChildList` without assigning it. Confirmed by `ConsistsOfTest` in citygml4j-samples: a part set through the
+  setter was written, but 0 instead of 1 parts came back on reading, and adding through the getter was lost.
+  Fixed 2026-12-21; the test passes.
+- Rules 5–8 were checked against the library code named in each rule.
 
 ### Checks
 
 - Generate with base package `implementing_ades` and `diff -r` against the sample. Each difference is classified
   as a generator rule to fix, a sample choice that needs an override, or a sample bug.
+- Contract test on the generated classes, no data needed: for every list of children, the getter returns the
+  same `ChildList` on a second call and its parent is the object; adding an element sets the element's parent.
+  For every single child field, the setter sets the parent. For every choice, a setter clears the other
+  alternatives. This would have caught the sample's former `consistsOf` bug directly.
 - Round trip: compile the generated code in a test source set, read, write, compare the XML and validate it
-  against the schema. `test_ade_objects_v3.gml` lacks `consistsOf`, `BuildingUndergroundPart`,
+  against the schema. After reading, walk the objects and assert that every child held in a field declared by an
+  ADE class has that ADE object as parent; objects held by reference are skipped. Fields of core classes are
+  citygml4j's responsibility and are not checked here. Lost objects, such as the `consistsOf` parts, are not
+  visible to this check; only the XML comparison finds them, given data that contains them. `test_ade_objects_v3.gml` lacks `consistsOf`, `BuildingUndergroundPart`,
   `IndustrialBuilding(Part)`, `ElectricalAppliance`, `class`/`function`/`usage` and `address`, so a second dataset
   covering every ADE element is added.
 
 Expected differences from the sample:
 
 1. `MovingConstruction` gets the `accept` override (see "Visitor dispatch").
-2. `BuildingUnderground.getConsistsOf()` in the sample returns `new ChildList<>(this)` without assigning it to the
-   field, so parts added through the getter, including everything the adapter reads, are lost. Found by reading
-   the code; the round trip should confirm it.
+2. (Resolved.) `BuildingUnderground.getConsistsOf()` in the sample returned `new ChildList<>(this)` without
+   assigning it to the field, so parts added through the getter, including everything the adapter reads, were
+   lost. Confirmed and fixed in the sample on 2026-12-21, so this is no longer a difference.
 3. Fields are declared in schema order; the sample sometimes uses interface order. Write order is the same.
-4. No `@LevelOfDetail(0)` on `lod0GenericGeometry` (see "Envelope and geometry info").
-5. The walker also walks `lod0GenericGeometry` and `energyPerformanceCertifications` (see "ADE walker").
+4. The walker also walks `lod0GenericGeometry` and `energyPerformanceCertifications` (see "ADE walker").
+
+`@LevelOfDetail(0)` on `lod0GenericGeometry` is generated as in the sample (decided 2026-12-21), so it is no
+longer a difference.
+
+### Mapping file
+
+Optional JSON file (`--mapping`) with overrides, read with Jackson into `config`. Entries refer to schema
+components in the form the report uses for its subjects, so a reported problem can be copied into the file:
+`<prefix>:<TypeName>` for a type and `<prefix>:<TypeName>/<element>` for a property, where `<TypeName>` is the
+XSD type name. Only the LoD entry is defined so far; the other overrides named in this document (choice group
+names, plural names, the namespace prefix, `isValidBoundary`) will be added in the same structure when they
+are implemented.
+
+```json
+{
+  "properties": {
+    "test:AbstractBuildingUndergroundType/genericGeometry": { "lod": 2 }
+  }
+}
+```
+
+- `lod` sets the LoD of a geometry property and overrides a tagged value or the element name (see "Envelope and
+  geometry info"). This is how a property whose name carries no LoD gets `@LevelOfDetail`.
+- An entry that matches no property in the schema is reported as an error, so that typos are not silently
+  ignored.
+
+### XSD front end
+
+Implemented 2026-12-21 in `xsd.XsdFrontEnd` (tests: `XsdFrontEndTest`, `ValueTypesTest`, `CorpusTest`). Rules as
+built:
+
+- **ADE namespaces:** the input schema's namespace, plus the target namespaces in the parsed schema set that a
+  fresh `CityGMLSchemaHandler` does not know and whose types or elements use GML or CityGML. The last condition
+  keeps out the ShapeChange AppInfo schema that TestADE 2.0 and 3CIM import for annotations. (XSOM does not keep
+  the source documents here, so the imports cannot be checked directly.) Prefix and `version` come from each
+  schema document's root element (XSOM keeps neither). The Noise ADE binds its namespace as the default namespace,
+  so it has no prefix; codegen will need one from the mapping file or a default.
+- **Kinds of named ADE complex types:** a type used by a global element is an object type, or a hook if its base
+  is a non-ADE `ADEOf*` type. A type without an element that wraps exactly one global element is a property type
+  and produces no `TypeDef`. Any other type is an object type without an element. A `TypeDef` is named after its
+  element, otherwise after its type without the `Type` suffix.
+- **Supertype key:** the front end hands the resolver the QName of the base type's unique global element
+  (`core:AbstractOccupiedSpace`, `bldg:ADEOfAbstractBuilding`). A base of `anyType` maps to `gml:AbstractObject`,
+  the only head an `anyType`-based element can substitute. `SupertypeResolver<QName>` is therefore keyed by element
+  names, which matches the `XMLObjects` registry.
+- **Values:** `ValueTypes` holds only types with text content, for GML 3.1.1 and 3.2: codes, measures,
+  `MeasureListType`, `TimeIntervalLengthType`, `ReferenceType` (adapter by naming convention), and the 2.0 and 3.0
+  appearance colors (no adapter; read and written as a double list through `fromList`/`toList`).
+  `gml:UnitOfMeasureType` is listed as unsupported. `ValueTypesTest` loads every model class and adapter.
+  Every property type, ADE, GML or core, anonymous or named, becomes the wrapped element's class with an
+  association: `FEATURE` if derived from `gml:AbstractFeatureMemberType`, else `BY_VALUE_OR_REFERENCE` if any type
+  in the chain has `gml:AssociationAttributeGroup`, else `INLINE`. So `core:AddressPropertyType` becomes the core
+  value `Address` and `gml:GeometryPropertyType` the core value `AbstractGeometry`, both `BY_VALUE_OR_REFERENCE`.
+  The binding then finds the existing property class next to the target class: `<Name>Property` for CityGML
+  (`AbstractCityObjectProperty`), `<Name without Abstract>Property` for GML (`GeometryProperty`), checked by
+  loading it. Simple types walk up to a built-in type (all XSD date, time and duration types included); list types
+  of built-in items become a simple value with the list flag; unions become `STRING`.
+- **Multiplicity** multiplies the occurrences of enclosing groups. Alternatives of a choice get minimum 0 and a
+  `ChoiceGroup` (`choice<n>` per type, branch index); all elements of a sequence branch share the branch.
+  Repeating and nested choices are reported as errors.
+- **Reported, not mapped:** XML attributes (warning), wildcards (warning), `anyType` properties, element
+  references inside object types, lists of non-built-in items, anonymous enumerations, complex types with simple
+  content or derived by restriction, and CityGML 2.0 ADEs (errors). The values of 2.0 hook elements are mapped
+  anyway, so that unsupported value types show up. LoD from tagged values is not read yet (TestADE has none).
+- **Corpus check:** `CorpusTest` runs the front end over the six profiled schemas (skipped where a file is not
+  available locally) and expects exactly these errors besides the generic 2.0 ones: the 2.0 supertype gaps above
+  (10), `gml:UnitOfMeasureType` (3, Energy ADE) and `anyType` (1, i-UR). TestADE 3.0 and 3CIM map without errors.
+  TestADE 2.0 and 3CIM import the ShapeChange AppInfo schema from shapechange.net, which citygml4j does not ship,
+  so XSOM downloads it: these two cases need network access.
 
 ## One model for both versions
 
