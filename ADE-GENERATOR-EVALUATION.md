@@ -416,6 +416,16 @@ Checked 2026-12-21 against the examples:
   same `ChildList` on a second call and its parent is the object; adding an element sets the element's parent.
   For every single child field, the setter sets the parent. For every choice, a setter clears the other
   alternatives. This would have caught the sample's former `consistsOf` bug directly.
+  Implemented 2026-12-22 in `ModelContract` (test: `ModelContractTest`), driven by the binding and run by
+  reflection on compiled classes. Per list field: the getter returns the same list twice, an element added
+  through it is kept, `isSet` turns true, and for children the list is a `ChildList` whose parent is the object
+  and the element gets the object as parent; a list passed to the setter is kept and, for children, wrapped with
+  the object as parent. Per single field: the getter returns the value set, and the setter sets the parent of a
+  child. Per choice: setting an alternative of another branch clears the first. Per property class (not
+  references): the `(Target)` constructor makes the property the parent of its object. Fields of abstract classes
+  are checked on a concrete subclass. Results: generated TestADE 142 checks, hand-written sample 142, `values.xsd`
+  80, all passing. With the sample's former `getConsistsOf()` put back into the generated class, the check reports
+  exactly three violations for `consistsOf`: a new list on each call, the added element lost, `isSet` false.
 - Round trip: compile the generated code in a test source set, read, write, compare the XML and validate it
   against the schema. After reading, walk the objects and assert that every child held in a field declared by an
   ADE class has that ADE object as parent; objects held by reference are skipped. Fields of core classes are

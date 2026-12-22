@@ -5,35 +5,19 @@
 
 package org.citygml4j.ade.generator.codegen;
 
-import com.palantir.javapoet.JavaFile;
-import org.citygml4j.ade.generator.binding.Binder;
-import org.citygml4j.ade.generator.binding.Binding;
-import org.citygml4j.ade.generator.codegen.model.ModelGenerator;
-import org.citygml4j.ade.generator.codegen.xml.XmlGenerator;
-import org.citygml4j.ade.generator.config.Mapping;
-import org.citygml4j.ade.generator.model.AdeModel;
-import org.citygml4j.ade.generator.report.Report;
-import org.citygml4j.ade.generator.resolve.XmlObjectsSupertypeResolver;
-import org.citygml4j.ade.generator.xsd.XsdFrontEnd;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-
 import org.w3c.dom.Document;
 import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import org.xml.sax.InputSource;
 
-import javax.tools.JavaCompiler;
-import javax.tools.StandardJavaFileManager;
-import javax.tools.ToolProvider;
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.File;
 import java.io.StringReader;
-import java.io.StringWriter;
 import java.net.URL;
 import java.net.URLClassLoader;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -57,8 +41,9 @@ class RoundTripTest {
 
     @Test
     void generatedTestADEWritesWhatTheSampleWrites(@TempDir Path tmp) throws Exception {
-        Path classes = generate(samplesDir().resolve(
-                "src/main/resources/org/citygml4j/ade/testade/schemas/testADE.xsd"), "TestADE", tmp);
+        Path classes = GeneratedModule.generate(samplesDir().resolve(
+                "src/main/resources/org/citygml4j/ade/testade/schemas/testADE.xsd"), "TestADE", BASE_PACKAGE, tmp)
+                .classes();
 
         Path input = samplesDir().resolve("input/datasets/test_ade_objects_v3.gml");
         String expected = roundTrip(null, "implementing_ades.TestADE", input);
@@ -70,31 +55,11 @@ class RoundTripTest {
 
     @Test
     void generatedCodeReadsAndWritesEveryKindOfValue(@TempDir Path tmp) throws Exception {
-        Path classes = generate(Path.of(getClass().getResource("values.xsd").toURI()), "Values", tmp);
+        Path classes = GeneratedModule.generate(Path.of(getClass().getResource("values.xsd").toURI()), "Values",
+                BASE_PACKAGE, tmp).classes();
         Path input = Path.of(getClass().getResource("values.gml").toURI());
         String actual = roundTrip(classes, BASE_PACKAGE + ".Values", input);
         assertEquals(adeContent(Files.readString(input)), adeContent(actual), actual);
-    }
-
-    private Path generate(Path schema, String name, Path tmp) throws Exception {
-        Report report = new Report();
-        AdeModel model = new XsdFrontEnd(XmlObjectsSupertypeResolver.newInstance(), report).read(schema, name);
-        Binding binding = new Binder(BASE_PACKAGE, Mapping.empty(), getClass().getClassLoader(), report)
-                .bind(model);
-        XmlGenerator xmlGenerator = new XmlGenerator(BASE_PACKAGE, getClass().getClassLoader(), report);
-        List<JavaFile> files = new ArrayList<>(new ModelGenerator().generate(binding));
-        files.addAll(xmlGenerator.generate(binding));
-        assertFalse(report.hasErrors(), () -> report.getEntries().toString());
-
-        Path classes = tmp.resolve("classes");
-        compile(files, tmp.resolve("src"), classes);
-        for (Map.Entry<String, Path> entry : xmlGenerator.schemaFiles(binding).entrySet()) {
-            Path target = classes.resolve(entry.getKey().substring(1));
-            Files.createDirectories(target.getParent());
-            Files.copy(entry.getValue(), target);
-        }
-
-        return classes;
     }
 
     // the ADE elements in document order, with their attributes and text
@@ -136,25 +101,6 @@ class RoundTripTest {
         }
 
         return elements;
-    }
-
-    private void compile(List<JavaFile> files, Path sourceDir, Path classes) throws Exception {
-        List<Path> sources = new ArrayList<>();
-        for (JavaFile file : files) {
-            sources.add(SourceFormatter.write(file, sourceDir));
-        }
-
-        Files.createDirectories(classes);
-        JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
-        StringWriter output = new StringWriter();
-        try (StandardJavaFileManager fileManager = compiler.getStandardFileManager(null, null,
-                StandardCharsets.UTF_8)) {
-            boolean success = compiler.getTask(output, fileManager, null,
-                    List.of("-proc:full", "-classpath", System.getProperty("java.class.path"),
-                            "-d", classes.toString()),
-                    null, fileManager.getJavaFileObjectsFromPaths(sources)).call();
-            assertTrue(success, output::toString);
-        }
     }
 
     // the generated classes replace the samples, each run gets a class loader of its own
