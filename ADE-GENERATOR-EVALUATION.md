@@ -429,7 +429,12 @@ Checked 2026-12-21 against the examples:
 - Round trip: compile the generated code in a test source set, read, write, compare the XML and validate it
   against the schema. After reading, walk the objects and assert that every child held in a field declared by an
   ADE class has that ADE object as parent; objects held by reference are skipped. Fields of core classes are
-  citygml4j's responsibility and are not checked here. Lost objects, such as the `consistsOf` parts, are not
+  citygml4j's responsibility and are not checked here. Implemented 2026-12-22 in `RoundTripRunner.checkParents` (tests in `RoundTripTest`):
+  after reading, a reflective walk over the whole object graph checks each child held, directly or in a list, in
+  a field declared by an ADE class; referenced objects sit in gml-objects fields of the reference classes and are
+  not checked. `test_ade_objects_v3.gml` gives 7 checked children with the generated module and 7 with the
+  sample, `values.gml` 11, all with the right parent. With `asChild` removed from the generated
+  `BuildingProperties.setFloorArea`, the check reports exactly `BuildingProperties.floorArea`. Lost objects, such as the `consistsOf` parts, are not
   visible to this check; only the XML comparison finds them, given data that contains them. `test_ade_objects_v3.gml` lacks `consistsOf`, `BuildingUndergroundPart`,
   `IndustrialBuilding(Part)`, `ElectricalAppliance`, `class`/`function`/`usage` and `address`, so a second dataset
   covering every ADE element is added.

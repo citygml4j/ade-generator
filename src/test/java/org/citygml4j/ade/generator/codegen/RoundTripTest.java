@@ -21,6 +21,7 @@ import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +34,14 @@ import static org.junit.jupiter.api.Assertions.*;
 class RoundTripTest {
     private static final String BASE_PACKAGE = "generated.testade";
 
+    private static Path testADESchema() {
+        return samplesDir().resolve("src/main/resources/org/citygml4j/ade/testade/schemas/testADE.xsd");
+    }
+
+    private static Path testADEDataset() {
+        return samplesDir().resolve("input/datasets/test_ade_objects_v3.gml");
+    }
+
     private static Path samplesDir() {
         String samplesDir = System.getProperty("citygml4j.samples.dir");
         assertNotNull(samplesDir, "System property citygml4j.samples.dir is not set.");
@@ -41,11 +50,8 @@ class RoundTripTest {
 
     @Test
     void generatedTestADEWritesWhatTheSampleWrites(@TempDir Path tmp) throws Exception {
-        Path classes = GeneratedModule.generate(samplesDir().resolve(
-                "src/main/resources/org/citygml4j/ade/testade/schemas/testADE.xsd"), "TestADE", BASE_PACKAGE, tmp)
-                .classes();
-
-        Path input = samplesDir().resolve("input/datasets/test_ade_objects_v3.gml");
+        Path classes = GeneratedModule.generate(testADESchema(), "TestADE", BASE_PACKAGE, tmp).classes();
+        Path input = testADEDataset();
         String expected = roundTrip(null, "implementing_ades.TestADE", input);
         String actual = roundTrip(classes, BASE_PACKAGE + ".TestADE", input);
         assertTrue(actual.contains("<test:BuildingUnderground"), actual);
@@ -60,6 +66,44 @@ class RoundTripTest {
         Path input = Path.of(getClass().getResource("values.gml").toURI());
         String actual = roundTrip(classes, BASE_PACKAGE + ".Values", input);
         assertEquals(adeContent(Files.readString(input)), adeContent(actual), actual);
+    }
+
+    @Test
+    void childrenReadByTheGeneratedTestADEHaveTheirParents(@TempDir Path tmp) throws Exception {
+        Path classes = GeneratedModule.generate(testADESchema(), "TestADE", BASE_PACKAGE, tmp).classes();
+        Map<String, Object> generated = checkParents(classes, BASE_PACKAGE + ".TestADE", testADEDataset(),
+                BASE_PACKAGE);
+        Map<String, Object> sample = checkParents(null, "implementing_ades.TestADE", testADEDataset(),
+                "implementing_ades");
+
+        assertEquals(List.of(), generated.get("violations"));
+        assertEquals(List.of(), sample.get("violations"));
+        assertTrue((int) generated.get("checks") > 0);
+        assertEquals(sample.get("checks"), generated.get("checks"));
+    }
+
+    @Test
+    void childrenReadByTheGeneratedValuesHaveTheirParents(@TempDir Path tmp) throws Exception {
+        Path classes = GeneratedModule.generate(Path.of(getClass().getResource("values.xsd").toURI()), "Values",
+                BASE_PACKAGE, tmp).classes();
+        Map<String, Object> result = checkParents(classes, BASE_PACKAGE + ".Values",
+                Path.of(getClass().getResource("values.gml").toURI()), BASE_PACKAGE);
+
+        assertEquals(List.of(), result.get("violations"));
+        assertTrue((int) result.get("checks") > 0);
+    }
+
+    @Test
+    void parentCheckFindsASetterWithoutAsChild(@TempDir Path tmp) throws Exception {
+        Path classes = GeneratedModule.generate(testADESchema(), "TestADE", BASE_PACKAGE, tmp,
+                (name, source) -> name.equals("BuildingProperties") ?
+                        source.replace("this.floorArea = asChild(floorArea);", "this.floorArea = floorArea;") :
+                        source).classes();
+        Map<String, Object> result = checkParents(classes, BASE_PACKAGE + ".TestADE", testADEDataset(),
+                BASE_PACKAGE);
+
+        assertEquals(List.of("BuildingProperties.floorArea: the parent is not the object holding it"),
+                result.get("violations"));
     }
 
     // the ADE elements in document order, with their attributes and text
@@ -103,8 +147,18 @@ class RoundTripTest {
         return elements;
     }
 
-    // the generated classes replace the samples, each run gets a class loader of its own
     private String roundTrip(Path classes, String adeClassName, Path input) throws Exception {
+        return (String) run(classes, "roundTrip", adeClassName, input.toString());
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> checkParents(Path classes, String adeClassName, Path input, String adePackage)
+            throws Exception {
+        return (Map<String, Object>) run(classes, "checkParents", adeClassName, input.toString(), adePackage);
+    }
+
+    // the generated classes replace the samples, each run gets a class loader of its own
+    private Object run(Path classes, String method, String... arguments) throws Exception {
         List<URL> urls = new ArrayList<>();
         if (classes != null) {
             urls.add(classes.toUri().toURL());
@@ -116,11 +170,13 @@ class RoundTripTest {
             }
         }
 
+        Class<?>[] types = new Class<?>[arguments.length];
+        Arrays.fill(types, String.class);
         try (URLClassLoader loader = new URLClassLoader(urls.toArray(URL[]::new),
                 ClassLoader.getPlatformClassLoader())) {
-            return (String) loader.loadClass(RoundTripRunner.class.getName())
-                    .getMethod("roundTrip", String.class, String.class)
-                    .invoke(null, adeClassName, input.toString());
+            return loader.loadClass(RoundTripRunner.class.getName())
+                    .getMethod(method, types)
+                    .invoke(null, (Object[]) arguments);
         }
     }
 }
