@@ -21,6 +21,11 @@ tasks.named('javadoc') {
     enabled = false
 }
 
+// the samples write their resources to their classes folder, which the test compile classpath contains
+tasks.named('compileTestJava') {
+    dependsOn ':citygml4j-samples:processResources'
+}
+
 tasks.named('test') {
     systemProperty 'citygml4j.samples.dir', project(':citygml4j-samples').projectDir.absolutePath
 }
