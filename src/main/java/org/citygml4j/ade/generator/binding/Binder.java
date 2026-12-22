@@ -9,11 +9,18 @@ import com.palantir.javapoet.*;
 import org.citygml4j.ade.generator.config.Mapping;
 import org.citygml4j.ade.generator.model.*;
 import org.citygml4j.ade.generator.report.Report;
+import org.citygml4j.ade.generator.resolve.SupertypeResolver;
+import org.citygml4j.ade.generator.resolve.XmlObjectsSupertypeResolver;
+import org.citygml4j.core.model.CityGMLVersion;
 import org.citygml4j.core.model.ade.ADEObject;
-import org.citygml4j.core.model.core.ImplicitGeometryProperty;
-import org.citygml4j.core.model.core.StandardObjectClassifier;
+import org.citygml4j.core.model.core.*;
+import org.citygml4j.core.model.generics.GenericThematicSurface;
 import org.citygml4j.core.util.CityGMLPatterns;
 import org.citygml4j.core.visitor.ObjectVisitor;
+import org.citygml4j.xml.CityGMLContext;
+import org.citygml4j.xml.CityGMLContextException;
+import org.citygml4j.xml.module.Module;
+import org.citygml4j.xml.module.citygml.CityGMLModules;
 import org.xmlobjects.gml.model.base.Reference;
 import org.xmlobjects.gml.model.basictypes.Code;
 import org.xmlobjects.gml.model.geometry.GeometryProperty;
@@ -45,6 +52,8 @@ public class Binder {
     private final Map<String, String> prefixes = new HashMap<>();
     private final Map<AdeRef, Map<Association, ClassName>> propertyClasses = new HashMap<>();
     private final Set<String> usedMappings = new HashSet<>();
+    private CityGMLVersion version;
+    private SupertypeResolver<QName> coreResolver;
 
     public Binder(String basePackage, Mapping mapping, ClassLoader classLoader, Report report) {
         this.basePackage = Objects.requireNonNull(basePackage, "The base package must not be null.");
@@ -60,6 +69,7 @@ public class Binder {
         prefixes.clear();
         propertyClasses.clear();
         usedMappings.clear();
+        version = model.cityGMLVersion();
 
         model = applyMapping(model);
         boolean single = model.namespaces().size() == 1;
@@ -107,6 +117,10 @@ public class Binder {
                 .filter(key -> !usedMappings.contains(key))
                 .sorted()
                 .forEach(key -> report.error(key, "The mapping file entry matches no property of the schema."));
+        mapping.types().keySet().stream()
+                .filter(key -> !usedMappings.contains(key))
+                .sorted()
+                .forEach(key -> report.error(key, "The mapping file entry matches no type of the schema."));
 
         return new Binding(model, namespaces);
     }
@@ -257,6 +271,14 @@ public class Binder {
     private BoundType bind(AdeNamespace namespace, TypeDef typeDef) {
         AdeRef ref = new AdeRef(namespace.uri(), typeDef.name());
         ClassName className = classNames.get(ref);
+        String key = typeSubject(typeDef);
+        if (mapping.types().containsKey(key)) {
+            usedMappings.add(key);
+            if (!(typeDef instanceof ObjectType)) {
+                report.error(key, "boundaries in the mapping file is only allowed for space types.");
+            }
+        }
+
         return switch (typeDef) {
             case EnumType enumType -> bindEnum(enumType, className);
             case ObjectType objectType -> bindObject(namespace, objectType, className);
@@ -322,7 +344,9 @@ public class Binder {
 
         return new BoundClass(objectType, className, superclass, adeSuperclass, objectType.isAbstract(),
                 interfaces, fields, !adeSuperclass && overridesAccept(coreClass),
-                adeSuperclass ? List.of() : stubs(coreClass, subject));
+                adeSuperclass ? List.of() : stubs(coreClass, subject),
+                groupNames(objectType, fields, coreClass, subject),
+                boundaries(coreClass, !adeSuperclass && leavesBoundariesOpen(coreClass), subject));
     }
 
     private BoundClass bindHook(AdeNamespace namespace, HookType hookType, ClassName className) {
@@ -342,7 +366,8 @@ public class Binder {
                 false, subject);
 
         return new BoundClass(hookType, className, superclass, false, false, List.of(), fields,
-                overridesAccept(coreClass), stubs(coreClass, subject));
+                overridesAccept(coreClass), stubs(coreClass, subject), groupNames(hookType, fields, coreClass, subject),
+                null);
     }
 
     private List<BoundField> bindFields(AdeNamespace namespace, TypeDef typeDef, List<PropertyDef> properties,
@@ -680,7 +705,8 @@ public class Binder {
 
         List<Method> stubs = new ArrayList<>();
         abstractMethods.forEach((signature, method) -> {
-            if (!implemented.contains(signature)) {
+            // isValidBoundary is generated, see boundaries
+            if (!implemented.contains(signature) && !isValidBoundaryMethod(method)) {
                 stubs.add(method);
                 report.note(subject, "The method " + method.getName() + " inherited from " +
                         method.getDeclaringClass().getName() + " gets a stub; edit it by hand.");
@@ -688,6 +714,174 @@ public class Binder {
         });
 
         return stubs;
+    }
+
+    private boolean isValidBoundaryMethod(Method method) {
+        return method.getName().equals("isValidBoundary")
+                && Arrays.equals(method.getParameterTypes(), new Class<?>[]{Class.class});
+    }
+
+    private boolean leavesBoundariesOpen(Class<?> coreClass) {
+        try {
+            return Modifier.isAbstract(coreClass.getMethod("isValidBoundary", Class.class).getModifiers());
+        } catch (NoSuchMethodException e) {
+            return false;
+        }
+    }
+
+    // the boundary classes isValidBoundary accepts besides ADEObject: from the mapping file, or ClosureSurface and
+    // GenericThematicSurface as in the core spaces without surfaces of their own if the core class leaves the
+    // method open; null if the class does not generate isValidBoundary
+    private List<ClassName> boundaries(Class<?> coreClass, boolean open, String subject) {
+        Mapping.TypeMapping typeMapping = mapping.types().get(subject);
+        if (typeMapping != null && typeMapping.boundaries() != null) {
+            if (!AbstractSpace.class.isAssignableFrom(coreClass)) {
+                report.error(subject, "boundaries in the mapping file is only allowed for space types.");
+                return null;
+            }
+
+            List<ClassName> boundaries = new ArrayList<>();
+            for (String name : typeMapping.boundaries()) {
+                ClassName boundary = boundaryClass(name, subject);
+                if (boundary != null && !boundaries.contains(boundary)) {
+                    boundaries.add(boundary);
+                }
+            }
+
+            return boundaries;
+        } else if (open) {
+            report.note(subject, "isValidBoundary accepts ClosureSurface, GenericThematicSurface and the " +
+                    "boundaries of every ADE. Set the boundaries with \"types\" in the mapping file.");
+            return List.of(ClassName.get(ClosureSurface.class), ClassName.get(GenericThematicSurface.class));
+        }
+
+        return null;
+    }
+
+    // <prefix>:<TypeName> of an ADE type of the schema or of a CityGML type
+    private ClassName boundaryClass(String name, String subject) {
+        int colon = name.indexOf(':');
+        if (colon < 1 || !name.endsWith("Type") || name.length() == colon + 1 + "Type".length()) {
+            report.error(subject, "The boundary " + name + " from the mapping file is not a type name of the form " +
+                    "<prefix>:<TypeName>.");
+            return null;
+        }
+
+        for (Map.Entry<AdeRef, TypeDef> entry : typeDefs.entrySet()) {
+            if (name.equals(typeSubject(entry.getValue()))) {
+                Class<?> root = entry.getValue() instanceof ObjectType objectType ? rootClass(objectType) : null;
+                if (root == null || !AbstractSpaceBoundary.class.isAssignableFrom(root)) {
+                    report.error(subject, "The boundary " + name + " from the mapping file is not a space " +
+                            "boundary type.");
+                    return null;
+                }
+
+                return classNames.get(entry.getKey());
+            }
+        }
+
+        String prefix = name.substring(0, colon);
+        String localName = name.substring(colon + 1, name.length() - "Type".length());
+        Module module = CityGMLModules.of(version).getModules().stream()
+                .filter(candidate -> prefix.equals(candidate.getNamespacePrefix()))
+                .findFirst()
+                .orElse(null);
+        Class<?> type = module != null ?
+                coreResolver().resolve(new QName(module.getNamespaceURI(), localName))
+                        .map(ref -> load(ref.className()))
+                        .orElse(null) :
+                null;
+
+        if (type == null) {
+            report.error(subject, "The boundary " + name + " from the mapping file is not a type of the schema or " +
+                    "of CityGML " + version + ".");
+            return null;
+        } else if (!AbstractSpaceBoundary.class.isAssignableFrom(type)) {
+            report.error(subject, "The boundary " + name + " from the mapping file is not a space boundary type.");
+            return null;
+        }
+
+        return ClassName.get(type);
+    }
+
+    private SupertypeResolver<QName> coreResolver() {
+        if (coreResolver == null) {
+            try {
+                coreResolver = new XmlObjectsSupertypeResolver(CityGMLContext.newInstance(classLoader).getXMLObjects(),
+                        classLoader);
+            } catch (CityGMLContextException e) {
+                throw new IllegalStateException("Failed to create a CityGML context.", e);
+            }
+        }
+
+        return coreResolver;
+    }
+
+    // the citygml4j class at the end of the ADE supertype chain, without reporting
+    private Class<?> rootClass(ObjectType objectType) {
+        SuperRef supertype = objectType.supertype();
+        Set<AdeRef> visited = new HashSet<>();
+        while (supertype instanceof AdeRef ref) {
+            if (!visited.add(ref) || !(typeDefs.get(ref) instanceof ObjectType superType)) {
+                return null;
+            }
+
+            supertype = superType.supertype();
+        }
+
+        return supertype instanceof CoreRef(String className) ? load(className) : null;
+    }
+
+    // choice id to the group name from the mapping file
+    private Map<String, String> groupNames(TypeDef typeDef, List<BoundField> fields, Class<?> coreClass,
+                                           String subject) {
+        Map<String, String> groups = new LinkedHashMap<>();
+        for (BoundField field : fields) {
+            Mapping.PropertyMapping propertyMapping = propertyMapping(typeDef, field.def());
+            if (propertyMapping == null || propertyMapping.group() == null) {
+                continue;
+            }
+
+            String key = mappingKey(typeDef, field.def());
+            String group = JavaNames.capitalize(propertyMapping.group());
+            ChoiceGroup choice = field.def().choice();
+            if (choice == null) {
+                report.error(key, "group in the mapping file is only allowed for the alternatives of a choice.");
+            } else if (group.isEmpty() || !SourceVersion.isName("isSet" + group)) {
+                report.error(key, "The group name " + propertyMapping.group() + " from the mapping file is not " +
+                        "valid in a Java method name.");
+            } else {
+                String other = groups.putIfAbsent(choice.id(), group);
+                if (other != null && !other.equals(group)) {
+                    report.error(key, "The mapping file gives the choice the group names " + other + " and " +
+                            group + ".");
+                }
+            }
+        }
+
+        Set<String> methods = new HashSet<>();
+        for (BoundField field : fields) {
+            methods.addAll(List.of(field.getter(), field.setter(), field.isSet()));
+        }
+
+        for (Method method : coreClass.getMethods()) {
+            if (method.getParameterCount() == 0) {
+                methods.add(method.getName());
+            }
+        }
+
+        Set<String> used = new HashSet<>();
+        groups.values().removeIf(group -> {
+            if (methods.contains("isSet" + group) || methods.contains("unset" + group) || !used.add(group)) {
+                report.error(subject, "The group name " + group + " from the mapping file clashes with another " +
+                        "method of the class.");
+                return true;
+            }
+
+            return false;
+        });
+
+        return groups;
     }
 
     private String signature(Method method) {

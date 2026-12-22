@@ -11,6 +11,7 @@ import org.citygml4j.ade.generator.model.Association;
 import org.citygml4j.ade.generator.model.ChoiceGroup;
 import org.citygml4j.core.model.ade.ADEObject;
 import org.citygml4j.core.model.common.LevelOfDetail;
+import org.citygml4j.core.model.core.AbstractSpaceBoundary;
 import org.citygml4j.core.visitor.ObjectVisitor;
 import org.xmlobjects.gml.model.base.AbstractInlineProperty;
 import org.xmlobjects.gml.model.base.AbstractProperty;
@@ -81,6 +82,10 @@ public class ModelGenerator {
             builder.addMethod(stub(stub));
         }
 
+        if (boundClass.boundaries() != null) {
+            builder.addMethod(isValidBoundary(boundClass.boundaries()));
+        }
+
         Map<String, List<BoundField>> choices = choices(boundClass.fields());
         for (BoundField field : boundClass.fields()) {
             builder.addMethod(getter(field));
@@ -94,7 +99,7 @@ public class ModelGenerator {
         Set<String> methods = new HashSet<>();
         builder.build().methodSpecs().forEach(method -> methods.add(method.name()));
         choices.forEach((id, fields) -> {
-            String group = groupName(id, fields, methods);
+            String group = boundClass.groupNames().getOrDefault(id, groupName(id, fields, methods));
             builder.addMethod(isSetGroup(group, fields));
             builder.addMethod(unsetGroup(group, fields));
         });
@@ -252,6 +257,23 @@ public class ModelGenerator {
                 .addModifiers(Modifier.PUBLIC);
         fields.forEach(field -> builder.addStatement("$N = null", field.name()));
         return builder.build();
+    }
+
+    private MethodSpec isValidBoundary(List<ClassName> boundaries) {
+        CodeBlock.Builder condition = CodeBlock.builder();
+        for (ClassName boundary : boundaries) {
+            condition.add("$T.class.isAssignableFrom(type)\n|| ", boundary);
+        }
+
+        condition.add("$T.class.isAssignableFrom(type)", ADEObject.class);
+        return MethodSpec.methodBuilder("isValidBoundary")
+                .addAnnotation(Override.class)
+                .addModifiers(Modifier.PUBLIC)
+                .returns(TypeName.BOOLEAN)
+                .addParameter(ParameterizedTypeName.get(ClassName.get(Class.class),
+                        WildcardTypeName.subtypeOf(AbstractSpaceBoundary.class)), "type")
+                .addStatement("return $L", condition.build())
+                .build();
     }
 
     private MethodSpec stub(Method method) {

@@ -37,8 +37,8 @@ class ModelGeneratorTest {
         Report report = new Report();
         AdeModel model = new XsdFrontEnd(XmlObjectsSupertypeResolver.newInstance(), report).read(samplesDir()
                 .resolve("src/main/resources/org/citygml4j/ade/testade/schemas/testADE.xsd"), "TestADE");
-        Binding binding = new Binder("implementing_ades", Mapping.empty(), getClass().getClassLoader(), report)
-                .bind(model);
+        Binding binding = new Binder("implementing_ades", Mapping.read(Path.of(getClass()
+                .getResource("/org/citygml4j/ade/generator/codegen/testADE-mapping.json").toURI())), getClass().getClassLoader(), report).bind(model);
         assertFalse(report.hasErrors(), () -> report.getEntries().toString());
 
         Path sampleDir = samplesDir().resolve("src/main/java/implementing_ades/model");
@@ -124,6 +124,26 @@ class ModelGeneratorTest {
                 """), source);
         assertTrue(source.contains("public void unsetChoice2() {"), source);
         assertTrue(source.contains("poses = new ArrayList<>();"), source);
+    }
+
+    @Test
+    void choiceGroupNameComesFromTheMappingFile() throws Exception {
+        Report report = new Report();
+        AdeModel model = new XsdFrontEnd(XmlObjectsSupertypeResolver.newInstance(), report).read(Path.of(getClass()
+                .getResource("/org/citygml4j/ade/generator/codegen/values.xsd").toURI()), "Values");
+        Binding binding = new Binder("org.example", new Mapping(Map.of(), Map.of("val:ValuesType/stringValue",
+                new Mapping.PropertyMapping(null, null, null, "content"))), getClass().getClassLoader(), report)
+                .bind(model);
+        assertFalse(report.hasErrors(), () -> report.getEntries().toString());
+
+        String source = new ModelGenerator().generate(binding).stream()
+                .filter(file -> file.typeSpec().name().equals("Values"))
+                .map(SourceFormatter::format)
+                .findFirst()
+                .orElseThrow();
+        assertTrue(source.contains("public boolean isSetContent() {"), source);
+        assertTrue(source.contains("public void unsetContent() {"), source);
+        assertFalse(source.contains("unsetValue"), source);
     }
 
     @Test

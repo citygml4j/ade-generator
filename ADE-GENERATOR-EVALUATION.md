@@ -356,7 +356,8 @@ ADE type with ADE subtypes gets `Abstract<Name>Adapter<T>` plus `<Name>Adapter`,
   `StandardObjectClassifier`. `class` is always named `classifier`.
 - `accept(ObjectVisitor)` is overridden whenever a superclass declares it.
 - Abstract methods left open by the core superclass get a stub; `isValidBoundary` returns `false` and is reported
-  for hand editing.
+  for hand editing. (Replaced after milestone 3 by a generated `isValidBoundary`, see "Mapping file: boundaries and
+  choice group names".)
 - Parent relations follow the rules in "Parent relations: `Child` and `ChildList`" below.
 - With a single namespace, packages are `<base>.model`, `<base>.adapter`, `<base>.module` and `<base>.walker`,
   without a prefix segment.
@@ -470,7 +471,8 @@ components in the form the report uses for its subjects, so a reported problem c
 XSD type name. Only the LoD entry is defined so far; the other overrides named in this document (choice group
 names, plural names, the namespace prefix, `isValidBoundary`) will be added in the same structure when they
 are implemented. Milestones 2 and 3 added `name`, `maxOccurs`, hook keys `<prefix>:<element>` and namespace
-prefixes (see "Milestone 3 design").
+prefixes (see "Milestone 3 design"); after milestone 3 came `types` with `boundaries` and the property entry
+`group` (see "Mapping file: boundaries and choice group names").
 
 ```json
 {
@@ -921,6 +923,65 @@ Results (91 generator tests, none skipped, all passing; all milestone 1 and 2 te
   keep the contract; the 5 Noise datasets, the 20 Energy datasets and the constructs dataset round-trip with the
   same ADE content, valid input and output and no parent violation; the synthetic datasets of all five use every
   element their schemas declare, are valid, are written again unchanged and pass the parent check.
+
+## Mapping file: boundaries and choice group names
+
+Added after milestone 3, because `isValidBoundary` is a core requirement of CityGML 3.0 spaces and should not need
+a hand edit in every generated module.
+
+### Problem
+
+The stub `isValidBoundary` returned `false`. `AbstractSpaceAdapter` reads boundaries with `addBoundary`, which drops
+a boundary the method rejects, so an ADE space on an open core class lost every boundary when read. TestADE's
+`BuildingUnderground` (base `core:AbstractOccupiedSpaceType`) is such a space; the tests did not notice because its
+dataset had no boundary. The core classes that leave the method open are `AbstractSpace`, `AbstractLogicalSpace`,
+`AbstractPhysicalSpace`, `AbstractOccupiedSpace`, `AbstractUnoccupiedSpace`, `AbstractBuildingSubdivision` and
+`AbstractFillingElement`.
+
+### Rules
+
+- **Generated `isValidBoundary`** in the form of the core model, one `isAssignableFrom` per class, always ending
+  with `ADEObject`, which every concrete core space accepts too.
+- **Default:** the first ADE class on a core class that leaves the method open accepts `ClosureSurface` and
+  `GenericThematicSurface`, as the core spaces without surfaces of their own do (`CityFurniture`,
+  `GenericOccupiedSpace`, `BuildingUnit`). The class gets a note in the report. `isValidBoundary` is no longer a
+  stub.
+- **Mapping file:** a new `types` section keyed by `<prefix>:<TypeName>`, like the report subjects:
+  ```json
+  "types": {
+    "test:AbstractBuildingUndergroundType": {
+      "boundaries": ["con:AbstractConstructionSurfaceType", "core:ClosureSurfaceType"]
+    }
+  }
+  ```
+  The list replaces the default; `ADEObject` stays. It is allowed on any ADE space type and then generates the
+  method on that class, also below an ADE superclass or on a concrete core space such as `bldg:BuildingType`.
+  Entries are XSD type names: an ADE type of the schema, or a CityGML type with the standard prefix of the
+  model's CityGML version (`core`, `con`, `bldg`, `gen`, ...), resolved through the element without `Type`.
+  Errors: not of the form `<prefix>:<TypeName>`, not a type of the schema or of CityGML, not a space boundary, an
+  entry on a type that is not a space (including hooks and enumerations), an entry that matches no type.
+- **Choice group name:** `group` on the property entry of any alternative of a choice names `isSet<Group>()` and
+  `unset<Group>()`; the first letter is capitalized. Errors: `group` on a property in no choice, two different
+  names for one choice, a name that is not valid in a method name, and a name whose methods clash with a getter,
+  setter or `isSet` method of the class, a method of the core class or another group.
+
+### Implementation
+
+Implemented 2026-12-22 in `Binder` (`boundaries`, `groupNames`), `BoundClass` (`boundaries`, `groupNames`),
+`ModelGenerator` and `Mapping` (`TypeMapping`, `PropertyMapping.group`). Core type names are resolved with the
+`XmlObjectsSupertypeResolver`, created only when a mapping file lists boundaries.
+
+- **Sample:** `implementing_ades.model.AbstractBuildingUnderground` had the same `return false`. It now accepts
+  `AbstractConstructionSurface`, `ClosureSurface`, `GenericThematicSurface` and `ADEObject`, as the core
+  `AbstractConstruction` does. The generator reproduces it with `codegen/testADE-mapping.json`, which the sample
+  comparison, `BinderTest` and the TestADE round trips use.
+- **Dataset:** `test_ade_all_v3.gml` gives `BuildingUnderground` a `con:WallSurface` boundary. Without the
+  `boundaries` entry, the round trip drops it and `generatedTestADEWritesWhatTheSampleWritesForEveryElement` fails.
+- **ADE boundaries in the list** are accepted and generated, although `ADEObject` already accepts them; they
+  document the intended boundaries.
+
+Results: 96 generator tests, none skipped, all passing (5 new: boundaries and their errors, group names and their
+errors in `BinderTest`, and the generated group methods in `ModelGeneratorTest`).
 
 ## One model for both versions
 

@@ -49,14 +49,16 @@ class BinderTest {
         return new Binder("implementing_ades", mapping, BinderTest.class.getClassLoader(), report).bind(model);
     }
 
+    static Mapping testADEMapping() throws Exception {
+        return Mapping.read(Path.of(BinderTest.class.getResource(
+                "/org/citygml4j/ade/generator/codegen/testADE-mapping.json").toURI()));
+    }
+
     @Test
     void bindsTestADELikeTheSample() throws Exception {
         Report report = new Report();
-        Binding binding = bind(Mapping.empty(), report);
-        assertFalse(report.hasErrors(), () -> report.getEntries().toString());
-        assertEquals(List.of(new Report.Entry(Report.Level.NOTE, "test:AbstractBuildingUndergroundType",
-                "The method isValidBoundary inherited from org.citygml4j.core.model.core.AbstractSpace gets a " +
-                        "stub; edit it by hand.")), report.getEntries());
+        Binding binding = bind(testADEMapping(), report);
+        assertEquals(List.of(), report.getEntries());
 
         BoundNamespace namespace = binding.namespaces().get(0);
         assertEquals("implementing_ades", namespace.basePackage());
@@ -108,6 +110,8 @@ class BinderTest {
             for (Method stub : boundClass.stubs()) {
                 assertTrue(declares(sample, stub.getName(), stub.getParameterTypes()), subject + "." + stub.getName());
             }
+
+            assertEquals(declares(sample, "isValidBoundary", Class.class), boundClass.boundaries() != null, subject);
         }
 
         assertEquals(new TreeSet<>(List.of("AbstractBuildingUnderground", "BuildingProperties",
@@ -280,7 +284,7 @@ class BinderTest {
     }
 
     @Test
-    void stubsOnlyIsValidBoundaryForAbstractCoreClasses() throws Exception {
+    void abstractCoreClassesNeedNoStubs() throws Exception {
         Set<Class<?>> abstractClasses = new TreeSet<>(Comparator.comparing(Class::getName));
         org.citygml4j.xml.CityGMLContext.newInstance(getClass().getClassLoader()).getXMLObjects().getObjectTypes()
                 .keySet().forEach(type -> {
@@ -300,16 +304,147 @@ class BinderTest {
         }
 
         Report report = new Report();
-        new Binder("org.example", Mapping.empty(), getClass().getClassLoader(), report).bind(new AdeModel("All",
-                "1.0", model.cityGMLVersion(), List.of(new AdeNamespace("urn:all", "all", null, types))));
+        Binding binding = new Binder("org.example", Mapping.empty(), getClass().getClassLoader(), report)
+                .bind(new AdeModel("All", "1.0", model.cityGMLVersion(),
+                        List.of(new AdeNamespace("urn:all", "all", null, types))));
 
         assertTrue(abstractClasses.size() > 20, () -> "Only " + abstractClasses.size() + " abstract classes.");
         assertFalse(report.hasErrors(), () -> report.getEntries().toString());
         Set<String> messages = report.getEntries().stream()
                 .map(Report.Entry::message)
                 .collect(Collectors.toCollection(TreeSet::new));
-        assertEquals(Set.of("The method isValidBoundary inherited from org.citygml4j.core.model.core.AbstractSpace " +
-                "gets a stub; edit it by hand."), messages);
+        assertEquals(Set.of("isValidBoundary accepts ClosureSurface, GenericThematicSurface and the boundaries of " +
+                "every ADE. Set the boundaries with \"types\" in the mapping file."), messages);
+
+        Set<String> open = new TreeSet<>();
+        for (BoundType type : binding.namespaces().getFirst().types()) {
+            BoundClass boundClass = (BoundClass) type;
+            assertEquals(List.of(), boundClass.stubs(), boundClass.className().simpleName());
+            if (boundClass.boundaries() != null) {
+                open.add(boundClass.superclass().simpleName());
+            }
+        }
+
+        assertEquals(Set.of("AbstractBuildingSubdivision", "AbstractFillingElement", "AbstractLogicalSpace",
+                "AbstractOccupiedSpace", "AbstractPhysicalSpace", "AbstractSpace", "AbstractUnoccupiedSpace"), open);
+    }
+
+    private static BoundClass boundClass(Binding binding, String simpleName) {
+        return binding.namespaces().stream()
+                .flatMap(namespace -> namespace.types().stream())
+                .filter(type -> type.className().simpleName().equals(simpleName))
+                .map(BoundClass.class::cast)
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private static List<String> simpleNames(List<ClassName> classNames) {
+        return classNames != null ? classNames.stream().map(ClassName::simpleName).toList() : null;
+    }
+
+    @Test
+    void mappingFileSetsTheBoundariesOfSpaces() {
+        Report report = new Report();
+        Binding binding = bind(new Mapping(Map.of(), Map.of(
+                "test:AbstractBuildingUndergroundType", new Mapping.TypeMapping(List.of("con:WallSurfaceType",
+                        "test:SolarRoofSurfaceType", "con:WallSurfaceType")),
+                "test:IndustrialBuildingType", new Mapping.TypeMapping(List.of("core:ClosureSurfaceType"))),
+                Map.of()), report);
+
+        assertEquals(List.of(), report.getEntries());
+        assertEquals(List.of("WallSurface", "SolarRoofSurface"),
+                simpleNames(boundClass(binding, "AbstractBuildingUnderground").boundaries()));
+        assertEquals(List.of("ClosureSurface"), simpleNames(boundClass(binding, "IndustrialBuilding").boundaries()));
+        assertNull(boundClass(binding, "BuildingUnderground").boundaries());
+        assertNull(boundClass(binding, "IndustrialBuildingPart").boundaries());
+    }
+
+    @Test
+    void mappingFileRejectsBoundariesThatAreNoSpaceBoundaries() {
+        Report report = new Report();
+        Binding binding = bind(new Mapping(Map.of(), Map.of(
+                "test:AbstractBuildingUndergroundType", new Mapping.TypeMapping(List.of("WallSurfaceType",
+                        "con:WallSurface", "xyz:WallSurfaceType", "con:UnknownType", "bldg:BuildingRoomType",
+                        "test:FacilityType", "bldg:WallSurfaceType")),
+                "test:EnergyPerformanceCertificationType", new Mapping.TypeMapping(List.of("core:ClosureSurfaceType")),
+                "test:BuildingPropertiesType", new Mapping.TypeMapping(List.of("core:ClosureSurfaceType")),
+                "test:UnknownType", new Mapping.TypeMapping(List.of())),
+                Map.of()), report);
+
+        String space = "test:AbstractBuildingUndergroundType";
+        assertEquals(Set.of(
+                new Report.Entry(Report.Level.ERROR, space, "The boundary WallSurfaceType from the mapping file is " +
+                        "not a type name of the form <prefix>:<TypeName>."),
+                new Report.Entry(Report.Level.ERROR, space, "The boundary con:WallSurface from the mapping file is " +
+                        "not a type name of the form <prefix>:<TypeName>."),
+                new Report.Entry(Report.Level.ERROR, space, "The boundary xyz:WallSurfaceType from the mapping " +
+                        "file is not a type of the schema or of CityGML 3.0."),
+                new Report.Entry(Report.Level.ERROR, space, "The boundary con:UnknownType from the mapping file " +
+                        "is not a type of the schema or of CityGML 3.0."),
+                new Report.Entry(Report.Level.ERROR, space, "The boundary bldg:WallSurfaceType from the mapping " +
+                        "file is not a type of the schema or of CityGML 3.0."),
+                new Report.Entry(Report.Level.ERROR, space, "The boundary bldg:BuildingRoomType from the mapping " +
+                        "file is not a space boundary type."),
+                new Report.Entry(Report.Level.ERROR, space, "The boundary test:FacilityType from the mapping file " +
+                        "is not a space boundary type."),
+                new Report.Entry(Report.Level.ERROR, "test:EnergyPerformanceCertificationType", "boundaries in " +
+                        "the mapping file is only allowed for space types."),
+                new Report.Entry(Report.Level.ERROR, "test:BuildingPropertiesType", "boundaries in the mapping " +
+                        "file is only allowed for space types."),
+                new Report.Entry(Report.Level.ERROR, "test:UnknownType", "The mapping file entry matches no type " +
+                        "of the schema.")), new HashSet<>(report.getEntries()));
+        assertEquals(10, report.getEntries().size(), () -> report.getEntries().toString());
+        assertEquals(List.of(), boundClass(binding, "AbstractBuildingUnderground").boundaries());
+    }
+
+    private static Binding bindValues(Map<String, Mapping.PropertyMapping> properties, Report report)
+            throws Exception {
+        Report frontEnd = new Report();
+        AdeModel values = new XsdFrontEnd(XmlObjectsSupertypeResolver.newInstance(), frontEnd).read(Path.of(
+                BinderTest.class.getResource("/org/citygml4j/ade/generator/codegen/values.xsd").toURI()), "Values");
+        assertFalse(frontEnd.hasErrors(), () -> frontEnd.getEntries().toString());
+        return new Binder("org.example", new Mapping(Map.of(), properties), BinderTest.class.getClassLoader(),
+                report).bind(values);
+    }
+
+    private static List<Report.Entry> errors(Report report) {
+        return report.getEntries().stream().filter(entry -> entry.level() == Report.Level.ERROR).toList();
+    }
+
+    private static Mapping.PropertyMapping group(String group) {
+        return new Mapping.PropertyMapping(null, null, null, group);
+    }
+
+    @Test
+    void mappingFileNamesChoiceGroups() throws Exception {
+        Report report = new Report();
+        Binding binding = bindValues(Map.of("val:ValuesType/codeValue", group("content"),
+                "val:ValuesType/stringValue", group("Content")), report);
+        assertEquals(List.of(), errors(report));
+        assertEquals(List.of("Content"), List.copyOf(boundClass(binding, "Values").groupNames().values()));
+    }
+
+    @Test
+    void mappingFileRejectsInvalidChoiceGroups() throws Exception {
+        Map<Map<String, Mapping.PropertyMapping>, Report.Entry> cases = Map.of(
+                Map.of("val:ValuesType/text", group("content")),
+                new Report.Entry(Report.Level.ERROR, "val:ValuesType/text", "group in the mapping file is only " +
+                        "allowed for the alternatives of a choice."),
+                Map.of("val:ValuesType/codeValue", group("content"), "val:ValuesType/stringValue", group("other")),
+                new Report.Entry(Report.Level.ERROR, "val:ValuesType/stringValue", "The mapping file gives the " +
+                        "choice the group names Content and Other."),
+                Map.of("val:ValuesType/codeValue", group("a-b")),
+                new Report.Entry(Report.Level.ERROR, "val:ValuesType/codeValue", "The group name a-b from the " +
+                        "mapping file is not valid in a Java method name."),
+                Map.of("val:ValuesType/codeValue", group("text")),
+                new Report.Entry(Report.Level.ERROR, "val:ValuesType", "The group name Text from the mapping file " +
+                        "clashes with another method of the class."));
+
+        for (Map.Entry<Map<String, Mapping.PropertyMapping>, Report.Entry> entry : cases.entrySet()) {
+            Report report = new Report();
+            bindValues(entry.getKey(), report);
+            assertEquals(List.of(entry.getValue()), errors(report));
+        }
     }
 
     private static boolean declares(Class<?> type, String name, Class<?>... parameterTypes) {

@@ -35,6 +35,23 @@
           <test:buildingUnderground>
             <test:BuildingUnderground gml:id="ID_underground_1">
               <gml:name>Underground car park</gml:name>
+              <boundary>
+                <con:WallSurface gml:id="ID_underground_1_wall">
+                  <lod2MultiSurface>
+                    <gml:MultiSurface>
+                      <gml:surfaceMember>
+                        <gml:Polygon gml:id="ID_underground_1_wall_polygon">
+                          <gml:exterior>
+                            <gml:LinearRing>
+                              <gml:posList srsDimension="3">0.0 0.0 -3.0 10.0 0.0 -3.0 10.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 -3.0</gml:posList>
+                            </gml:LinearRing>
+                          </gml:exterior>
+                        </gml:Polygon>
+                      </gml:surfaceMember>
+                    </gml:MultiSurface>
+                  </lod2MultiSurface>
+                </con:WallSurface>
+              </boundary>
               <test:class codeSpace="http://example.org/classes">1010</test:class>
               <test:usage codeSpace="http://example.org/usages">1020</test:usage>
               <test:usage>1030</test:usage>

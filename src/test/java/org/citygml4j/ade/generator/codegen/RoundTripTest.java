@@ -56,6 +56,11 @@ class RoundTripTest {
         return Path.of(RoundTripTest.class.getResource("test_ade_all_v3.gml").toURI());
     }
 
+    private static GeneratedModule testADE(Path tmp) throws Exception {
+        return GeneratedModule.generate(testADESchema(), resource("testADE-mapping.json"), "TestADE", BASE_PACKAGE,
+                tmp);
+    }
+
     private static GeneratedModule testADE2(Path tmp) throws Exception {
         return GeneratedModule.generate(resource("testADE_v2.xsd"), resource("testADE_v2-mapping.json"), "TestADE",
                 BASE_PACKAGE, tmp);
@@ -73,7 +78,7 @@ class RoundTripTest {
 
     @Test
     void generatedTestADEWritesWhatTheSampleWrites(@TempDir Path tmp) throws Exception {
-        Path classes = GeneratedModule.generate(testADESchema(), "TestADE", BASE_PACKAGE, tmp).classes();
+        Path classes = testADE(tmp).classes();
         Path input = testADEDataset();
         String expected = roundTrip(null, "implementing_ades.TestADE", input);
         String actual = roundTrip(classes, BASE_PACKAGE + ".TestADE", input);
@@ -84,7 +89,7 @@ class RoundTripTest {
 
     @Test
     void generatedTestADEWritesWhatTheSampleWritesForEveryElement(@TempDir Path tmp) throws Exception {
-        Path classes = GeneratedModule.generate(testADESchema(), "TestADE", BASE_PACKAGE, tmp).classes();
+        Path classes = testADE(tmp).classes();
         Path input = allElementsDataset();
         Map<String, Integer> inputElements = adeElements(Files.readString(input), "test");
         assertEquals(schemaElements(Files.readString(testADESchema())), inputElements.keySet());
@@ -92,6 +97,7 @@ class RoundTripTest {
         String expected = roundTrip(null, "implementing_ades.TestADE", input);
         String actual = roundTrip(classes, BASE_PACKAGE + ".TestADE", input);
         assertEquals(expected, actual);
+        assertTrue(actual.contains("ID_underground_1_wall\""), actual);
         assertEquals(inputElements, adeElements(actual, "test"));
         assertEquals(adeContent(Files.readString(input), TEST_ADE_NAMESPACE),
                 adeContent(actual, TEST_ADE_NAMESPACE), actual);
@@ -157,7 +163,7 @@ class RoundTripTest {
 
     @Test
     void childrenReadByTheGeneratedTestADEHaveTheirParents(@TempDir Path tmp) throws Exception {
-        Path classes = GeneratedModule.generate(testADESchema(), "TestADE", BASE_PACKAGE, tmp).classes();
+        Path classes = testADE(tmp).classes();
         Map<String, Object> generated = checkParents(classes, BASE_PACKAGE + ".TestADE", testADEDataset(),
                 BASE_PACKAGE);
         Map<String, Object> sample = checkParents(null, "implementing_ades.TestADE", testADEDataset(),
@@ -171,7 +177,7 @@ class RoundTripTest {
 
     @Test
     void childrenOfEveryTestADEElementHaveTheirParents(@TempDir Path tmp) throws Exception {
-        Path classes = GeneratedModule.generate(testADESchema(), "TestADE", BASE_PACKAGE, tmp).classes();
+        Path classes = testADE(tmp).classes();
         Map<String, Object> generated = checkParents(classes, BASE_PACKAGE + ".TestADE", allElementsDataset(),
                 BASE_PACKAGE);
         Map<String, Object> sample = checkParents(null, "implementing_ades.TestADE", allElementsDataset(),
