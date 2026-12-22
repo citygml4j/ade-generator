@@ -648,8 +648,9 @@ dataset round-trips element by element, attributes and text included. `gYear` lo
 
 Found while testing: `CityGMLADELoader.unloadADE` removes the modules returned by a new `getADEModules()` call with
 `remove(namespace, module)`. The sample and the generated ADE class create new module instances on each call, so
-unloading never removes them, and loading another ADE for the same namespace fails afterwards. The tests avoid
-this with separate class loaders; citygml4j itself is not changed yet.
+unloading never removed them, and loading another ADE for the same namespace failed afterwards. Fixed
+2026-12-22: the loader keeps the modules it registered for each ADE instance and unloads those
+(`CityGMLADELoaderTest`). The round trips still need separate class loaders, because of the classindex lookup.
 
 ## One model for both versions
 
