@@ -6,10 +6,14 @@
 package org.citygml4j.ade.generator;
 
 import org.citygml4j.ade.generator.config.GeneratorConfig;
+import org.citygml4j.ade.generator.report.Report;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
+import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
+import picocli.CommandLine.Spec;
 
+import java.io.PrintWriter;
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
 
@@ -27,7 +31,8 @@ public class AdeGeneratorCommand implements Callable<Integer>, CommandLine.IVers
     private Path schema;
 
     @Option(names = "--output", required = true, paramLabel = "<dir>",
-            description = "Output directory for the generated sources.")
+            description = "Output directory: Java sources go to its " + AdeGenerator.JAVA_FOLDER +
+                    " folder, schema files to its " + AdeGenerator.RESOURCES_FOLDER + " folder.")
     private Path output;
 
     @Option(names = "--package", required = true, paramLabel = "<package>",
@@ -65,9 +70,25 @@ public class AdeGeneratorCommand implements Callable<Integer>, CommandLine.IVers
                 .execute(args);
     }
 
+    @Spec
+    private CommandSpec spec;
+
     @Override
-    public Integer call() {
-        new AdeGenerator(new GeneratorConfig(schema, output, basePackage, adeName, mapping)).run();
+    public Integer call() throws Exception {
+        AdeGenerator.Result result = new AdeGenerator(new GeneratorConfig(schema, output, basePackage, adeName,
+                mapping)).run();
+
+        PrintWriter err = spec.commandLine().getErr();
+        for (Report.Entry entry : result.report().getEntries()) {
+            err.println(entry.level() + " " + entry.subject() + ": " + entry.message());
+        }
+
+        if (result.report().hasErrors()) {
+            err.println("Nothing was generated because of the errors above.");
+            return CommandLine.ExitCode.SOFTWARE;
+        }
+
+        spec.commandLine().getOut().println("Wrote " + result.files().size() + " files to " + output + ".");
         return CommandLine.ExitCode.OK;
     }
 

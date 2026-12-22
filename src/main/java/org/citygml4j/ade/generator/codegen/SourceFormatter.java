@@ -54,9 +54,15 @@ public class SourceFormatter {
         for (String line : lines) {
             if (!result.isEmpty() && !line.isBlank()) {
                 String previous = result.getLast();
+                String stripped = line.strip();
                 if (indent(line) >= indent(previous) + CONTINUATION_INDENT
-                        && (previous.endsWith("(") || previous.endsWith(","))) {
-                    result.set(result.size() - 1, previous + (previous.endsWith("(") ? "" : " ") + line.strip());
+                        && (previous.endsWith("(") || previous.endsWith(",") || previous.endsWith(" throws")
+                        || stripped.startsWith("throws "))) {
+                    result.set(result.size() - 1, previous + (previous.endsWith("(") ? "" : " ") + stripped);
+                    continue;
+                } else if (stripped.equals(")") && previous.strip().startsWith("@")) {
+                    // closing parenthesis of a wrapped annotation
+                    result.set(result.size() - 1, previous + stripped);
                     continue;
                 }
             }

@@ -259,6 +259,8 @@ Rules:
 3. It then walks every property declared by that class that can hold objects: properties, geometries and
    nested ADE objects. Simple values (`String`, numbers, enums) are skipped.
 
+Rules as built, with refinements (empty methods, list copies), are in "XML code generation".
+
 Walking therefore gives the same result whether the generated walker is loaded or not. The hand-written
 `TestADEWalker` walks less than the reflection default: it skips `lod0GenericGeometry` and
 `energyPerformanceCertifications`. The generated walker walks them.
@@ -333,7 +335,8 @@ builder registered for the element and the type argument of its `ObjectBuilder<T
 if that exists. A small table covers the GML roots (`gml:AbstractGML`, `gml:AbstractObject` or no base type →
 `GMLObject`). `ADEOf*` types have a model class but no adapter.
 
-Implemented 2026-12-21 in `resolve.XmlObjectsSupertypeResolver` for model classes; adapters come later. The
+Implemented 2026-12-21 in `resolve.XmlObjectsSupertypeResolver` for model classes; adapters are found by
+`resolve.AdapterResolver` (see "XML code generation"). The
 namespace → package table is not written by hand: it is derived from `XMLObjects.getObjectTypes()`, the packages of
 all classes registered for a namespace. An abstract element resolves only if exactly one of those packages has a
 class of that name, which also covers GML, whose classes are spread over several packages (`gml:AbstractSurface` →
@@ -572,6 +575,81 @@ Implemented 2026-12-22 in `codegen.model.ModelGenerator` (test: `ModelGeneratorT
 Checked against the sample: all 18 model files are generated, and 15 match the sample except for its license
 header. `MovingConstruction` differs by the `accept` override; `AbstractBuildingUnderground` and
 `BuildingProperties` differ in member order only (schema order vs. interface order).
+
+### XML code generation
+
+Implemented 2026-12-22 in `codegen.xml` (`XmlGenerator` with `AdapterGenerator`, `WalkerGenerator`,
+`ModuleGenerator`, `XmlNames`; tests: `XmlGeneratorTest`, `RoundTripTest`) and `resolve.AdapterResolver`. The
+pipeline is wired in `AdeGenerator.run()`: Java sources go to `<output>/java`, the schema files to
+`<output>/resources`; nothing is written if the front end, the binding or the code generation report an error.
+
+- **Adapter lookup:** by naming convention from the model class, `.model.` → `.adapter.` plus `Adapter`, and
+  `org.citygml4j.core.model.` → `org.citygml4j.xml.adapter.` (`AddressProperty` → `AddressPropertyAdapter`,
+  `GeometryProperty` → `GeometryPropertyAdapter`, `Code` → `CodeAdapter`). An abstract adapter with one type
+  parameter is generic, a non-abstract one without type parameters is concrete. This is the 3.0 layout; 2.0 ADEs
+  are rejected by the front end anyway. Library classes without an adapter but with a static `fromList` and a
+  `toList` (`Color`, `ColorPlusOpacity`) are read and written as a double list.
+- **Adapter classes:** an abstract ADE class, or a concrete one with ADE subclasses, gets a generic abstract
+  adapter `Abstract<Name>Adapter<T extends Name>` (no second `Abstract` if the name starts with it) holding the
+  property code; a concrete class then gets `<Name>Adapter extends Abstract<Name>Adapter<Name>` with only
+  `@XMLElement`, `createObject` and `createElement`. Other classes get one concrete adapter. The base is the ADE
+  superclass's generic adapter, else the core superclass's generic adapter, else `CompositeObjectAdapter` with
+  `super(<Core>Adapter.class)`, else the adapter implements `ObjectBuilder` and `ObjectSerializer` (hooks,
+  `gml:AbstractObject` types). A type without global element gets no `@XMLElement` and no `createElement`.
+- **Reading:** one property is an `if` on namespace and local name, several a `switch` with `break`, both with
+  `else super.buildChildObject(...)` if there is a superclass adapter. If an ADE superclass reads elements of the
+  same namespace, the cases `return` and the superclass is called after the `if`, as in the core adapters;
+  otherwise elements of the superclass would be swallowed by the `switch`.
+- **Writing:** `super.writeChildElements(...)` first, then each property in schema order: `if (getX() != null)`
+  or `if (isSetXs())` with a loop. The loop variable is `property` (`reference` for references), else the
+  singular property name.
+- **Values:** strings and URIs through `ifPresent`/`addTextContent`, other simple types through the typed
+  `TextContent` methods (`ifInteger`, `ofGYear`, …), `LocalDate` through `ifDate` + `toLocalDate()` and
+  `OffsetDateTime.of(v, LocalTime.MIN, ZoneOffset.UTC)` as in the core adapters, list types through the `…List`
+  methods, enums through `fromValue`/`toValue`, everything else through `getObjectUsingBuilder` and
+  `writeElementUsingSerializer` with the adapter. A property that holds an abstract ADE type directly is an error.
+- **Property adapters:** `<PropertyClass>Adapter` extending `AbstractFeaturePropertyAdapter` (gml-objects),
+  `AbstractPropertyAdapter`, `AbstractInlinePropertyAdapter` or `AbstractReferenceAdapter`, with `createObject`.
+- **Module and ADE class:** one namespace gives `<base>.module.<AdeName>Module` with `<ADENAME>_NAMESPACE`,
+  several give `<base>.<prefix>.module.<Prefix>Module` with `<PREFIX>_NAMESPACE`; only namespaces with types get
+  a module. A namespace without prefix is an error. `getSchemaResource()` points to
+  `/<base package path>/schema/<file>`; the schema files keep their layout relative to their common parent
+  folder. The ADE class `<base>.<AdeName>` returns the name, the schema `version` and the modules.
+- **Walker:** as in "ADE walker", with three refinements found while building it. A class whose method would be
+  empty gets none (the sample has none for `EnergyPerformanceCertification`); a superclass call then goes to the
+  nearest ancestor that has one. The core superclass call casts to the nearest class with an `ObjectWalker.visit`
+  overload, and is left out if there is none (`GMLObject`, `ADEOf*`). Lists are walked over a copy
+  (`new ArrayList<>(...)`), as in 82 of the 83 list loops of `ObjectWalker` and in the reflection default, so a
+  visitor can change the list. Generated property classes are cast to their base class (`FeatureProperty<?>`,
+  `AbstractProperty<?>`, `AbstractInlineProperty<?>`, `AbstractReference<?>`), nested ADE objects to `ADEObject`;
+  core and library properties need no cast. Codes, measures and other values are not walked.
+- **Formatting:** `SourceFormatter` also joins wrapped `throws` clauses and the closing parenthesis of wrapped
+  annotations.
+
+Checked against the sample (`XmlGeneratorTest`): all 19 adapter, module and walker files are generated, 14 match
+it except for the license header. The expected differences:
+
+1. `AbstractBuildingUndergroundAdapter` and `BuildingPropertiesAdapter`: switch cases in schema order; the sample
+   reads `function` and `floorArea` earlier (it writes them in schema order).
+2. `BuildingUndergroundAdapter`: `else super.buildChildObject(...)`; the sample also calls the superclass after
+   reading `consistsOf`, which does no harm.
+3. `TestADEModule`: the schema resource path.
+4. `TestADEWalker`: explicit imports instead of `model.*`, walks `energyPerformanceCertification` and
+   `lod0GenericGeometry`, and copies every list (the sample copies only `addresses`).
+
+Round trip (`RoundTripTest`): the generated model and XML code are compiled with javac (with annotation
+processing, because xml-objects finds adapters through the classindex index) and loaded in a class loader without
+the samples, each run in a class loader of its own. Reading and writing `test_ade_objects_v3.gml` gives output
+identical to the hand-written sample module, and every `test:` element of the input is written again. A second
+schema, `codegen/values.xsd`, covers every value kind, references, a type without element, a choice, a generic
+adapter implementing the interfaces, a fall-through `switch` and a generic adapter on `CompositeObjectAdapter`; its
+dataset round-trips element by element, attributes and text included. `gYear` loses a `Z` offset on writing
+(`TextContent.ofGYear` writes no offset by default), so the dataset uses a value without offset.
+
+Found while testing: `CityGMLADELoader.unloadADE` removes the modules returned by a new `getADEModules()` call with
+`remove(namespace, module)`. The sample and the generated ADE class create new module instances on each call, so
+unloading never removes them, and loading another ADE for the same namespace fails afterwards. The tests avoid
+this with separate class loaders; citygml4j itself is not changed yet.
 
 ## One model for both versions
 
