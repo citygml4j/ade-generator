@@ -469,7 +469,8 @@ components in the form the report uses for its subjects, so a reported problem c
 `<prefix>:<TypeName>` for a type and `<prefix>:<TypeName>/<element>` for a property, where `<TypeName>` is the
 XSD type name. Only the LoD entry is defined so far; the other overrides named in this document (choice group
 names, plural names, the namespace prefix, `isValidBoundary`) will be added in the same structure when they
-are implemented.
+are implemented. Milestones 2 and 3 added `name`, `maxOccurs`, hook keys `<prefix>:<element>` and namespace
+prefixes (see "Milestone 3 design").
 
 ```json
 {
@@ -526,13 +527,14 @@ built:
 - **Multiplicity** multiplies the occurrences of enclosing groups. Alternatives of a choice get minimum 0 and a
   `ChoiceGroup` (`choice<n>` per type, branch index); all elements of a sequence branch share the branch.
   Repeating and nested choices are reported as errors.
-- **Reported, not mapped:** XML attributes (warning), wildcards (warning), `anyType` properties, element
+- **Reported, not mapped:** XML attributes (warning), wildcards (warning), element
   references inside object types, lists of non-built-in items, anonymous enumerations, complex types with simple
   content or derived by restriction, and CityGML 2.0 ADEs (errors). The values of 2.0 hook elements are mapped
   anyway, so that unsupported value types show up. LoD from tagged values is not read yet (TestADE has none).
 - **Corpus check:** `CorpusTest` runs the front end over the six profiled schemas (skipped where a file is not
   available locally) and expects exactly these errors besides the generic 2.0 ones: the 2.0 supertype gaps above
   (10), `gml:UnitOfMeasureType` (3, Energy ADE) and `anyType` (1, i-UR). TestADE 3.0 and 3CIM map without errors.
+  Since milestone 3 no errors are left (see "Milestone 3 design").
   TestADE 2.0 and 3CIM import the ShapeChange AppInfo schema from shapechange.net, which citygml4j does not ship,
   so XSOM downloads it: these two cases need network access.
 
@@ -810,6 +812,115 @@ Results (51 generator tests, none skipped, all passing; all 3.0 tests unchanged)
   round trip, a core `bldg:WallSurface` inside `OtherConstruction/boundedBy` written as a building surface, input
   and output valid, 37 children checked by the parent check.
 - Contract test on the generated 2.0 classes: 185 checks, all passing.
+
+## Milestone 3 design
+
+Agreed 2026-12-22. Goal: generate the Noise ADE, Energy ADE 3.0, i-UR 1.4 and 3CIM, all CityGML 2.0 ADEs, compile
+them and round-trip data. There are no reference modules for citygml4j 4 (see "Gap in the test material").
+
+### What the corpus showed
+
+A probe ran the generator over the four schemas. Five problems stopped code generation. With these patched in
+copies of the schemas, all four modules compiled (Noise 27 files, Energy 215, i-UR 196, 3CIM 55). The 5 Noise and
+20 Energy datasets were then round-tripped: all output was valid and the parent check found no violation, but
+ADE content was lost (see "Reading: return form for 2.0 hooks").
+
+### Mapping file: namespaces and hook properties
+
+- **Namespace prefix:** `"namespaces": {"<uri>": {"prefix": "noise"}}` sets the prefix of an ADE namespace; it
+  overrides the prefix declared by the schema. The Noise ADE binds its namespace only as the default namespace. If
+  a single ADE namespace has no prefix and the mapping file sets none, the ADE name in lower case is used, with a
+  warning. With several namespaces, a missing prefix stays an error.
+- **Hook properties:** a property of a 2.0 hook type is addressed as `<prefix>:<element>`, since hook elements are
+  global and have no type to name. Such entries accept `name` and `lod` as before.
+- **`maxOccurs`** sets the upper bound of a hook property (only of hook properties; for other properties the XSD
+  decides). Hooks without tagged values are 0..* by default, which makes Noise's `buildingImmissionPoints`, a
+  `gml:integerList`, a repeated list. The Noise ADE is generated with
+  `{"noise:buildingImmissionPoints": {"maxOccurs": 1}}`.
+
+### New value kinds
+
+- **`gml:UnitOfMeasureType`** (Energy ADE, 3 properties): an empty element whose `uom` attribute holds the unit.
+  The model has a `String`; the XML encoding is recorded by the property's type, and the adapter reads
+  `attributes.getValue("uom")` and writes the attribute on an empty element.
+- **`anyType`** (i-UR `urg:StatisticalGridType/value`): the field holds the whole property element as gml-objects'
+  `GenericElement`, as citygml4j's `EngineeringCRSPropertyAdapter` does. The adapter reads
+  `GenericElement.of(reader.getDOMElement())` and writes `writer.writeDOMElement(...)`. Content of any kind,
+  text or mixed included, is kept. The walker does not walk it.
+
+### Hook class names: module name on a clash
+
+3CIM has hooks on `brid:_BoundarySurface` and `tun:_BoundarySurface`, both named `BoundarySurfaceProperties`. If
+hook names still clash after the `Abstract` rule of milestone 2, each clashing hook gets the CityGML module of its
+head in front, taken from the head's namespace (`.../citygml/bridge/2.0` → `Bridge`): `BridgeBoundarySurfaceProperties`,
+`TunnelBoundarySurfaceProperties`.
+
+### Reading: return form for 2.0 hooks
+
+In a 2.0 ADE, hook elements of the ADE's own namespace can occur on the ADE's own features, for example Energy's
+`referencePoint`, `relatedTo` and `resource` (hooks on `_CityObject`) on `BuildingUnit` and `UsageZone`. The top
+ADE adapter of a chain read with `switch … break` and called the superclass only for other namespaces, so these
+elements never reached `AbstractCityObjectAdapter`, which dispatches hooks. In `Alderaan_Energy_ADE_All.gml` 551 of
+9,239 ADE elements were lost, 76 `CityObjectRelation` among them. Rule: if a 2.0 ADE namespace declares hooks,
+every adapter with a superclass adapter reads with `return` in the cases and calls the superclass after the `if`.
+3.0 output is unchanged, because 3.0 hooks sit inside core `adeOf<X>` elements.
+
+### Other generator fixes
+
+- A namespace without types (the i-UR entry schema) needs no prefix and gets no package.
+- i-UR's `urt:RouteType/description` clashes with `getDescription()`; it is generated with the existing `name`
+  entry (`routeDescription`).
+
+### Not generator issues
+
+- **Times without offset** (`14:00:00`) are read by xml-objects with year 0 and the system zone, which gives the
+  local mean time offset (`+00:53` for Europe/Berlin), and written with it. This is a bug in xml-objects'
+  `TextHelper.toOffsetDateTime`, to be fixed there.
+- Measures are written as doubles (`1` → `1.0`), booleans as `true`/`false`. The round-trip comparison compares
+  numbers and booleans by value.
+
+### Tests
+
+- `CorpusTest` with the mapping files: no errors left.
+- Corpus round trips (skipped where the files are missing): 5 Noise and 20 Energy datasets. ADE content after the
+  round trip equals the input, numbers and booleans by value; input and output are valid; the parent check passes.
+  Round trip, validation and parent check run in one class loader per dataset.
+- Contract test on all four generated modules.
+- **Synthetic datasets**, since there is no i-UR or 3CIM data: a test helper fills an instance of every concrete
+  generated class with sample values, by reflection over the binding, and puts it into a city model: features as
+  city objects, hooks on a core object of their target class, other types inside the properties that hold them.
+  Core and library values (codes, measures, geometry, references) come from a small table of samples. The model is
+  written as 2.0 XML and validated, read back, written again and compared; the parent check runs on the result.
+  This covers every element of all four ADEs.
+- The mapping files of the corpus are part of the test resources.
+
+### Implementation
+
+Implemented 2026-12-22. Found while implementing, beyond the rules above:
+
+- **Report subjects of hook properties** are their mapping keys (`constructs:immissionPoints`), so that a reported
+  problem can be copied into the mapping file; before, they were `BuildingProperties/immissionPoints`.
+- **Order of 2.0 hook elements:** hook elements may come in any order, and a generated hook class writes them in
+  schema order. The Energy datasets differ only in this order, so the dataset comparison uses multisets of
+  elements.
+- **A test schema with the corpus constructs:** `codegen/constructs_v2.xsd` (with mapping file and dataset) has
+  no prefix, a `_CityObject` hook on an ADE feature, `gml:UnitOfMeasureType`, `anyType` with mixed content, hooks
+  on the bridge and tunnel boundary surfaces and a list-valued hook. It runs with the corpus tests and needs no
+  local corpus. Without the return form, its dataset and 12 of the Energy datasets fail.
+- **Synthetic data** (`SyntheticData`, plan from `SyntheticPlan`): hosts and core objects are read from CityGML
+  2.0 snippets, so citygml4j builds the right object for each module (`brid:WallSurface` in a `brid:Bridge`,
+  `tun:InteriorWallSurface` in a `tun:HollowSpace`). Geometry and `gml:TimePeriod` are built in Java. A list
+  property gets one item per full fill its target classes still need, which covers the 7 branches of i-UR's
+  `KeyValuePair`. A property of the object's own type (i-UR `parentRoute`, `parentStation`) is written as an
+  `xlink:href` reference, since an inline object would recurse.
+
+Results (91 generator tests, none skipped, all passing; all milestone 1 and 2 tests unchanged):
+
+- `CorpusTest`: all six schemas map without errors.
+- `CorpusRoundTripTest` (about 90 s): the generated modules of Noise, Energy, i-UR, 3CIM and the constructs schema
+  keep the contract; the 5 Noise datasets, the 20 Energy datasets and the constructs dataset round-trip with the
+  same ADE content, valid input and output and no parent violation; the synthetic datasets of all five use every
+  element their schemas declare, are valid, are written again unchanged and pass the parent check.
 
 ## One model for both versions
 

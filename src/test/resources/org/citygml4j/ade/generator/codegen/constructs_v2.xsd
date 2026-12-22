@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- CityGML 2.0 constructs of milestone 3: no prefix for the target namespace (as the Noise ADE), hooks of the
+     namespace on an ADE feature (as the Energy ADE), gml:UnitOfMeasureType (Energy ADE), anyType (i-UR), hooks on
+     the boundary surfaces of two modules (3CIM) and a list-valued hook without tagged values (Noise ADE) -->
+<xs:schema xmlns="http://example.org/ade/constructs/2.0" xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:core="http://www.opengis.net/citygml/2.0" xmlns:bldg="http://www.opengis.net/citygml/building/2.0"
+           xmlns:brid="http://www.opengis.net/citygml/bridge/2.0" xmlns:tun="http://www.opengis.net/citygml/tunnel/2.0"
+           xmlns:gml="http://www.opengis.net/gml" targetNamespace="http://example.org/ade/constructs/2.0"
+           elementFormDefault="qualified" version="2.0">
+  <xs:import namespace="http://www.opengis.net/citygml/2.0" schemaLocation="http://schemas.opengis.net/citygml/2.0/cityGMLBase.xsd"/>
+  <xs:import namespace="http://www.opengis.net/citygml/building/2.0" schemaLocation="http://schemas.opengis.net/citygml/building/2.0/building.xsd"/>
+  <xs:import namespace="http://www.opengis.net/citygml/bridge/2.0" schemaLocation="http://schemas.opengis.net/citygml/bridge/2.0/bridge.xsd"/>
+  <xs:import namespace="http://www.opengis.net/citygml/tunnel/2.0" schemaLocation="http://schemas.opengis.net/citygml/tunnel/2.0/tunnel.xsd"/>
+  <xs:import namespace="http://www.opengis.net/gml" schemaLocation="http://schemas.opengis.net/gml/3.1.1/base/gml.xsd"/>
+  <xs:element name="Facility" type="FacilityType" substitutionGroup="core:_CityObject"/>
+  <xs:complexType name="FacilityType">
+    <xs:complexContent>
+      <xs:extension base="core:AbstractCityObjectType">
+        <xs:sequence>
+          <xs:element name="unit" type="gml:UnitOfMeasureType" minOccurs="0"/>
+          <xs:element name="anything" type="xs:anyType" minOccurs="0" maxOccurs="unbounded"/>
+          <xs:element name="height" type="gml:LengthType" minOccurs="0"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:element name="remark" type="xs:string" substitutionGroup="core:_GenericApplicationPropertyOfCityObject"/>
+  <xs:element name="immissionPoints" type="gml:integerList" substitutionGroup="bldg:_GenericApplicationPropertyOfAbstractBuilding"/>
+  <xs:element name="bridgeMaterial" type="gml:CodeType" substitutionGroup="brid:_GenericApplicationPropertyOfBoundarySurface"/>
+  <xs:element name="tunnelMaterial" type="gml:CodeType" substitutionGroup="tun:_GenericApplicationPropertyOfBoundarySurface"/>
+</xs:schema>

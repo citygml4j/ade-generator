@@ -14,18 +14,25 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 
-public record Mapping(Map<String, PropertyMapping> properties) {
+// properties are keyed by <prefix>:<TypeName>/<element>, or by <prefix>:<element> for a CityGML 2.0 hook element;
+// namespaces by their URI
+public record Mapping(Map<String, NamespaceMapping> namespaces, Map<String, PropertyMapping> properties) {
 
     public Mapping {
+        namespaces = namespaces != null ? Map.copyOf(namespaces) : Map.of();
         properties = properties != null ? Map.copyOf(properties) : Map.of();
     }
 
+    public record NamespaceMapping(String prefix) {
+    }
+
     // name: the Java field name, for example to avoid a clash with an inherited method
-    public record PropertyMapping(Integer lod, String name) {
+    // maxOccurs: the upper bound of a hook property, which the schema cannot declare
+    public record PropertyMapping(Integer lod, String name, Integer maxOccurs) {
     }
 
     public static Mapping empty() {
-        return new Mapping(Map.of());
+        return new Mapping(Map.of(), Map.of());
     }
 
     public static Mapping read(Path file) throws IOException {

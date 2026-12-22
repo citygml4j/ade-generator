@@ -21,9 +21,6 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class CorpusTest {
-    private static final String UNIT_OF_MEASURE =
-            "The type gml:UnitOfMeasureType is not supported: gml-objects has no adapter for it.";
-
     static Stream<Arguments> corpus() {
         return Stream.of(
                 Arguments.of("TestADE 3.0", Path.of(System.getProperty("citygml4j.samples.dir"),
@@ -32,9 +29,7 @@ class CorpusTest {
                         Path.of("C:/devel/java/extension-test-ade/resources/schema/CityGML-TestADE.xsd"), 1,
                         List.of()),
                 Arguments.of("Energy ADE 3.0", Path.of("C:/devel/vcs/Energy_ADE/xsd/Energy_ADE_3.0_beta7.xsd"), 1,
-                        List.of("nrg3:RegularTimeSeriesFileType/uom: " + UNIT_OF_MEASURE,
-                                "nrg3:TypicalValuesTimeSeriesFileType/uom: " + UNIT_OF_MEASURE,
-                                "nrg3:SensorConnectionType/uom: " + UNIT_OF_MEASURE)),
+                        List.of()),
                 Arguments.of("Noise ADE", Path.of("C:/devel/java/noise-ade-citygml4j/src/main/resources/" +
                                 "org/citygml/ade/noise/schema/xml/CityGML-NoiseADE.xsd"), 1,
                         List.of()),
@@ -42,7 +37,7 @@ class CorpusTest {
                         List.of()),
                 Arguments.of("i-UR 1.4",
                         Path.of("C:/devel/java/iur-ade-citygml4j/resources/ade-xjc/UrbanRevitalizationADE.xsd"), 5,
-                        List.of("urg:StatisticalGridType/value: Properties of type anyType are not supported.")));
+                        List.of()));
     }
 
     @ParameterizedTest(name = "{0}")

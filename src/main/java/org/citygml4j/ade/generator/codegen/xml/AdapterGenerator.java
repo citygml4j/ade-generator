@@ -10,6 +10,7 @@ import org.citygml4j.ade.generator.binding.*;
 import org.citygml4j.ade.generator.model.*;
 import org.citygml4j.ade.generator.report.Report;
 import org.citygml4j.ade.generator.resolve.AdapterResolver;
+import org.citygml4j.ade.generator.xsd.ValueTypes;
 import org.xmlobjects.annotation.XMLElement;
 import org.xmlobjects.annotation.XMLElements;
 import org.xmlobjects.builder.ObjectBuildException;
@@ -18,6 +19,7 @@ import org.xmlobjects.gml.adapter.base.AbstractInlinePropertyAdapter;
 import org.xmlobjects.gml.adapter.base.AbstractPropertyAdapter;
 import org.xmlobjects.gml.adapter.base.AbstractReferenceAdapter;
 import org.xmlobjects.gml.adapter.feature.AbstractFeaturePropertyAdapter;
+import org.xmlobjects.gml.model.common.GenericElement;
 import org.xmlobjects.serializer.ObjectSerializeException;
 import org.xmlobjects.serializer.ObjectSerializer;
 import org.xmlobjects.stream.XMLReadException;
@@ -48,6 +50,7 @@ class AdapterGenerator {
     private final ClassLoader classLoader;
     private final Report report;
     private final Map<ClassName, BoundEnum> enums = new HashMap<>();
+    private final Set<String> hookNamespaces = new HashSet<>();
 
     private enum BaseKind {
         ADE,
@@ -77,6 +80,14 @@ class AdapterGenerator {
     private record UsingAdapter(ClassName adapter) implements Codec {
     }
 
+    // the uom attribute of an empty element, gml:UnitOfMeasureType
+    private record UomAttribute() implements Codec {
+    }
+
+    // the whole property element, for anyType
+    private record DomElement() implements Codec {
+    }
+
     private record Property(BoundField field, QName element, Codec codec) {
     }
 
@@ -89,9 +100,12 @@ class AdapterGenerator {
 
     List<JavaFile> generate(Binding binding) {
         enums.clear();
+        hookNamespaces.clear();
         binding.namespaces().forEach(namespace -> namespace.types().forEach(type -> {
             if (type instanceof BoundEnum boundEnum) {
                 enums.put(boundEnum.className(), boundEnum);
+            } else if (type instanceof BoundClass boundClass && isHook2(boundClass)) {
+                hookNamespaces.add(namespace.namespace().uri());
             }
         }));
 
@@ -282,8 +296,10 @@ class AdapterGenerator {
 
             method.endControlFlow();
         } else {
-            // with an ADE superclass of the same namespace, the switch must fall through to the superclass
-            boolean fallThrough = base.kind() == BaseKind.ADE && superHandles(boundClass, namespaceURI);
+            // with an ADE superclass of the same namespace, the switch must fall through to the superclass;
+            // so must it for CityGML 2.0 hook elements of the namespace, which the core adapters read
+            boolean fallThrough = base.kind() == BaseKind.ADE && superHandles(boundClass, namespaceURI)
+                    || base.hasSuper() && hookNamespaces.contains(namespaceURI);
             method.beginControlFlow("if ($L.equals(name.getNamespaceURI()))", namespace)
                     .beginControlFlow("switch (name.getLocalPart())");
             for (Property property : properties) {
@@ -366,6 +382,12 @@ class AdapterGenerator {
                             CodeBlock.of("$T.fromList(v)", modelClass)));
             case UsingAdapter(ClassName adapter) ->
                     assign(field, many, CodeBlock.of("reader.getObjectUsingBuilder($T.class)", adapter));
+            case UomAttribute ignored -> CodeBlock.of("attributes.getValue($S).ifPresent($L)", "uom",
+                    many ?
+                            CodeBlock.of("object.$N()::add", field.getter()) :
+                            CodeBlock.of("object::$N", field.setter()));
+            case DomElement ignored -> assign(field, many, CodeBlock.of("$T.of(reader.getDOMElement())",
+                    GenericElement.class));
         };
     }
 
@@ -407,6 +429,9 @@ class AdapterGenerator {
             case UsingAdapter(ClassName adapter) ->
                     CodeBlock.of("writer.writeElementUsingSerializer($L, $L, $T.class, namespaces)", element, value,
                             adapter);
+            case UomAttribute ignored -> CodeBlock.of("writer.writeElement($L.addAttribute($S, $L))", element, "uom",
+                    value);
+            case DomElement ignored -> CodeBlock.of("writer.writeDOMElement($L.getContent())", value);
         };
     }
 
@@ -492,7 +517,9 @@ class AdapterGenerator {
         PropertyDef def = field.def();
         switch (def.value()) {
             case ValueRef.Simple simple -> {
-                return new Text(simple.type(), simple.list());
+                return ValueTypes.isUnitOfMeasure(propertyType(def)) ?
+                        new UomAttribute() :
+                        new Text(simple.type(), simple.list());
             }
             case ValueRef.Ade ignored -> {
                 ClassName type = (ClassName) field.type();
@@ -529,6 +556,10 @@ class AdapterGenerator {
         if (type == null) {
             report.error(subject, "The class " + className.reflectionName() + " is not available.");
             return null;
+        }
+
+        if (type == GenericElement.class) {
+            return new DomElement();
         }
 
         Optional<Class<?>> adapter = resolver.resolveConcrete(propertyType(field.def()), type);

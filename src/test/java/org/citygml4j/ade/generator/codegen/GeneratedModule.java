@@ -46,7 +46,8 @@ record GeneratedModule(Binding binding, Path classes) {
 
     static GeneratedModule generate(Path schema, Path mapping, String adeName, String basePackage, Path tmp)
             throws Exception {
-        return generate(schema, Mapping.read(mapping), adeName, basePackage, tmp, (name, source) -> source);
+        return generate(schema, mapping != null ? Mapping.read(mapping) : Mapping.empty(), adeName, basePackage, tmp,
+                (name, source) -> source);
     }
 
     private static GeneratedModule generate(Path schema, Mapping mapping, String adeName, String basePackage,

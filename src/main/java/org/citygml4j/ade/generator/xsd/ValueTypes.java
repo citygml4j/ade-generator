@@ -14,11 +14,13 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
-final class ValueTypes {
+public final class ValueTypes {
     static final String GML = "http://www.opengis.net/gml/3.2";
     static final String GML_3_1 = "http://www.opengis.net/gml";
     private static final String GML_MODEL = "org.xmlobjects.gml.model.";
     private static final String APPEARANCE_MODEL = "org.citygml4j.core.model.appearance.";
+    private static final String UNIT_OF_MEASURE = "UnitOfMeasureType";
+    static final String GENERIC_ELEMENT = GML_MODEL + "common.GenericElement";
 
     enum Encoding {
         ADAPTER,
@@ -34,7 +36,6 @@ final class ValueTypes {
     }
 
     private static final Map<QName, LibraryType> LIBRARY_TYPES = new HashMap<>();
-    private static final Map<QName, String> UNSUPPORTED_TYPES = new HashMap<>();
     private static final Map<String, SimpleType> BUILTIN_TYPES = Map.ofEntries(
             Map.entry("string", SimpleType.STRING),
             Map.entry("boolean", SimpleType.BOOLEAN),
@@ -74,7 +75,6 @@ final class ValueTypes {
         doubleList("http://www.opengis.net/citygml/appearance/3.0", "ColorType", "Color");
         doubleList("http://www.opengis.net/citygml/appearance/3.0", "ColorPlusOpacityType", "ColorPlusOpacity");
 
-        unsupported("UnitOfMeasureType", "gml-objects has no adapter for it");
     }
 
     private ValueTypes() {
@@ -85,8 +85,9 @@ final class ValueTypes {
         return libraryType != null ? new ValueRef.Library(libraryType.className()) : null;
     }
 
-    static String unsupported(QName type) {
-        return UNSUPPORTED_TYPES.get(type);
+    public static boolean isUnitOfMeasure(QName type) {
+        return type != null && UNIT_OF_MEASURE.equals(type.getLocalPart())
+                && (GML.equals(type.getNamespaceURI()) || GML_3_1.equals(type.getNamespaceURI()));
     }
 
     static SimpleType builtin(QName type) {
@@ -108,10 +109,5 @@ final class ValueTypes {
     private static void doubleList(String namespace, String type, String className) {
         LIBRARY_TYPES.put(new QName(namespace, type), new LibraryType(APPEARANCE_MODEL + className,
                 Encoding.DOUBLE_LIST));
-    }
-
-    private static void unsupported(String type, String reason) {
-        UNSUPPORTED_TYPES.put(new QName(GML, type), reason);
-        UNSUPPORTED_TYPES.put(new QName(GML_3_1, type), reason);
     }
 }

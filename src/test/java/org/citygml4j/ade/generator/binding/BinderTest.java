@@ -194,6 +194,92 @@ class BinderTest {
     }
 
     @Test
+    void namespaceWithoutTypesNeedsNoPrefix() {
+        PropertyDef name = new PropertyDef("name", new Multiplicity(0, 1), new ValueRef.Simple(SimpleType.STRING),
+                Association.NONE, null, null, List.of());
+        ObjectType a = new ObjectType("Thing", false, new CoreRef("org.xmlobjects.gml.model.base.AbstractGML"),
+                List.of(name), List.of());
+        AdeModel entrySchema = new AdeModel("Two", "1.0", model.cityGMLVersion(), List.of(
+                new AdeNamespace("urn:entry", null, null, List.of()),
+                new AdeNamespace("urn:a", "a", null, List.of(a)),
+                new AdeNamespace("urn:b", "b", null, List.of(a))));
+
+        Report report = new Report();
+        new Binder("org.example", Mapping.empty(), getClass().getClassLoader(), report).bind(entrySchema);
+        assertEquals(List.of(), report.getEntries());
+    }
+
+    @Test
+    void prefixComesFromTheMappingFileOrTheAdeName() throws Exception {
+        AdeModel constructs = constructs();
+        Report report = new Report();
+        Binding binding = new Binder("org.example", constructsMapping(null), getClass().getClassLoader(), report)
+                .bind(constructs);
+        assertEquals("constructs", binding.namespaces().get(0).namespace().prefix());
+        assertEquals("constructs", binding.model().namespaces().get(0).prefix());
+        assertTrue(report.getEntries().contains(new Report.Entry(Report.Level.WARNING,
+                "http://example.org/ade/constructs/2.0", "The schema declares no prefix for its target namespace. " +
+                "Using constructs; set another one with \"namespaces\" in the mapping file.")));
+
+        Report mapped = new Report();
+        binding = new Binder("org.example", constructsMapping("c"), getClass().getClassLoader(), mapped)
+                .bind(constructs);
+        assertEquals("c", binding.namespaces().get(0).namespace().prefix());
+        assertFalse(mapped.hasErrors(), () -> mapped.getEntries().toString());
+
+        Report unknown = new Report();
+        new Binder("org.example", new Mapping(Map.of("urn:none", new Mapping.NamespaceMapping("n")), Map.of()),
+                getClass().getClassLoader(), unknown).bind(constructs);
+        assertTrue(unknown.getEntries().contains(new Report.Entry(Report.Level.ERROR, "urn:none",
+                "The mapping file entry matches no namespace of the schema.")));
+    }
+
+    @Test
+    void mappingFileSetsMaxOccursOfHookPropertiesOnly() throws Exception {
+        AdeModel constructs = constructs();
+        Report report = new Report();
+        new Binder("org.example", Mapping.empty(), getClass().getClassLoader(), report).bind(constructs);
+        assertTrue(report.getEntries().contains(new Report.Entry(Report.Level.ERROR,
+                "constructs:immissionPoints", "Repeated list values are not supported.")),
+                report.getEntries()::toString);
+
+        Report mapped = new Report();
+        Binding binding = new Binder("org.example", constructsMapping("c"), getClass().getClassLoader(), mapped)
+                .bind(constructs);
+        assertFalse(mapped.hasErrors(), () -> mapped.getEntries().toString());
+        BoundField immissionPoints = ((BoundClass) binding.namespaces().get(0).types().stream()
+                .filter(type -> type.className().simpleName().equals("BuildingProperties"))
+                .findFirst().orElseThrow()).fields().get(0);
+        assertEquals("immissionPoints", immissionPoints.name());
+        assertEquals(new Multiplicity(0, 1), immissionPoints.def().multiplicity());
+
+        Report nonHook = new Report();
+        new Binder("org.example", new Mapping(Map.of(), Map.of("constructs:FacilityType/height",
+                new Mapping.PropertyMapping(null, null, 1))), getClass().getClassLoader(), nonHook).bind(constructs);
+        assertTrue(nonHook.getEntries().contains(new Report.Entry(Report.Level.ERROR,
+                "constructs:FacilityType/height", "maxOccurs in the mapping file is only allowed for hook " +
+                "properties; the schema declares the multiplicity of this property.")),
+                nonHook.getEntries()::toString);
+    }
+
+    private static AdeModel constructs() throws Exception {
+        Report report = new Report();
+        AdeModel constructs = new XsdFrontEnd(XmlObjectsSupertypeResolver.newInstance(), report).read(
+                Path.of(BinderTest.class.getResource("/org/citygml4j/ade/generator/codegen/constructs_v2.xsd")
+                        .toURI()), "Constructs");
+        assertFalse(report.hasErrors(), () -> report.getEntries().toString());
+        return constructs;
+    }
+
+    private static Mapping constructsMapping(String prefix) {
+        return new Mapping(prefix != null ?
+                Map.of("http://example.org/ade/constructs/2.0", new Mapping.NamespaceMapping(prefix)) :
+                Map.of(),
+                Map.of((prefix != null ? prefix : "constructs") + ":immissionPoints",
+                        new Mapping.PropertyMapping(null, null, 1)));
+    }
+
+    @Test
     void stubsOnlyIsValidBoundaryForAbstractCoreClasses() throws Exception {
         Set<Class<?>> abstractClasses = new TreeSet<>(Comparator.comparing(Class::getName));
         org.citygml4j.xml.CityGMLContext.newInstance(getClass().getClassLoader()).getXMLObjects().getObjectTypes()

@@ -1,0 +1,292 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ * Copyright Claus Nagel <claus.nagel@gmail.com>
+ */
+
+package org.citygml4j.ade.generator.codegen;
+
+import org.citygml4j.ade.generator.binding.BoundNamespace;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.w3c.dom.Document;
+import org.w3c.dom.NamedNodeMap;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
+import org.xml.sax.InputSource;
+
+import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilderFactory;
+import java.io.File;
+import java.io.StringReader;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+// the CityGML 2.0 ADEs of milestone 3, generated from their schemas if these are available locally, and a schema
+// with their constructs
+class CorpusRoundTripTest {
+    private static final Pattern NUMBER = Pattern.compile("[-+]?\\d+(\\.\\d+)?([eE][-+]?\\d+)?");
+    private static final Pattern TIME_WITH_OFFSET = Pattern.compile("(.*\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?)(Z|\\+00:00)");
+    private static final Map<String, GeneratedModule> MODULES = new ConcurrentHashMap<>();
+
+    @TempDir
+    static Path tmp;
+
+    record Ade(String name, Path schema, String mapping, List<Path> datasets) {
+        String basePackage() {
+            return "generated." + name.toLowerCase(Locale.ROOT);
+        }
+
+        String adeClass() {
+            return basePackage() + "." + name;
+        }
+
+        @Override
+        public String toString() {
+            return name;
+        }
+    }
+
+    private static final Ade NOISE = new Ade("Noise", Path.of("C:/devel/java/noise-ade-citygml4j/src/main/" +
+            "resources/org/citygml/ade/noise/schema/xml/CityGML-NoiseADE.xsd"), "noise-mapping.json",
+            List.of(Path.of("C:/devel/java/noise-ade-citygml4j/noise-ade-samples/datasets")));
+    private static final Ade ENERGY = new Ade("Energy", Path.of("C:/devel/vcs/Energy_ADE/xsd/" +
+            "Energy_ADE_3.0_beta7.xsd"), null, List.of(Path.of("C:/devel/vcs/Energy_ADE/test_data"),
+            Path.of("C:/devel/vcs/Energy_ADE/FME/input_citygml")));
+    private static final Ade IUR = new Ade("IUR", Path.of("C:/devel/java/iur-ade-citygml4j/resources/ade-xjc/" +
+            "UrbanRevitalizationADE.xsd"), "iur-mapping.json", List.of());
+    private static final Ade CIM = new Ade("CIM", Path.of("C:/devel/java/citygml-ade-3cim/resources/schema/" +
+            "CityGML-3CIM.xsd"), null, List.of());
+
+    // the constructs of the corpus in a schema of the test resources, available everywhere
+    private static final Ade CONSTRUCTS = new Ade("Constructs", resource("constructs_v2.xsd"),
+            "constructs_v2-mapping.json", List.of(resource("constructs_v2.gml")));
+
+    static Stream<Ade> ades() {
+        return Stream.of(CONSTRUCTS, NOISE, ENERGY, IUR, CIM);
+    }
+
+    static Stream<Arguments> datasets() throws Exception {
+        List<Arguments> arguments = new ArrayList<>();
+        for (Ade ade : ades().toList()) {
+            for (Path dir : ade.datasets()) {
+                if (Files.isRegularFile(dir)) {
+                    arguments.add(Arguments.of(ade, dir));
+                } else if (Files.isDirectory(dir)) {
+                    try (Stream<Path> files = Files.list(dir)) {
+                        files.filter(file -> file.toString().endsWith(".gml"))
+                                .sorted()
+                                .forEach(file -> arguments.add(Arguments.of(ade, file)));
+                    }
+                }
+            }
+        }
+
+        return arguments.stream();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("ades")
+    void generatedModuleKeepsTheContract(Ade ade) throws Exception {
+        GeneratedModule module = module(ade);
+        try (URLClassLoader loader = new URLClassLoader(new URL[]{module.classes().toUri().toURL()},
+                getClass().getClassLoader())) {
+            ModelContract contract = new ModelContract(module.binding(), loader);
+            assertEquals(List.of(), contract.check());
+            assertTrue(contract.checks() > 0);
+        }
+    }
+
+    @ParameterizedTest(name = "{0} {1}")
+    @MethodSource("datasets")
+    void generatedModuleReadsAndWritesTheDataset(Ade ade, Path dataset) throws Exception {
+        GeneratedModule module = module(ade);
+        Map<String, Object> result = check(module, ade, dataset);
+        String output = (String) result.get("output");
+        String input = Files.readString(dataset);
+
+        // CityGML 2.0 hook elements may come in any order and are written in schema order, so the elements are
+        // compared as multisets
+        for (BoundNamespace namespace : module.binding().namespaces()) {
+            String uri = namespace.namespace().uri();
+            assertEquals(sorted(adeContent(input, uri, true)), sorted(adeContent(output, uri, true)),
+                    dataset.toString());
+        }
+
+        assertEquals(List.of(), result.get("inputErrors"));
+        assertEquals(List.of(), result.get("outputErrors"));
+        assertEquals(List.of(), result.get("violations"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("ades")
+    void syntheticDatasetUsesEveryElementAndRoundTrips(Ade ade) throws Exception {
+        GeneratedModule module = module(ade);
+        String synthetic = (String) run(module, "synthesize", ade.adeClass(), SyntheticPlan.of(module.binding()),
+                "v2_0");
+        Path input = tmp.resolve(ade.name() + "-synthetic.gml");
+        Files.writeString(input, synthetic);
+
+        Set<String> elements = new TreeSet<>();
+        Set<String> schemaElements = new TreeSet<>();
+        for (BoundNamespace namespace : module.binding().namespaces()) {
+            String uri = namespace.namespace().uri();
+            adeContent(synthetic, uri, false).forEach(entry -> elements.add(uri + " " + entry.split("\\[")[0]));
+            schemaElements.addAll(schemaElements(namespace));
+        }
+
+        Set<String> missing = new TreeSet<>(schemaElements);
+        missing.removeAll(elements);
+        Set<String> unknown = new TreeSet<>(elements);
+        unknown.removeAll(schemaElements);
+        assertEquals(Set.of(), missing, "elements missing from the synthetic dataset");
+        assertEquals(Set.of(), unknown, "elements not declared by the schema");
+
+        Map<String, Object> result = check(module, ade, input);
+        String output = (String) result.get("output");
+        for (BoundNamespace namespace : module.binding().namespaces()) {
+            String uri = namespace.namespace().uri();
+            assertEquals(adeContent(synthetic, uri, false), adeContent(output, uri, false));
+        }
+
+        assertEquals(List.of(), result.get("inputErrors"), synthetic);
+        assertEquals(List.of(), result.get("outputErrors"));
+        assertEquals(List.of(), result.get("violations"));
+        assertTrue((int) result.get("checks") > 0);
+    }
+
+    private static Path resource(String name) {
+        try {
+            return Path.of(CorpusRoundTripTest.class.getResource(name).toURI());
+        } catch (Exception e) {
+            throw new IllegalStateException("Missing test resource " + name, e);
+        }
+    }
+
+    private static GeneratedModule module(Ade ade) throws Exception {
+        Assumptions.assumeTrue(Files.exists(ade.schema()), "Schema not available locally: " + ade.schema());
+        GeneratedModule module = MODULES.get(ade.name());
+        if (module == null) {
+            Path mapping = ade.mapping() != null ? resource(ade.mapping()) : null;
+            module = GeneratedModule.generate(ade.schema(), mapping, ade.name(), ade.basePackage(),
+                    tmp.resolve(ade.name()));
+            MODULES.put(ade.name(), module);
+        }
+
+        return module;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> check(GeneratedModule module, Ade ade, Path input) throws Exception {
+        return (Map<String, Object>) run(module, "check", ade.adeClass(), input.toString(), "v2_0",
+                ade.basePackage());
+    }
+
+    // the global and local elements the schema declares in the namespace, except abstract ones
+    private Set<String> schemaElements(BoundNamespace namespace) throws Exception {
+        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+        factory.setNamespaceAware(true);
+        Document schema = factory.newDocumentBuilder().parse(new File(namespace.namespace().source()));
+        Set<String> elements = new TreeSet<>();
+        NodeList nodes = schema.getElementsByTagNameNS(XMLConstants.W3C_XML_SCHEMA_NS_URI, "element");
+        for (int i = 0; i < nodes.getLength(); i++) {
+            org.w3c.dom.Element element = (org.w3c.dom.Element) nodes.item(i);
+            if (element.hasAttribute("name") && !"true".equals(element.getAttribute("abstract"))) {
+                elements.add(namespace.namespace().uri() + " " + element.getAttribute("name"));
+            }
+        }
+
+        return elements;
+    }
+
+    // the ADE elements in document order, with their attributes and text; by value: numbers and booleans are
+    // compared as numbers, and a time zone of UTC equals no time zone, since times without one are read as UTC
+    private List<String> adeContent(String document, String namespace, boolean byValue) throws Exception {
+        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+        factory.setNamespaceAware(true);
+        Document dom = factory.newDocumentBuilder().parse(new InputSource(new StringReader(document)));
+        List<String> content = new ArrayList<>();
+        NodeList elements = dom.getElementsByTagNameNS(namespace, "*");
+        for (int i = 0; i < elements.getLength(); i++) {
+            org.w3c.dom.Element element = (org.w3c.dom.Element) elements.item(i);
+            StringBuilder entry = new StringBuilder(element.getLocalName());
+            NamedNodeMap attributes = element.getAttributes();
+            List<String> values = new ArrayList<>();
+            for (int j = 0; j < attributes.getLength(); j++) {
+                Node attribute = attributes.item(j);
+                if (!XMLConstants.XMLNS_ATTRIBUTE_NS_URI.equals(attribute.getNamespaceURI())) {
+                    values.add(attribute.getLocalName() + "=" + attribute.getNodeValue());
+                }
+            }
+
+            Collections.sort(values);
+            entry.append(values);
+            if (element.getElementsByTagName("*").getLength() == 0) {
+                String text = element.getTextContent().strip();
+                entry.append(" ").append(byValue ? normalize(text) : text);
+            }
+
+            content.add(entry.toString());
+        }
+
+        return content;
+    }
+
+    private List<String> sorted(List<String> content) {
+        List<String> sorted = new ArrayList<>(content);
+        Collections.sort(sorted);
+        return sorted;
+    }
+
+    private String normalize(String text) {
+        List<String> tokens = new ArrayList<>();
+        for (String token : text.split("\\s+")) {
+            if (token.equals("true") || token.equals("false")) {
+                token = token.equals("true") ? "1" : "0";
+            }
+
+            if (NUMBER.matcher(token).matches()) {
+                token = Double.toString(Double.parseDouble(token));
+            } else {
+                var matcher = TIME_WITH_OFFSET.matcher(token);
+                if (matcher.matches()) {
+                    token = matcher.group(1);
+                }
+            }
+
+            tokens.add(token);
+        }
+
+        return String.join(" ", tokens);
+    }
+
+    // the generated classes replace the samples, each run gets a class loader of its own
+    private Object run(GeneratedModule module, String method, String... arguments) throws Exception {
+        List<URL> urls = new ArrayList<>();
+        urls.add(module.classes().toUri().toURL());
+        for (String entry : System.getProperty("java.class.path").split(File.pathSeparator)) {
+            if (!entry.contains("citygml4j-samples")) {
+                urls.add(Path.of(entry).toUri().toURL());
+            }
+        }
+
+        Class<?>[] types = new Class<?>[arguments.length];
+        Arrays.fill(types, String.class);
+        try (URLClassLoader loader = new URLClassLoader(urls.toArray(URL[]::new),
+                ClassLoader.getPlatformClassLoader())) {
+            return loader.loadClass(RoundTripRunner.class.getName())
+                    .getMethod(method, types)
+                    .invoke(null, (Object[]) arguments);
+        }
+    }
+}

@@ -16,6 +16,7 @@ import org.citygml4j.xml.writer.CityGMLWriter;
 import org.xml.sax.ErrorHandler;
 import org.xml.sax.SAXParseException;
 import org.xmlobjects.model.Child;
+import org.xmlobjects.xml.TextContent;
 
 import javax.xml.XMLConstants;
 import javax.xml.transform.stream.StreamSource;
@@ -27,7 +28,9 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.io.StringReader;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.ZoneOffset;
 import java.util.*;
 
 // runs in a class loader of its own, so that each ADE gets its own citygml4j registries
@@ -40,8 +43,41 @@ public class RoundTripRunner {
     public static String roundTrip(String adeClassName, String input, String versionName) throws Exception {
         CityGMLVersion version = CityGMLVersion.valueOf(versionName);
         CityGMLContext context = context(adeClassName);
+        return write(context, read(context, input), version);
+    }
+
+    // reads the input with one context, and returns the output, the schema errors of input and output, and the
+    // result of the parent check; times without offset are read as UTC, so that the output does not depend on
+    // the time zone of the machine
+    public static Map<String, Object> check(String adeClassName, String input, String versionName,
+                                            String adePackage) throws Exception {
+        TextContent.setZoneOffsetProvider(dateTime -> ZoneOffset.UTC);
+        CityGMLVersion version = CityGMLVersion.valueOf(versionName);
+        CityGMLContext context = context(adeClassName);
         AbstractFeature feature = read(context, input);
 
+        ParentCheck check = new ParentCheck(adePackage + ".");
+        check.walk(feature);
+
+        String output = write(context, feature, version);
+        Validator validator = validator(context);
+        return Map.of("output", output,
+                "inputErrors", validate(validator, Files.readString(Path.of(input))),
+                "outputErrors", validate(validator, output),
+                "checks", check.checks,
+                "violations", List.copyOf(check.violations));
+    }
+
+    // a city model holding every concrete ADE class, see SyntheticData
+    public static String synthesize(String adeClassName, String plan, String versionName) throws Exception {
+        CityGMLVersion version = CityGMLVersion.valueOf(versionName);
+        CityGMLContext context = context(adeClassName);
+        AbstractFeature cityModel = new SyntheticData(context, plan).build();
+        return write(context, cityModel, version);
+    }
+
+    private static String write(CityGMLContext context, AbstractFeature feature, CityGMLVersion version)
+            throws Exception {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         try (CityGMLWriter writer = context.createCityGMLOutputFactory(version)
                 .createCityGMLWriter(output, StandardCharsets.UTF_8.name())) {
@@ -64,11 +100,16 @@ public class RoundTripRunner {
 
     // returns the schema errors of the document, validated against the CityGML schemas and the ADE schema
     public static List<String> validate(String adeClassName, String document) throws Exception {
-        CityGMLContext context = context(adeClassName);
-        Validator validator = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI)
+        return validate(validator(context(adeClassName)), document);
+    }
+
+    private static Validator validator(CityGMLContext context) throws Exception {
+        return SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI)
                 .newSchema(context.getDefaultSchemaHandler().getSchemas())
                 .newValidator();
+    }
 
+    private static List<String> validate(Validator validator, String document) throws Exception {
         List<String> errors = new ArrayList<>();
         validator.setErrorHandler(new ErrorHandler() {
             @Override

@@ -1,0 +1,5 @@
+{
+  "properties": {
+    "urt:RouteType/description": { "name": "routeDescription" }
+  }
+}

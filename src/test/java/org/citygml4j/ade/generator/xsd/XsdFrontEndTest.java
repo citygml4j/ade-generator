@@ -176,6 +176,31 @@ class XsdFrontEndTest {
     }
 
     @Test
+    void readsTheConstructsOfTheCityGML2Corpus() throws Exception {
+        Report report = new Report();
+        AdeModel model = new XsdFrontEnd(XmlObjectsSupertypeResolver.newInstance(), report)
+                .read(Path.of(getClass().getResource("/org/citygml4j/ade/generator/codegen/constructs_v2.xsd").toURI()),
+                        "Constructs");
+        assertEquals(List.of(), report.getEntries());
+
+        AdeNamespace namespace = model.namespaces().get(0);
+        assertNull(namespace.prefix());
+
+        // hooks on the boundary surfaces of two modules get the module in front
+        assertEquals(List.of("Facility", "CityObjectProperties", "BuildingProperties",
+                        "BridgeBoundarySurfaceProperties", "TunnelBoundarySurfaceProperties"),
+                namespace.types().stream().map(TypeDef::name).toList());
+        assertEquals(new CoreRef("org.citygml4j.core.model.core.ADEOfAbstractThematicSurface"),
+                ((HookType) type(namespace, "BridgeBoundarySurfaceProperties")).target());
+
+        ObjectType facility = objectType(namespace, "Facility");
+        assertEquals(new ValueRef.Simple(SimpleType.STRING), facility.properties().get(0).value());
+        assertEquals(new ValueRef.Library("org.xmlobjects.gml.model.common.GenericElement"),
+                facility.properties().get(1).value());
+        assertEquals(new Multiplicity(0, -1), facility.properties().get(1).multiplicity());
+    }
+
+    @Test
     void readsReferencesAndRejectsArrays() throws Exception {
         Report report = new Report();
         AdeModel model = new XsdFrontEnd(XmlObjectsSupertypeResolver.newInstance(), report)

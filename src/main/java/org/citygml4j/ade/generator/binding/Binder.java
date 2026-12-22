@@ -61,9 +61,13 @@ public class Binder {
         propertyClasses.clear();
         usedMappings.clear();
 
+        model = applyMapping(model);
         boolean single = model.namespaces().size() == 1;
         for (AdeNamespace namespace : model.namespaces()) {
-            prefixes.put(namespace.uri(), namespace.prefix());
+            if (namespace.types().isEmpty()) {
+                continue;
+            }
+
             String packageName = single ? basePackage : basePackage + "." + packageSegment(namespace);
             for (TypeDef typeDef : namespace.types()) {
                 AdeRef ref = new AdeRef(namespace.uri(), typeDef.name());
@@ -77,7 +81,9 @@ public class Binder {
 
         List<BoundNamespace> namespaces = new ArrayList<>();
         for (AdeNamespace namespace : model.namespaces()) {
-            String packageName = single ? basePackage : basePackage + "." + packageSegment(namespace);
+            String packageName = single || namespace.types().isEmpty() ?
+                    basePackage :
+                    packages.get(new AdeRef(namespace.uri(), namespace.types().getFirst().name()));
             List<BoundType> types = new ArrayList<>();
             for (TypeDef typeDef : namespace.types()) {
                 BoundType type = bind(namespace, typeDef);
@@ -107,11 +113,90 @@ public class Binder {
 
     private String packageSegment(AdeNamespace namespace) {
         if (namespace.prefix() == null) {
-            report.error(namespace.uri(), "A namespace prefix is needed for the Java package name.");
+            report.error(namespace.uri(), "A namespace prefix is needed for the Java package name. Set one with " +
+                    "\"namespaces\" in the mapping file.");
             return "ns" + Integer.toHexString(namespace.uri().hashCode());
         }
 
         return JavaNames.identifier(namespace.prefix()).toLowerCase(Locale.ROOT);
+    }
+
+    // namespace prefixes and the multiplicities of hook properties from the mapping file
+    private AdeModel applyMapping(AdeModel model) {
+        Set<String> uris = new HashSet<>();
+        long withTypes = model.namespaces().stream().filter(namespace -> !namespace.types().isEmpty()).count();
+        List<AdeNamespace> namespaces = new ArrayList<>();
+        for (AdeNamespace namespace : model.namespaces()) {
+            uris.add(namespace.uri());
+            String prefix = namespace.prefix();
+            Mapping.NamespaceMapping namespaceMapping = mapping.namespaces().get(namespace.uri());
+            if (namespaceMapping != null && namespaceMapping.prefix() != null) {
+                if (namespaceMapping.prefix().matches("[A-Za-z_][A-Za-z0-9._-]*")) {
+                    prefix = namespaceMapping.prefix();
+                } else {
+                    report.error(namespace.uri(), "The prefix " + namespaceMapping.prefix() + " from the mapping " +
+                            "file is not valid.");
+                }
+            } else if (prefix == null && withTypes == 1 && !namespace.types().isEmpty()) {
+                prefix = JavaNames.identifier(model.name()).toLowerCase(Locale.ROOT);
+                report.warning(namespace.uri(), "The schema declares no prefix for its target namespace. Using " +
+                        prefix + "; set another one with \"namespaces\" in the mapping file.");
+            }
+
+            prefixes.put(namespace.uri(), prefix);
+            namespaces.add(new AdeNamespace(namespace.uri(), prefix, namespace.source(), namespace.types()));
+        }
+
+        mapping.namespaces().keySet().stream()
+                .filter(uri -> !uris.contains(uri))
+                .sorted()
+                .forEach(uri -> report.error(uri, "The mapping file entry matches no namespace of the schema."));
+
+        List<AdeNamespace> mapped = new ArrayList<>();
+        for (AdeNamespace namespace : namespaces) {
+            List<TypeDef> types = new ArrayList<>();
+            for (TypeDef typeDef : namespace.types()) {
+                types.add(typeDef instanceof HookType hookType ? applyMaxOccurs(hookType) : typeDef);
+                if (!(typeDef instanceof HookType)) {
+                    for (PropertyDef property : properties(typeDef)) {
+                        String key = mappingKey(typeDef, property);
+                        Mapping.PropertyMapping propertyMapping = key != null ? mapping.properties().get(key) : null;
+                        if (propertyMapping != null && propertyMapping.maxOccurs() != null) {
+                            report.error(key, "maxOccurs in the mapping file is only " +
+                                    "allowed for hook properties; the schema declares the multiplicity of this " +
+                                    "property.");
+                        }
+                    }
+                }
+            }
+
+            mapped.add(new AdeNamespace(namespace.uri(), namespace.prefix(), namespace.source(), types));
+        }
+
+        return new AdeModel(model.name(), model.version(), model.cityGMLVersion(), mapped);
+    }
+
+    private HookType applyMaxOccurs(HookType hookType) {
+        List<PropertyDef> properties = new ArrayList<>();
+        for (PropertyDef property : hookType.properties()) {
+            String key = mappingKey(hookType, property);
+            Mapping.PropertyMapping propertyMapping = key != null ? mapping.properties().get(key) : null;
+            Integer maxOccurs = propertyMapping != null ? propertyMapping.maxOccurs() : null;
+            if (maxOccurs != null) {
+                int min = property.multiplicity().min();
+                if (maxOccurs < 1 || maxOccurs < min) {
+                    report.error(key, "The maxOccurs " + maxOccurs + " from the mapping file is not valid for " +
+                            "minOccurs " + min + ".");
+                } else {
+                    property = new PropertyDef(property.name(), new Multiplicity(min, maxOccurs), property.value(),
+                            property.association(), property.choice(), property.lod(), property.encodings());
+                }
+            }
+
+            properties.add(property);
+        }
+
+        return new HookType(hookType.name(), hookType.target(), properties, hookType.encodings());
     }
 
     private void collectPropertyClasses(AdeModel model) {
@@ -266,7 +351,9 @@ public class Binder {
         List<BoundField> fields = new ArrayList<>();
         Set<String> names = new HashSet<>(inherited);
         for (PropertyDef property : properties) {
-            String propertySubject = subject + "/" + elementName(property);
+            // CityGML 2.0 hook properties are reported by their mapping file key
+            String key = typeDef instanceof HookType && type(typeDef) == null ? mappingKey(typeDef, property) : null;
+            String propertySubject = key != null ? key : subject + "/" + elementName(property);
             BoundField field = bindField(namespace, typeDef, property, classifier, propertySubject);
             if (field == null) {
                 continue;
@@ -407,16 +494,30 @@ public class Binder {
         return matcher.matches() ? Integer.valueOf(matcher.group(1)) : null;
     }
 
+    // <prefix>:<TypeName>/<element>, or <prefix>:<element> for a CityGML 2.0 hook element, which has no type
     private String mappingKey(TypeDef typeDef, PropertyDef property) {
-        QName type = typeDef.encodings().stream()
+        if (typeDef instanceof HookType && type(typeDef) == null) {
+            QName element = property.encodings().stream()
+                    .filter(PropertyEncoding.Xml.class::isInstance)
+                    .map(encoding -> ((PropertyEncoding.Xml) encoding).element())
+                    .findFirst()
+                    .orElse(null);
+            String prefix = element != null ? prefixes.get(element.getNamespaceURI()) : null;
+            return prefix != null ? prefix + ":" + element.getLocalPart() : null;
+        }
+
+        QName type = type(typeDef);
+        String prefix = type != null ? prefixes.get(type.getNamespaceURI()) : null;
+        return prefix != null ? prefix + ":" + type.getLocalPart() + "/" + elementName(property) : null;
+    }
+
+    private QName type(TypeDef typeDef) {
+        return typeDef.encodings().stream()
                 .filter(TypeEncoding.Xml.class::isInstance)
                 .map(encoding -> ((TypeEncoding.Xml) encoding).type())
                 .filter(Objects::nonNull)
                 .findFirst()
                 .orElse(null);
-
-        String prefix = type != null ? prefixes.get(type.getNamespaceURI()) : null;
-        return prefix != null ? prefix + ":" + type.getLocalPart() + "/" + elementName(property) : null;
     }
 
     private boolean isStandardObjectClassifier(ObjectType objectType, Class<?> coreClass, String subject) {

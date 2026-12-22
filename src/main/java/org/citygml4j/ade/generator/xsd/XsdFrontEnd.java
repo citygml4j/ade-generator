@@ -130,12 +130,9 @@ public class XsdFrontEnd {
             SchemaHeader schemaHeader = source.equals(schemaFile.toUri()) ? header : SchemaHeader.read(source);
             schemaHeader.prefixes().forEach(prefixes::putIfAbsent);
 
-            String prefix = schemaHeader.prefixes().get(namespace);
-            if (prefix == null) {
-                report.warning(namespace, "The schema declares no prefix for its target namespace.");
-            }
-
-            namespaces.add(new AdeNamespace(namespace, prefix, source, readTypes(schema)));
+            // a missing prefix is handled by the binding, which can take one from the mapping file
+            namespaces.add(new AdeNamespace(namespace, schemaHeader.prefixes().get(namespace), source,
+                    readTypes(schema)));
         }
 
         return new AdeModel(adeName, header.version(), version, namespaces);
@@ -194,23 +191,40 @@ public class XsdFrontEnd {
                 List.of(new TypeEncoding.Xml(null, null, qName(head), null)));
     }
 
-    // <X>Properties without a leading Abstract, unless another hook of the namespace gets the same name
+    // <X>Properties without a leading Abstract, unless another hook of the namespace gets the same name; hooks
+    // that still share a name get the CityGML module of their head in front (BridgeBoundarySurfaceProperties)
     private Map<XSElementDecl, String> hookNames(Collection<XSElementDecl> heads) {
         Map<XSElementDecl, String> names = new LinkedHashMap<>();
-        Map<String, Integer> counts = new HashMap<>();
         for (XSElementDecl head : heads) {
             String owner = head.getName().substring(HOOK_PREFIX_2.length());
-            String name = (owner.startsWith("Abstract") ? owner.substring("Abstract".length()) : owner) + "Properties";
-            names.put(head, name);
-            counts.merge(name, 1, Integer::sum);
+            names.put(head, (owner.startsWith("Abstract") ? owner.substring("Abstract".length()) : owner) +
+                    "Properties");
         }
 
+        Map<String, Long> counts = counts(names.values());
         names.replaceAll((head, name) -> {
             String owner = head.getName().substring(HOOK_PREFIX_2.length());
             return counts.get(name) > 1 && owner.startsWith("Abstract") ? owner + "Properties" : name;
         });
 
+        Map<String, Long> remaining = counts(names.values());
+        names.replaceAll((head, name) -> remaining.get(name) > 1 ? moduleName(head) + name : name);
         return names;
+    }
+
+    private Map<String, Long> counts(Collection<String> names) {
+        return names.stream().collect(Collectors.groupingBy(name -> name, Collectors.counting()));
+    }
+
+    // http://www.opengis.net/citygml/bridge/2.0 -> Bridge, the core module http://www.opengis.net/citygml/2.0 -> Core
+    private String moduleName(XSElementDecl head) {
+        String namespace = head.getTargetNamespace();
+        String[] segments = namespace.startsWith(CITYGML_NAMESPACE_PREFIX) ?
+                namespace.substring(CITYGML_NAMESPACE_PREFIX.length()).split("/") :
+                new String[0];
+        return segments.length > 1 ?
+                Character.toUpperCase(segments[0].charAt(0)) + segments[0].substring(1) :
+                "Core";
     }
 
     // hook elements cannot declare their multiplicity; ShapeChange writes it as tagged values
@@ -401,14 +415,13 @@ public class XsdFrontEnd {
 
     private Value value(XSType type, String subject) {
         if (type == schemaSet.getAnyType()) {
-            report.error(subject, "Properties of type anyType are not supported.");
-            return null;
+            // the whole property element is kept
+            return new Value(new ValueRef.Library(ValueTypes.GENERIC_ELEMENT), Association.NONE);
         } else if (!type.isLocal() && ValueTypes.library(qName(type)) != null) {
             return new Value(ValueTypes.library(qName(type)), Association.NONE);
-        } else if (!type.isLocal() && ValueTypes.unsupported(qName(type)) != null) {
-            report.error(subject, "The type " + name(type) + " is not supported: " +
-                    ValueTypes.unsupported(qName(type)) + ".");
-            return null;
+        } else if (!type.isLocal() && ValueTypes.isUnitOfMeasure(qName(type))) {
+            // the unit is held by the uom attribute of an empty element, see the property's type
+            return new Value(new ValueRef.Simple(SimpleType.STRING), Association.NONE);
         } else if (type.isSimpleType()) {
             ValueRef ref = simpleValue(type.asSimpleType(), subject);
             return ref != null ? new Value(ref, Association.NONE) : null;

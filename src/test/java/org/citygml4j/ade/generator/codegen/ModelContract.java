@@ -11,10 +11,12 @@ import com.palantir.javapoet.TypeName;
 import org.citygml4j.ade.generator.binding.*;
 import org.citygml4j.ade.generator.model.Association;
 import org.citygml4j.ade.generator.model.ChoiceGroup;
+import org.xmlobjects.gml.model.common.GenericElement;
 import org.xmlobjects.model.Child;
 import org.xmlobjects.model.ChildList;
 
 import javax.xml.datatype.DatatypeFactory;
+import javax.xml.parsers.DocumentBuilderFactory;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -238,6 +240,9 @@ class ModelContract {
             return DatatypeFactory.newInstance().newDuration("P1D");
         } else if (type.isEnum()) {
             return type.getEnumConstants()[0];
+        } else if (type == GenericElement.class) {
+            return GenericElement.of(DocumentBuilderFactory.newInstance().newDocumentBuilder().newDocument()
+                    .createElementNS("http://example.org", "value"));
         } else {
             return newInstance(type);
         }
