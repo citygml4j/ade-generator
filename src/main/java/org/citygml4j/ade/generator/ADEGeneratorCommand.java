@@ -17,13 +17,13 @@ import java.io.PrintWriter;
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
 
-@Command(name = AdeGeneratorCommand.COMMAND,
+@Command(name = ADEGeneratorCommand.COMMAND,
         description = "Generates a citygml4j ADE module from a CityGML ADE XML Schema.",
         mixinStandardHelpOptions = true,
-        versionProvider = AdeGeneratorCommand.class,
+        versionProvider = ADEGeneratorCommand.class,
         showAtFileInUsageHelp = true,
         sortOptions = false)
-public class AdeGeneratorCommand implements Callable<Integer>, CommandLine.IVersionProvider {
+public class ADEGeneratorCommand implements Callable<Integer>, CommandLine.IVersionProvider {
     static final String COMMAND = "citygml4j-ade-generator";
 
     @Option(names = "--schema", required = true, paramLabel = "<xsd>",
@@ -31,8 +31,8 @@ public class AdeGeneratorCommand implements Callable<Integer>, CommandLine.IVers
     private Path schema;
 
     @Option(names = "--output", required = true, paramLabel = "<dir>",
-            description = "Output directory: Java sources go to its " + AdeGenerator.JAVA_FOLDER +
-                    " folder, schema files to its " + AdeGenerator.RESOURCES_FOLDER + " folder.")
+            description = "Output directory: Java sources go to its " + ADEGenerator.JAVA_FOLDER +
+                    " folder, schema files to its " + ADEGenerator.RESOURCES_FOLDER + " folder.")
     private Path output;
 
     @Option(names = "--package", required = true, paramLabel = "<package>",
@@ -56,7 +56,7 @@ public class AdeGeneratorCommand implements Callable<Integer>, CommandLine.IVers
     }
 
     static int execute(String[] args) {
-        return new CommandLine(new AdeGeneratorCommand())
+        return new CommandLine(new ADEGeneratorCommand())
                 .setCaseInsensitiveEnumValuesAllowed(true)
                 .setAbbreviatedOptionsAllowed(true)
                 .setExecutionExceptionHandler((e, commandLine, parseResult) -> {
@@ -75,7 +75,7 @@ public class AdeGeneratorCommand implements Callable<Integer>, CommandLine.IVers
 
     @Override
     public Integer call() throws Exception {
-        AdeGenerator.Result result = new AdeGenerator(new GeneratorConfig(schema, output, basePackage, adeName,
+        ADEGenerator.Result result = new ADEGenerator(new GeneratorConfig(schema, output, basePackage, adeName,
                 mapping)).run();
 
         PrintWriter err = spec.commandLine().getErr();
@@ -94,7 +94,7 @@ public class AdeGeneratorCommand implements Callable<Integer>, CommandLine.IVers
 
     @Override
     public String[] getVersion() {
-        String version = AdeGeneratorCommand.class.getPackage().getImplementationVersion();
+        String version = ADEGeneratorCommand.class.getPackage().getImplementationVersion();
         return new String[]{COMMAND + " " + (version != null ? version : "(development build)")};
     }
 }

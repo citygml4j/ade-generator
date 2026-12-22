@@ -9,12 +9,12 @@ import com.palantir.javapoet.JavaFile;
 import org.citygml4j.ade.generator.binding.Binder;
 import org.citygml4j.ade.generator.binding.Binding;
 import org.citygml4j.ade.generator.codegen.model.ModelGenerator;
-import org.citygml4j.ade.generator.codegen.xml.XmlGenerator;
+import org.citygml4j.ade.generator.codegen.xml.XMLGenerator;
 import org.citygml4j.ade.generator.config.Mapping;
-import org.citygml4j.ade.generator.model.AdeModel;
+import org.citygml4j.ade.generator.model.ADEModel;
 import org.citygml4j.ade.generator.report.Report;
-import org.citygml4j.ade.generator.resolve.XmlObjectsSupertypeResolver;
-import org.citygml4j.ade.generator.xsd.XsdFrontEnd;
+import org.citygml4j.ade.generator.resolve.XMLObjectsSupertypeResolver;
+import org.citygml4j.ade.generator.xsd.XSDFrontEnd;
 
 import javax.tools.JavaCompiler;
 import javax.tools.StandardJavaFileManager;
@@ -54,7 +54,7 @@ record GeneratedModule(Binding binding, Path classes) {
                                             Path tmp, BinaryOperator<String> edit) throws Exception {
         Binding binding = bind(schema, mapping, adeName, basePackage);
         Report report = new Report();
-        XmlGenerator xmlGenerator = new XmlGenerator(basePackage, GeneratedModule.class.getClassLoader(), report);
+        XMLGenerator xmlGenerator = new XMLGenerator(basePackage, GeneratedModule.class.getClassLoader(), report);
         List<JavaFile> files = new ArrayList<>(new ModelGenerator().generate(binding));
         files.addAll(xmlGenerator.generate(binding));
         assertFalse(report.hasErrors(), () -> report.getEntries().toString());
@@ -76,7 +76,7 @@ record GeneratedModule(Binding binding, Path classes) {
 
     static Binding bind(Path schema, Mapping mapping, String adeName, String basePackage) throws Exception {
         Report report = new Report();
-        AdeModel model = new XsdFrontEnd(XmlObjectsSupertypeResolver.newInstance(), report).read(schema, adeName);
+        ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report).read(schema, adeName);
         Binding binding = new Binder(basePackage, mapping, GeneratedModule.class.getClassLoader(), report)
                 .bind(model);
         assertFalse(report.hasErrors(), () -> report.getEntries().toString());

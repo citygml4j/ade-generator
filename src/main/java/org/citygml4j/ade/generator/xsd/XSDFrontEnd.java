@@ -23,7 +23,7 @@ import java.nio.file.Path;
 import java.util.*;
 import java.util.stream.Collectors;
 
-public class XsdFrontEnd {
+public class XSDFrontEnd {
     private static final String CITYGML_3 = "http://www.opengis.net/citygml/3.0";
     private static final String CITYGML_2 = "http://www.opengis.net/citygml/2.0";
     private static final String CITYGML_NAMESPACE_PREFIX = "http://www.opengis.net/citygml/";
@@ -69,12 +69,12 @@ public class XsdFrontEnd {
         }
     }
 
-    public XsdFrontEnd(SupertypeResolver<QName> resolver, Report report) {
+    public XSDFrontEnd(SupertypeResolver<QName> resolver, Report report) {
         this.resolver = Objects.requireNonNull(resolver, "The supertype resolver must not be null.");
         this.report = Objects.requireNonNull(report, "The report must not be null.");
     }
 
-    public AdeModel read(Path schemaFile, String adeName) throws SchemaHandlerException {
+    public ADEModel read(Path schemaFile, String adeName) throws SchemaHandlerException {
         CityGMLSchemaHandler handler = CityGMLSchemaHandler.newInstance();
         Set<String> knownNamespaces = Set.copyOf(handler.getTargetNamespaces());
         // keeps annotations as DOM elements, needed for gml:targetElement
@@ -105,7 +105,7 @@ public class XsdFrontEnd {
                         && !XMLConstants.XML_NS_URI.equals(namespace))
                 .sorted()
                 .forEach(namespace -> {
-                    if (usesGmlOrCityGML(schemaSet.getSchema(namespace))) {
+                    if (usesGMLOrCityGML(schemaSet.getSchema(namespace))) {
                         adeNamespaces.add(namespace);
                     } else {
                         report.note(namespace, "Not treated as ADE namespace because it does not use " +
@@ -121,7 +121,7 @@ public class XsdFrontEnd {
         });
 
         prefixes.clear();
-        List<AdeNamespace> namespaces = new ArrayList<>();
+        List<ADENamespace> namespaces = new ArrayList<>();
         for (String namespace : adeNamespaces) {
             XSSchema schema = schemaSet.getSchema(namespace);
             URI source = namespace.equals(header.targetNamespace()) ?
@@ -131,11 +131,11 @@ public class XsdFrontEnd {
             schemaHeader.prefixes().forEach(prefixes::putIfAbsent);
 
             // a missing prefix is handled by the binding, which can take one from the mapping file
-            namespaces.add(new AdeNamespace(namespace, schemaHeader.prefixes().get(namespace), source,
+            namespaces.add(new ADENamespace(namespace, schemaHeader.prefixes().get(namespace), source,
                     readTypes(schema)));
         }
 
-        return new AdeModel(adeName, header.version(), version, namespaces);
+        return new ADEModel(adeName, header.version(), version, namespaces);
     }
 
     private List<TypeDef> readTypes(XSSchema schema) {
@@ -188,7 +188,7 @@ public class XsdFrontEnd {
         }
 
         return new HookType(name, target.orElse(null), properties,
-                List.of(new TypeEncoding.Xml(null, null, qName(head), null)));
+                List.of(new TypeEncoding.XML(null, null, qName(head), null)));
     }
 
     // <X>Properties without a leading Abstract, unless another hook of the namespace gets the same name; hooks
@@ -282,8 +282,8 @@ public class XsdFrontEnd {
 
         XSElementDecl element = element(type);
         XSType base = type.getBaseType();
-        XSElementDecl baseElement = base != schemaSet.getAnyType() && !isAde(base) ? element(base) : null;
-        List<TypeEncoding> encodings = List.of(new TypeEncoding.Xml(
+        XSElementDecl baseElement = base != schemaSet.getAnyType() && !isADE(base) ? element(base) : null;
+        List<TypeEncoding> encodings = List.of(new TypeEncoding.XML(
                 element != null ? qName(element) : null,
                 qName(type),
                 element != null && element.getSubstAffiliation() != null ?
@@ -310,15 +310,15 @@ public class XsdFrontEnd {
                 .map(facet -> facet.getValue().value)
                 .toList();
 
-        return new EnumType(typeDefName(type), values, List.of(new TypeEncoding.Xml(null, qName(type), null, null)));
+        return new EnumType(typeDefName(type), values, List.of(new TypeEncoding.XML(null, qName(type), null, null)));
     }
 
     private SuperRef supertype(XSComplexType type, String subject) {
         XSType base = type.getBaseType();
         if (base == schemaSet.getAnyType()) {
             return resolveCore(version == CityGMLVersion.v2_0 ? GML_3_1_OBJECT : GML_ABSTRACT_OBJECT, subject);
-        } else if (isAde(base)) {
-            return new AdeRef(base.getTargetNamespace(), typeDefName(base));
+        } else if (isADE(base)) {
+            return new ADERef(base.getTargetNamespace(), typeDefName(base));
         } else {
             return resolveCore(element(base), subject);
         }
@@ -404,12 +404,12 @@ public class XsdFrontEnd {
     private PropertyDef readProperty(XSElementDecl element, Multiplicity multiplicity, ChoiceGroup choice,
                                      String subject) {
         XSType type = element.getType();
-        Value value = !type.isLocal() && isGml(type, GML_REFERENCE) ?
+        Value value = !type.isLocal() && isGML(type, GML_REFERENCE) ?
                 reference(element, subject) :
                 value(type, subject);
         return value != null ?
                 new PropertyDef(element.getName(), multiplicity, value.ref(), value.association(), choice, null,
-                        List.of(new PropertyEncoding.Xml(qName(element), type.isLocal() ? null : qName(type)))) :
+                        List.of(new PropertyEncoding.XML(qName(element), type.isLocal() ? null : qName(type)))) :
                 null;
     }
 
@@ -428,10 +428,10 @@ public class XsdFrontEnd {
         }
 
         XSComplexType complexType = type.asComplexType();
-        Kind kind = type.isLocal() || !isAde(type) ? Kind.PROPERTY : kind(complexType);
+        Kind kind = type.isLocal() || !isADE(type) ? Kind.PROPERTY : kind(complexType);
         switch (kind) {
             case OBJECT, DATA -> {
-                return new Value(new ValueRef.Ade(new AdeRef(type.getTargetNamespace(), typeDefName(type))),
+                return new Value(new ValueRef.ADE(new ADERef(type.getTargetNamespace(), typeDefName(type))),
                         Association.NONE);
             }
             case HOOK -> {
@@ -503,8 +503,8 @@ public class XsdFrontEnd {
     }
 
     private ValueRef targetValue(XSElementDecl element, String subject) {
-        if (isAde(element)) {
-            return new ValueRef.Ade(new AdeRef(element.getTargetNamespace(), typeDefName(element.getType())));
+        if (isADE(element)) {
+            return new ValueRef.ADE(new ADERef(element.getTargetNamespace(), typeDefName(element.getType())));
         } else {
             CoreRef ref = resolveCore(qName(element), subject);
             return ref != null ? new ValueRef.Core(ref) : null;
@@ -513,12 +513,12 @@ public class XsdFrontEnd {
 
     private ValueRef simpleValue(XSSimpleType type, String subject) {
         if (isEnumeration(type)) {
-            if (type.isLocal() || !isAde(type)) {
+            if (type.isLocal() || !isADE(type)) {
                 report.error(subject, "Enumerations without a global name in the ADE namespace are not supported.");
                 return null;
             }
 
-            return new ValueRef.Ade(new AdeRef(type.getTargetNamespace(), typeDefName(type)));
+            return new ValueRef.ADE(new ADERef(type.getTargetNamespace(), typeDefName(type)));
         }
 
         for (XSSimpleType current = type; current != null; current = current.getSimpleBaseType()) {
@@ -558,7 +558,7 @@ public class XsdFrontEnd {
     private Kind kind(XSComplexType type) {
         if (elementsByType.containsKey(type)) {
             XSType base = type.getBaseType();
-            return !isAde(base) && base.getName() != null && base.getName().startsWith(HOOK_PREFIX_3) ?
+            return !isADE(base) && base.getName() != null && base.getName().startsWith(HOOK_PREFIX_3) ?
                     Kind.HOOK :
                     Kind.OBJECT;
         } else {
@@ -578,11 +578,11 @@ public class XsdFrontEnd {
 
         Association association = Association.INLINE;
         for (XSType current = type; current != schemaSet.getAnyType(); current = current.getBaseType()) {
-            if (isGml(current, GML_FEATURE_MEMBER)) {
+            if (isGML(current, GML_FEATURE_MEMBER)) {
                 association = Association.FEATURE;
                 break;
             } else if (current.asComplexType().getAttGroups().stream()
-                    .anyMatch(group -> isGml(group, GML_ASSOCIATION_ATTRIBUTES))) {
+                    .anyMatch(group -> isGML(group, GML_ASSOCIATION_ATTRIBUTES))) {
                 association = Association.BY_VALUE_OR_REFERENCE;
             }
         }
@@ -640,15 +640,15 @@ public class XsdFrontEnd {
                 && !type.asRestriction().getDeclaredFacets(XSFacet.FACET_ENUMERATION).isEmpty();
     }
 
-    private boolean usesGmlOrCityGML(XSSchema schema) {
+    private boolean usesGMLOrCityGML(XSSchema schema) {
         return schema.getComplexTypes().values().stream()
-                .anyMatch(type -> isGmlOrCityGML(type.getBaseType()))
+                .anyMatch(type -> isGMLOrCityGML(type.getBaseType()))
                 || schema.getElementDecls().values().stream()
-                .anyMatch(element -> isGmlOrCityGML(element.getSubstAffiliation())
-                        || isGmlOrCityGML(element.getType()));
+                .anyMatch(element -> isGMLOrCityGML(element.getSubstAffiliation())
+                        || isGMLOrCityGML(element.getType()));
     }
 
-    private boolean isGmlOrCityGML(XSDeclaration declaration) {
+    private boolean isGMLOrCityGML(XSDeclaration declaration) {
         if (declaration == null) {
             return false;
         }
@@ -666,7 +666,7 @@ public class XsdFrontEnd {
     // the _GenericApplicationPropertyOf<X> element the hook element substitutes, directly or not
     private XSElementDecl head(XSElementDecl element) {
         for (XSElementDecl head = element.getSubstAffiliation(); head != null; head = head.getSubstAffiliation()) {
-            if (head.getName().startsWith(HOOK_PREFIX_2) && !isAde(head)) {
+            if (head.getName().startsWith(HOOK_PREFIX_2) && !isADE(head)) {
                 return head;
             }
         }
@@ -674,11 +674,11 @@ public class XsdFrontEnd {
         return null;
     }
 
-    private boolean isAde(XSDeclaration declaration) {
+    private boolean isADE(XSDeclaration declaration) {
         return adeNamespaces.contains(declaration.getTargetNamespace());
     }
 
-    private boolean isGml(XSDeclaration declaration, String name) {
+    private boolean isGML(XSDeclaration declaration, String name) {
         return (ValueTypes.GML.equals(declaration.getTargetNamespace())
                 || ValueTypes.GML_3_1.equals(declaration.getTargetNamespace()))
                 && name.equals(declaration.getName());

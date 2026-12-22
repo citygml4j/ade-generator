@@ -5,11 +5,11 @@
 
 package org.citygml4j.ade.generator.binding;
 
-import org.citygml4j.ade.generator.model.AdeModel;
+import org.citygml4j.ade.generator.model.ADEModel;
 
 import java.util.List;
 
-public record Binding(AdeModel model, List<BoundNamespace> namespaces) {
+public record Binding(ADEModel model, List<BoundNamespace> namespaces) {
 
     public Binding {
         namespaces = List.copyOf(namespaces);

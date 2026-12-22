@@ -14,17 +14,17 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-class XmlObjectsSupertypeResolverTest {
+class XMLObjectsSupertypeResolverTest {
     private static final String CORE = "http://www.opengis.net/citygml/3.0";
     private static final String BLDG = "http://www.opengis.net/citygml/building/3.0";
     private static final String CON = "http://www.opengis.net/citygml/construction/3.0";
     private static final String GML = "http://www.opengis.net/gml/3.2";
 
-    private static XmlObjectsSupertypeResolver resolver;
+    private static XMLObjectsSupertypeResolver resolver;
 
     @BeforeAll
     static void createResolver() throws Exception {
-        resolver = XmlObjectsSupertypeResolver.newInstance();
+        resolver = XMLObjectsSupertypeResolver.newInstance();
     }
 
     @Test
@@ -48,7 +48,7 @@ class XmlObjectsSupertypeResolverTest {
     }
 
     @Test
-    void resolvesGmlRoots() {
+    void resolvesGMLRoots() {
         assertResolves(GML, "AbstractObject", "org.xmlobjects.gml.model.GMLObject");
         assertResolves(GML, "AbstractGML", "org.xmlobjects.gml.model.base.AbstractGML");
         assertResolves(GML, "AbstractFeature", "org.xmlobjects.gml.model.feature.AbstractFeature");

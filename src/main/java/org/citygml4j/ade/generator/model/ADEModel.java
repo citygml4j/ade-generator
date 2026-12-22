@@ -9,9 +9,9 @@ import org.citygml4j.core.model.CityGMLVersion;
 
 import java.util.List;
 
-public record AdeModel(String name, String version, CityGMLVersion cityGMLVersion, List<AdeNamespace> namespaces) {
+public record ADEModel(String name, String version, CityGMLVersion cityGMLVersion, List<ADENamespace> namespaces) {
 
-    public AdeModel {
+    public ADEModel {
         namespaces = List.copyOf(namespaces);
     }
 }

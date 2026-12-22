@@ -10,7 +10,7 @@ import org.citygml4j.ade.generator.config.Mapping;
 import org.citygml4j.ade.generator.model.*;
 import org.citygml4j.ade.generator.report.Report;
 import org.citygml4j.ade.generator.resolve.SupertypeResolver;
-import org.citygml4j.ade.generator.resolve.XmlObjectsSupertypeResolver;
+import org.citygml4j.ade.generator.resolve.XMLObjectsSupertypeResolver;
 import org.citygml4j.core.model.CityGMLVersion;
 import org.citygml4j.core.model.ade.ADEObject;
 import org.citygml4j.core.model.core.*;
@@ -46,11 +46,11 @@ public class Binder {
     private final ClassLoader classLoader;
     private final Report report;
 
-    private final Map<AdeRef, TypeDef> typeDefs = new HashMap<>();
-    private final Map<AdeRef, ClassName> classNames = new HashMap<>();
-    private final Map<AdeRef, String> packages = new HashMap<>();
+    private final Map<ADERef, TypeDef> typeDefs = new HashMap<>();
+    private final Map<ADERef, ClassName> classNames = new HashMap<>();
+    private final Map<ADERef, String> packages = new HashMap<>();
     private final Map<String, String> prefixes = new HashMap<>();
-    private final Map<AdeRef, Map<Association, ClassName>> propertyClasses = new HashMap<>();
+    private final Map<ADERef, Map<Association, ClassName>> propertyClasses = new HashMap<>();
     private final Set<String> usedMappings = new HashSet<>();
     private CityGMLVersion version;
     private SupertypeResolver<QName> coreResolver;
@@ -62,7 +62,7 @@ public class Binder {
         this.report = Objects.requireNonNull(report, "The report must not be null.");
     }
 
-    public Binding bind(AdeModel model) {
+    public Binding bind(ADEModel model) {
         typeDefs.clear();
         classNames.clear();
         packages.clear();
@@ -73,14 +73,14 @@ public class Binder {
 
         model = applyMapping(model);
         boolean single = model.namespaces().size() == 1;
-        for (AdeNamespace namespace : model.namespaces()) {
+        for (ADENamespace namespace : model.namespaces()) {
             if (namespace.types().isEmpty()) {
                 continue;
             }
 
             String packageName = single ? basePackage : basePackage + "." + packageSegment(namespace);
             for (TypeDef typeDef : namespace.types()) {
-                AdeRef ref = new AdeRef(namespace.uri(), typeDef.name());
+                ADERef ref = new ADERef(namespace.uri(), typeDef.name());
                 typeDefs.put(ref, typeDef);
                 packages.put(ref, packageName);
                 classNames.put(ref, ClassName.get(packageName + ".model", JavaNames.className(typeDef.name())));
@@ -90,10 +90,10 @@ public class Binder {
         collectPropertyClasses(model);
 
         List<BoundNamespace> namespaces = new ArrayList<>();
-        for (AdeNamespace namespace : model.namespaces()) {
+        for (ADENamespace namespace : model.namespaces()) {
             String packageName = single || namespace.types().isEmpty() ?
                     basePackage :
-                    packages.get(new AdeRef(namespace.uri(), namespace.types().getFirst().name()));
+                    packages.get(new ADERef(namespace.uri(), namespace.types().getFirst().name()));
             List<BoundType> types = new ArrayList<>();
             for (TypeDef typeDef : namespace.types()) {
                 BoundType type = bind(namespace, typeDef);
@@ -104,7 +104,7 @@ public class Binder {
 
             List<PropertyClass> properties = new ArrayList<>();
             for (TypeDef typeDef : namespace.types()) {
-                AdeRef ref = new AdeRef(namespace.uri(), typeDef.name());
+                ADERef ref = new ADERef(namespace.uri(), typeDef.name());
                 propertyClasses.getOrDefault(ref, Map.of()).forEach((association, className) ->
                         properties.add(new PropertyClass(className, classNames.get(ref), association)));
             }
@@ -125,7 +125,7 @@ public class Binder {
         return new Binding(model, namespaces);
     }
 
-    private String packageSegment(AdeNamespace namespace) {
+    private String packageSegment(ADENamespace namespace) {
         if (namespace.prefix() == null) {
             report.error(namespace.uri(), "A namespace prefix is needed for the Java package name. Set one with " +
                     "\"namespaces\" in the mapping file.");
@@ -136,11 +136,11 @@ public class Binder {
     }
 
     // namespace prefixes and the multiplicities of hook properties from the mapping file
-    private AdeModel applyMapping(AdeModel model) {
+    private ADEModel applyMapping(ADEModel model) {
         Set<String> uris = new HashSet<>();
         long withTypes = model.namespaces().stream().filter(namespace -> !namespace.types().isEmpty()).count();
-        List<AdeNamespace> namespaces = new ArrayList<>();
-        for (AdeNamespace namespace : model.namespaces()) {
+        List<ADENamespace> namespaces = new ArrayList<>();
+        for (ADENamespace namespace : model.namespaces()) {
             uris.add(namespace.uri());
             String prefix = namespace.prefix();
             Mapping.NamespaceMapping namespaceMapping = mapping.namespaces().get(namespace.uri());
@@ -158,7 +158,7 @@ public class Binder {
             }
 
             prefixes.put(namespace.uri(), prefix);
-            namespaces.add(new AdeNamespace(namespace.uri(), prefix, namespace.source(), namespace.types()));
+            namespaces.add(new ADENamespace(namespace.uri(), prefix, namespace.source(), namespace.types()));
         }
 
         mapping.namespaces().keySet().stream()
@@ -166,8 +166,8 @@ public class Binder {
                 .sorted()
                 .forEach(uri -> report.error(uri, "The mapping file entry matches no namespace of the schema."));
 
-        List<AdeNamespace> mapped = new ArrayList<>();
-        for (AdeNamespace namespace : namespaces) {
+        List<ADENamespace> mapped = new ArrayList<>();
+        for (ADENamespace namespace : namespaces) {
             List<TypeDef> types = new ArrayList<>();
             for (TypeDef typeDef : namespace.types()) {
                 types.add(typeDef instanceof HookType hookType ? applyMaxOccurs(hookType) : typeDef);
@@ -184,10 +184,10 @@ public class Binder {
                 }
             }
 
-            mapped.add(new AdeNamespace(namespace.uri(), namespace.prefix(), namespace.source(), types));
+            mapped.add(new ADENamespace(namespace.uri(), namespace.prefix(), namespace.source(), types));
         }
 
-        return new AdeModel(model.name(), model.version(), model.cityGMLVersion(), mapped);
+        return new ADEModel(model.name(), model.version(), model.cityGMLVersion(), mapped);
     }
 
     private HookType applyMaxOccurs(HookType hookType) {
@@ -213,12 +213,12 @@ public class Binder {
         return new HookType(hookType.name(), hookType.target(), properties, hookType.encodings());
     }
 
-    private void collectPropertyClasses(AdeModel model) {
-        Map<AdeRef, Set<Association>> used = new LinkedHashMap<>();
-        for (AdeNamespace namespace : model.namespaces()) {
+    private void collectPropertyClasses(ADEModel model) {
+        Map<ADERef, Set<Association>> used = new LinkedHashMap<>();
+        for (ADENamespace namespace : model.namespaces()) {
             for (TypeDef typeDef : namespace.types()) {
                 for (PropertyDef property : properties(typeDef)) {
-                    if (property.value() instanceof ValueRef.Ade(AdeRef target)
+                    if (property.value() instanceof ValueRef.ADE(ADERef target)
                             && property.association() != Association.NONE) {
                         used.computeIfAbsent(target, k -> EnumSet.noneOf(Association.class))
                                 .add(property.association());
@@ -268,8 +268,8 @@ public class Binder {
         };
     }
 
-    private BoundType bind(AdeNamespace namespace, TypeDef typeDef) {
-        AdeRef ref = new AdeRef(namespace.uri(), typeDef.name());
+    private BoundType bind(ADENamespace namespace, TypeDef typeDef) {
+        ADERef ref = new ADERef(namespace.uri(), typeDef.name());
         ClassName className = classNames.get(ref);
         String key = typeSubject(typeDef);
         if (mapping.types().containsKey(key)) {
@@ -302,11 +302,11 @@ public class Binder {
         return new BoundEnum(enumType, className, constants);
     }
 
-    private BoundClass bindObject(AdeNamespace namespace, ObjectType objectType, ClassName className) {
+    private BoundClass bindObject(ADENamespace namespace, ObjectType objectType, ClassName className) {
         String subject = typeSubject(objectType);
         ClassName superclass;
         boolean adeSuperclass;
-        if (objectType.supertype() instanceof AdeRef ref) {
+        if (objectType.supertype() instanceof ADERef ref) {
             superclass = classNames.get(ref);
             adeSuperclass = true;
             if (superclass == null) {
@@ -349,7 +349,7 @@ public class Binder {
                 boundaries(coreClass, !adeSuperclass && leavesBoundariesOpen(coreClass), subject));
     }
 
-    private BoundClass bindHook(AdeNamespace namespace, HookType hookType, ClassName className) {
+    private BoundClass bindHook(ADENamespace namespace, HookType hookType, ClassName className) {
         String subject = typeSubject(hookType);
         if (hookType.target() == null) {
             // unresolved hook target, already reported by the front end
@@ -370,7 +370,7 @@ public class Binder {
                 null);
     }
 
-    private List<BoundField> bindFields(AdeNamespace namespace, TypeDef typeDef, List<PropertyDef> properties,
+    private List<BoundField> bindFields(ADENamespace namespace, TypeDef typeDef, List<PropertyDef> properties,
                                         Class<?> coreClass, Set<String> inherited, boolean classifier,
                                         String subject) {
         List<BoundField> fields = new ArrayList<>();
@@ -396,7 +396,7 @@ public class Binder {
         return fields;
     }
 
-    private BoundField bindField(AdeNamespace namespace, TypeDef typeDef, PropertyDef property,
+    private BoundField bindField(ADENamespace namespace, TypeDef typeDef, PropertyDef property,
                                  boolean classifier, String subject) {
         boolean list = property.multiplicity().isMany();
         String name = fieldName(typeDef, property, subject);
@@ -428,7 +428,7 @@ public class Binder {
                 type = typeName(javaClass);
                 child = Child.class.isAssignableFrom(javaClass);
             }
-            case ValueRef.Ade(AdeRef target) -> {
+            case ValueRef.ADE(ADERef target) -> {
                 TypeDef targetDef = typeDefs.get(target);
                 if (targetDef == null) {
                     report.error(subject, "The ADE type " + name(target) + " is not part of the schema.");
@@ -491,7 +491,7 @@ public class Binder {
         return propertyMapping;
     }
 
-    private Integer lod(AdeNamespace namespace, TypeDef typeDef, PropertyDef property, Class<?> javaClass,
+    private Integer lod(ADENamespace namespace, TypeDef typeDef, PropertyDef property, Class<?> javaClass,
                         String subject) {
         boolean geometry = javaClass != null && (GeometryProperty.class.isAssignableFrom(javaClass)
                 || ImplicitGeometryProperty.class.isAssignableFrom(javaClass));
@@ -523,8 +523,8 @@ public class Binder {
     private String mappingKey(TypeDef typeDef, PropertyDef property) {
         if (typeDef instanceof HookType && type(typeDef) == null) {
             QName element = property.encodings().stream()
-                    .filter(PropertyEncoding.Xml.class::isInstance)
-                    .map(encoding -> ((PropertyEncoding.Xml) encoding).element())
+                    .filter(PropertyEncoding.XML.class::isInstance)
+                    .map(encoding -> ((PropertyEncoding.XML) encoding).element())
                     .findFirst()
                     .orElse(null);
             String prefix = element != null ? prefixes.get(element.getNamespaceURI()) : null;
@@ -538,8 +538,8 @@ public class Binder {
 
     private QName type(TypeDef typeDef) {
         return typeDef.encodings().stream()
-                .filter(TypeEncoding.Xml.class::isInstance)
-                .map(encoding -> ((TypeEncoding.Xml) encoding).type())
+                .filter(TypeEncoding.XML.class::isInstance)
+                .map(encoding -> ((TypeEncoding.XML) encoding).type())
                 .filter(Objects::nonNull)
                 .findFirst()
                 .orElse(null);
@@ -562,16 +562,16 @@ public class Binder {
             report.warning(subject, "The class, function and usage properties duplicate those inherited from " +
                     coreClass.getName() + ".");
             return false;
-        } else if (objectType.supertype() instanceof AdeRef ref && implementsClassifier(ref)) {
+        } else if (objectType.supertype() instanceof ADERef ref && implementsClassifier(ref)) {
             return false;
         }
 
         return true;
     }
 
-    private boolean implementsClassifier(AdeRef ref) {
+    private boolean implementsClassifier(ADERef ref) {
         for (TypeDef typeDef = typeDefs.get(ref); typeDef instanceof ObjectType objectType;
-             typeDef = objectType.supertype() instanceof AdeRef superRef ? typeDefs.get(superRef) : null) {
+             typeDef = objectType.supertype() instanceof ADERef superRef ? typeDefs.get(superRef) : null) {
             Set<String> names = new HashSet<>();
             objectType.properties().forEach(property -> names.add(property.name()));
             if (names.containsAll(List.of("class", "function", "usage"))) {
@@ -597,7 +597,7 @@ public class Binder {
     private Set<String> inheritedFieldNames(ObjectType objectType) {
         Set<String> names = new HashSet<>();
         SuperRef supertype = objectType.supertype();
-        while (supertype instanceof AdeRef ref && typeDefs.get(ref) instanceof ObjectType superType) {
+        while (supertype instanceof ADERef ref && typeDefs.get(ref) instanceof ObjectType superType) {
             superType.properties().forEach(property -> names.add(fieldName(superType, property, null)));
             supertype = superType.supertype();
         }
@@ -622,8 +622,8 @@ public class Binder {
 
     private Class<?> coreClass(ObjectType objectType) {
         SuperRef supertype = objectType.supertype();
-        Set<AdeRef> visited = new HashSet<>();
-        while (supertype instanceof AdeRef ref) {
+        Set<ADERef> visited = new HashSet<>();
+        while (supertype instanceof ADERef ref) {
             if (!visited.add(ref) || !(typeDefs.get(ref) instanceof ObjectType superType)) {
                 report.error(typeSubject(objectType), "The ADE supertype chain does not end in a citygml4j class.");
                 return null;
@@ -767,7 +767,7 @@ public class Binder {
             return null;
         }
 
-        for (Map.Entry<AdeRef, TypeDef> entry : typeDefs.entrySet()) {
+        for (Map.Entry<ADERef, TypeDef> entry : typeDefs.entrySet()) {
             if (name.equals(typeSubject(entry.getValue()))) {
                 Class<?> root = entry.getValue() instanceof ObjectType objectType ? rootClass(objectType) : null;
                 if (root == null || !AbstractSpaceBoundary.class.isAssignableFrom(root)) {
@@ -807,7 +807,7 @@ public class Binder {
     private SupertypeResolver<QName> coreResolver() {
         if (coreResolver == null) {
             try {
-                coreResolver = new XmlObjectsSupertypeResolver(CityGMLContext.newInstance(classLoader).getXMLObjects(),
+                coreResolver = new XMLObjectsSupertypeResolver(CityGMLContext.newInstance(classLoader).getXMLObjects(),
                         classLoader);
             } catch (CityGMLContextException e) {
                 throw new IllegalStateException("Failed to create a CityGML context.", e);
@@ -820,8 +820,8 @@ public class Binder {
     // the citygml4j class at the end of the ADE supertype chain, without reporting
     private Class<?> rootClass(ObjectType objectType) {
         SuperRef supertype = objectType.supertype();
-        Set<AdeRef> visited = new HashSet<>();
-        while (supertype instanceof AdeRef ref) {
+        Set<ADERef> visited = new HashSet<>();
+        while (supertype instanceof ADERef ref) {
             if (!visited.add(ref) || !(typeDefs.get(ref) instanceof ObjectType superType)) {
                 return null;
             }
@@ -959,7 +959,7 @@ public class Binder {
         }
     }
 
-    private void checkClassNames(AdeNamespace namespace, List<BoundType> types, List<PropertyClass> properties) {
+    private void checkClassNames(ADENamespace namespace, List<BoundType> types, List<PropertyClass> properties) {
         Map<String, Integer> counts = new HashMap<>();
         types.forEach(type -> counts.merge(type.className().simpleName(), 1, Integer::sum));
         properties.forEach(property -> counts.merge(property.className().simpleName(), 1, Integer::sum));
@@ -980,15 +980,15 @@ public class Binder {
 
     private String elementName(PropertyDef property) {
         return property.encodings().stream()
-                .filter(PropertyEncoding.Xml.class::isInstance)
-                .map(encoding -> ((PropertyEncoding.Xml) encoding).element().getLocalPart())
+                .filter(PropertyEncoding.XML.class::isInstance)
+                .map(encoding -> ((PropertyEncoding.XML) encoding).element().getLocalPart())
                 .findFirst()
                 .orElse(property.name());
     }
 
     private String typeSubject(TypeDef typeDef) {
         for (TypeEncoding encoding : typeDef.encodings()) {
-            if (encoding instanceof TypeEncoding.Xml xml && xml.type() != null) {
+            if (encoding instanceof TypeEncoding.XML xml && xml.type() != null) {
                 return name(xml.type());
             }
         }
@@ -996,7 +996,7 @@ public class Binder {
         return typeDef.name();
     }
 
-    private String name(AdeRef ref) {
+    private String name(ADERef ref) {
         TypeDef typeDef = typeDefs.get(ref);
         return typeDef != null ? typeSubject(typeDef) : name(new QName(ref.namespace(), ref.name()));
     }

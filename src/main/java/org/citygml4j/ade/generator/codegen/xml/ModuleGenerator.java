@@ -18,13 +18,13 @@ import java.util.Collections;
 import java.util.List;
 
 class ModuleGenerator {
-    private final XmlNames names;
+    private final XMLNames names;
 
-    ModuleGenerator(XmlNames names) {
+    ModuleGenerator(XMLNames names) {
         this.names = names;
     }
 
-    TypeSpec module(XmlNames.Module module, CityGMLVersion version, String schemaResource) {
+    TypeSpec module(XMLNames.Module module, CityGMLVersion version, String schemaResource) {
         ClassName className = module.className();
         TypeSpec.Builder builder = TypeSpec.classBuilder(className)
                 .addModifiers(Modifier.PUBLIC)
@@ -51,7 +51,7 @@ class ModuleGenerator {
         return builder.build();
     }
 
-    TypeSpec adeClass(Binding binding, List<XmlNames.Module> modules) {
+    TypeSpec adeClass(Binding binding, List<XMLNames.Module> modules) {
         CodeBlock instances = modules.stream()
                 .map(module -> CodeBlock.of("new $T()", module.className()))
                 .collect(CodeBlock.joining(", "));

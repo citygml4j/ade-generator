@@ -25,10 +25,10 @@ import java.util.Comparator;
 import java.util.List;
 
 class WalkerGenerator {
-    private final XmlNames names;
+    private final XMLNames names;
     private final ClassLoader classLoader;
 
-    WalkerGenerator(XmlNames names, ClassLoader classLoader) {
+    WalkerGenerator(XMLNames names, ClassLoader classLoader) {
         this.names = names;
         this.classLoader = classLoader;
     }
@@ -120,7 +120,7 @@ class WalkerGenerator {
         TypeName cast;
         String variable;
         Association association = field.def().association();
-        if (field.def().value() instanceof ValueRef.Ade) {
+        if (field.def().value() instanceof ValueRef.ADE) {
             if (association != Association.NONE) {
                 cast = wildcard(switch (association) {
                     case FEATURE -> FeatureProperty.class;

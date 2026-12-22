@@ -7,7 +7,7 @@ package org.citygml4j.ade.generator.model;
 
 import javax.xml.namespace.QName;
 
-public sealed interface PropertyEncoding permits PropertyEncoding.Xml {
-    record Xml(QName element, QName type) implements PropertyEncoding {
+public sealed interface PropertyEncoding permits PropertyEncoding.XML {
+    record XML(QName element, QName type) implements PropertyEncoding {
     }
 }

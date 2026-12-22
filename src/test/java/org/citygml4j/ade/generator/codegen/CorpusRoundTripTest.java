@@ -42,7 +42,7 @@ class CorpusRoundTripTest {
     @TempDir
     static Path tmp;
 
-    record Ade(String name, Path schema, String mapping, List<Path> datasets) {
+    record ADE(String name, Path schema, String mapping, List<Path> datasets) {
         String basePackage() {
             return "generated." + name.toLowerCase(Locale.ROOT);
         }
@@ -57,28 +57,28 @@ class CorpusRoundTripTest {
         }
     }
 
-    private static final Ade NOISE = new Ade("Noise", Path.of("C:/devel/java/noise-ade-citygml4j/src/main/" +
+    private static final ADE NOISE = new ADE("Noise", Path.of("C:/devel/java/noise-ade-citygml4j/src/main/" +
             "resources/org/citygml/ade/noise/schema/xml/CityGML-NoiseADE.xsd"), "noise-mapping.json",
             List.of(Path.of("C:/devel/java/noise-ade-citygml4j/noise-ade-samples/datasets")));
-    private static final Ade ENERGY = new Ade("Energy", Path.of("C:/devel/vcs/Energy_ADE/xsd/" +
+    private static final ADE ENERGY = new ADE("Energy", Path.of("C:/devel/vcs/Energy_ADE/xsd/" +
             "Energy_ADE_3.0_beta7.xsd"), null, List.of(Path.of("C:/devel/vcs/Energy_ADE/test_data"),
             Path.of("C:/devel/vcs/Energy_ADE/FME/input_citygml")));
-    private static final Ade IUR = new Ade("IUR", Path.of("C:/devel/java/iur-ade-citygml4j/resources/ade-xjc/" +
+    private static final ADE IUR = new ADE("IUR", Path.of("C:/devel/java/iur-ade-citygml4j/resources/ade-xjc/" +
             "UrbanRevitalizationADE.xsd"), "iur-mapping.json", List.of());
-    private static final Ade CIM = new Ade("CIM", Path.of("C:/devel/java/citygml-ade-3cim/resources/schema/" +
+    private static final ADE CIM = new ADE("CIM", Path.of("C:/devel/java/citygml-ade-3cim/resources/schema/" +
             "CityGML-3CIM.xsd"), null, List.of());
 
     // the constructs of the corpus in a schema of the test resources, available everywhere
-    private static final Ade CONSTRUCTS = new Ade("Constructs", resource("constructs_v2.xsd"),
+    private static final ADE CONSTRUCTS = new ADE("Constructs", resource("constructs_v2.xsd"),
             "constructs_v2-mapping.json", List.of(resource("constructs_v2.gml")));
 
-    static Stream<Ade> ades() {
+    static Stream<ADE> ades() {
         return Stream.of(CONSTRUCTS, NOISE, ENERGY, IUR, CIM);
     }
 
     static Stream<Arguments> datasets() throws Exception {
         List<Arguments> arguments = new ArrayList<>();
-        for (Ade ade : ades().toList()) {
+        for (ADE ade : ades().toList()) {
             for (Path dir : ade.datasets()) {
                 if (Files.isRegularFile(dir)) {
                     arguments.add(Arguments.of(ade, dir));
@@ -97,7 +97,7 @@ class CorpusRoundTripTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("ades")
-    void generatedModuleKeepsTheContract(Ade ade) throws Exception {
+    void generatedModuleKeepsTheContract(ADE ade) throws Exception {
         GeneratedModule module = module(ade);
         try (URLClassLoader loader = new URLClassLoader(new URL[]{module.classes().toUri().toURL()},
                 getClass().getClassLoader())) {
@@ -109,7 +109,7 @@ class CorpusRoundTripTest {
 
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("datasets")
-    void generatedModuleReadsAndWritesTheDataset(Ade ade, Path dataset) throws Exception {
+    void generatedModuleReadsAndWritesTheDataset(ADE ade, Path dataset) throws Exception {
         GeneratedModule module = module(ade);
         Map<String, Object> result = check(module, ade, dataset);
         String output = (String) result.get("output");
@@ -130,7 +130,7 @@ class CorpusRoundTripTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("ades")
-    void syntheticDatasetUsesEveryElementAndRoundTrips(Ade ade) throws Exception {
+    void syntheticDatasetUsesEveryElementAndRoundTrips(ADE ade) throws Exception {
         GeneratedModule module = module(ade);
         String synthetic = (String) run(module, "synthesize", ade.adeClass(), SyntheticPlan.of(module.binding()),
                 "v2_0");
@@ -173,7 +173,7 @@ class CorpusRoundTripTest {
         }
     }
 
-    private static GeneratedModule module(Ade ade) throws Exception {
+    private static GeneratedModule module(ADE ade) throws Exception {
         Assumptions.assumeTrue(Files.exists(ade.schema()), "Schema not available locally: " + ade.schema());
         GeneratedModule module = MODULES.get(ade.name());
         if (module == null) {
@@ -187,7 +187,7 @@ class CorpusRoundTripTest {
     }
 
     @SuppressWarnings("unchecked")
-    private Map<String, Object> check(GeneratedModule module, Ade ade, Path input) throws Exception {
+    private Map<String, Object> check(GeneratedModule module, ADE ade, Path input) throws Exception {
         return (Map<String, Object>) run(module, "check", ade.adeClass(), input.toString(), "v2_0",
                 ade.basePackage());
     }

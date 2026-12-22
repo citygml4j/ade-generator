@@ -1,5 +1,6 @@
 plugins {
     id 'application'
+    id 'maven-publish'
 }
 
 description = 'Generates citygml4j ADE modules from CityGML ADE XML Schemas'
@@ -13,12 +14,18 @@ dependencies {
 }
 
 application {
-    mainClass = 'org.citygml4j.ade.generator.AdeGeneratorCommand'
+    mainClass = 'org.citygml4j.ade.generator.ADEGeneratorCommand'
 }
 
-// the generator is a tool, not public API
+// the public API for calling the generator from Java code; everything else is internal
 tasks.named('javadoc') {
-    enabled = false
+    include 'org/citygml4j/ade/generator/ADEGenerator.java'
+    include 'org/citygml4j/ade/generator/config/GeneratorConfig.java'
+    include 'org/citygml4j/ade/generator/report/Report.java'
+}
+
+tasks.named('jar') {
+    manifest.attributes('Automatic-Module-Name': 'org.citygml4j.ade.generator')
 }
 
 // the samples write their resources to their classes folder, which the test compile classpath contains

@@ -9,8 +9,8 @@ import com.palantir.javapoet.ClassName;
 import org.citygml4j.ade.generator.config.Mapping;
 import org.citygml4j.ade.generator.model.*;
 import org.citygml4j.ade.generator.report.Report;
-import org.citygml4j.ade.generator.resolve.XmlObjectsSupertypeResolver;
-import org.citygml4j.ade.generator.xsd.XsdFrontEnd;
+import org.citygml4j.ade.generator.resolve.XMLObjectsSupertypeResolver;
+import org.citygml4j.ade.generator.xsd.XSDFrontEnd;
 import org.citygml4j.core.model.common.LevelOfDetail;
 import org.citygml4j.core.visitor.ObjectVisitor;
 import org.junit.jupiter.api.BeforeAll;
@@ -30,12 +30,12 @@ import static org.junit.jupiter.api.Assertions.*;
 class BinderTest {
     private static final String TESTADE = "http://www.citygml.org/ade/TestADE/2.0";
 
-    private static AdeModel model;
+    private static ADEModel model;
 
     @BeforeAll
     static void readSchema() throws Exception {
         Report report = new Report();
-        model = new XsdFrontEnd(XmlObjectsSupertypeResolver.newInstance(), report).read(testADESchema(), "TestADE");
+        model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report).read(testADESchema(), "TestADE");
         assertFalse(report.hasErrors(), () -> report.getEntries().toString());
     }
 
@@ -184,9 +184,9 @@ class BinderTest {
                 Association.NONE, null, null, List.of());
         ObjectType a = new ObjectType("Thing", false, new CoreRef("org.xmlobjects.gml.model.base.AbstractGML"),
                 List.of(name), List.of());
-        AdeModel twoNamespaces = new AdeModel("Two", "1.0", model.cityGMLVersion(), List.of(
-                new AdeNamespace("urn:a", "a", null, List.of(a)),
-                new AdeNamespace("urn:b", "b", null, List.of(a))));
+        ADEModel twoNamespaces = new ADEModel("Two", "1.0", model.cityGMLVersion(), List.of(
+                new ADENamespace("urn:a", "a", null, List.of(a)),
+                new ADENamespace("urn:b", "b", null, List.of(a))));
 
         Report report = new Report();
         Binding binding = new Binder("org.example", Mapping.empty(), getClass().getClassLoader(), report)
@@ -203,10 +203,10 @@ class BinderTest {
                 Association.NONE, null, null, List.of());
         ObjectType a = new ObjectType("Thing", false, new CoreRef("org.xmlobjects.gml.model.base.AbstractGML"),
                 List.of(name), List.of());
-        AdeModel entrySchema = new AdeModel("Two", "1.0", model.cityGMLVersion(), List.of(
-                new AdeNamespace("urn:entry", null, null, List.of()),
-                new AdeNamespace("urn:a", "a", null, List.of(a)),
-                new AdeNamespace("urn:b", "b", null, List.of(a))));
+        ADEModel entrySchema = new ADEModel("Two", "1.0", model.cityGMLVersion(), List.of(
+                new ADENamespace("urn:entry", null, null, List.of()),
+                new ADENamespace("urn:a", "a", null, List.of(a)),
+                new ADENamespace("urn:b", "b", null, List.of(a))));
 
         Report report = new Report();
         new Binder("org.example", Mapping.empty(), getClass().getClassLoader(), report).bind(entrySchema);
@@ -214,8 +214,8 @@ class BinderTest {
     }
 
     @Test
-    void prefixComesFromTheMappingFileOrTheAdeName() throws Exception {
-        AdeModel constructs = constructs();
+    void prefixComesFromTheMappingFileOrTheADEName() throws Exception {
+        ADEModel constructs = constructs();
         Report report = new Report();
         Binding binding = new Binder("org.example", constructsMapping(null), getClass().getClassLoader(), report)
                 .bind(constructs);
@@ -240,7 +240,7 @@ class BinderTest {
 
     @Test
     void mappingFileSetsMaxOccursOfHookPropertiesOnly() throws Exception {
-        AdeModel constructs = constructs();
+        ADEModel constructs = constructs();
         Report report = new Report();
         new Binder("org.example", Mapping.empty(), getClass().getClassLoader(), report).bind(constructs);
         assertTrue(report.getEntries().contains(new Report.Entry(Report.Level.ERROR,
@@ -266,9 +266,9 @@ class BinderTest {
                 nonHook.getEntries()::toString);
     }
 
-    private static AdeModel constructs() throws Exception {
+    private static ADEModel constructs() throws Exception {
         Report report = new Report();
-        AdeModel constructs = new XsdFrontEnd(XmlObjectsSupertypeResolver.newInstance(), report).read(
+        ADEModel constructs = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report).read(
                 Path.of(BinderTest.class.getResource("/org/citygml4j/ade/generator/codegen/constructs_v2.xsd")
                         .toURI()), "Constructs");
         assertFalse(report.hasErrors(), () -> report.getEntries().toString());
@@ -299,14 +299,14 @@ class BinderTest {
 
         List<TypeDef> types = new ArrayList<>();
         for (Class<?> type : abstractClasses) {
-            types.add(new ObjectType("Ade" + type.getSimpleName() + types.size(), false, new CoreRef(type.getName()),
+            types.add(new ObjectType("ADE" + type.getSimpleName() + types.size(), false, new CoreRef(type.getName()),
                     List.of(), List.of()));
         }
 
         Report report = new Report();
         Binding binding = new Binder("org.example", Mapping.empty(), getClass().getClassLoader(), report)
-                .bind(new AdeModel("All", "1.0", model.cityGMLVersion(),
-                        List.of(new AdeNamespace("urn:all", "all", null, types))));
+                .bind(new ADEModel("All", "1.0", model.cityGMLVersion(),
+                        List.of(new ADENamespace("urn:all", "all", null, types))));
 
         assertTrue(abstractClasses.size() > 20, () -> "Only " + abstractClasses.size() + " abstract classes.");
         assertFalse(report.hasErrors(), () -> report.getEntries().toString());
@@ -400,7 +400,7 @@ class BinderTest {
     private static Binding bindValues(Map<String, Mapping.PropertyMapping> properties, Report report)
             throws Exception {
         Report frontEnd = new Report();
-        AdeModel values = new XsdFrontEnd(XmlObjectsSupertypeResolver.newInstance(), frontEnd).read(Path.of(
+        ADEModel values = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), frontEnd).read(Path.of(
                 BinderTest.class.getResource("/org/citygml4j/ade/generator/codegen/values.xsd").toURI()), "Values");
         assertFalse(frontEnd.hasErrors(), () -> frontEnd.getEntries().toString());
         return new Binder("org.example", new Mapping(Map.of(), properties), BinderTest.class.getClassLoader(),

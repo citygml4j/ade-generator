@@ -5,5 +5,5 @@
 
 package org.citygml4j.ade.generator.model;
 
-public record AdeRef(String namespace, String name) implements SuperRef {
+public record ADERef(String namespace, String name) implements SuperRef {
 }

@@ -8,7 +8,7 @@ package org.citygml4j.ade.generator.xsd;
 import org.citygml4j.ade.generator.model.*;
 import org.citygml4j.ade.generator.report.Report;
 import org.citygml4j.ade.generator.resolve.SupertypeResolver;
-import org.citygml4j.ade.generator.resolve.XmlObjectsSupertypeResolver;
+import org.citygml4j.ade.generator.resolve.XMLObjectsSupertypeResolver;
 import org.citygml4j.core.model.CityGMLVersion;
 import org.junit.jupiter.api.Test;
 
@@ -22,7 +22,7 @@ import static org.citygml4j.ade.generator.xsd.TestADESchemaTest.TESTADE_NAMESPAC
 import static org.citygml4j.ade.generator.xsd.TestADESchemaTest.testADESchema;
 import static org.junit.jupiter.api.Assertions.*;
 
-class XsdFrontEndTest {
+class XSDFrontEndTest {
     private static final String CORE = "http://www.opengis.net/citygml/3.0";
     private static final String BLDG = "http://www.opengis.net/citygml/building/3.0";
     private static final String CON = "http://www.opengis.net/citygml/construction/3.0";
@@ -47,7 +47,7 @@ class XsdFrontEndTest {
     @Test
     void readsTestADE() throws Exception {
         Report report = new Report();
-        AdeModel model = new XsdFrontEnd(XmlObjectsSupertypeResolver.newInstance(), report).read(testADESchema(), "TestADE");
+        ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report).read(testADESchema(), "TestADE");
 
         assertEquals(List.of(), report.getEntries());
         assertEquals("TestADE", model.name());
@@ -55,7 +55,7 @@ class XsdFrontEndTest {
         assertEquals(CityGMLVersion.v3_0, model.cityGMLVersion());
         assertEquals(1, model.namespaces().size());
 
-        AdeNamespace namespace = model.namespaces().get(0);
+        ADENamespace namespace = model.namespaces().get(0);
         assertEquals(TESTADE_NAMESPACE, namespace.uri());
         assertEquals("test", namespace.prefix());
         assertEquals(testADESchema().toUri(), namespace.source());
@@ -82,7 +82,7 @@ class XsdFrontEndTest {
                 property("equippedWith", 0, -1, ade("Facility"), Association.BY_VALUE_OR_REFERENCE, null),
                 property("function", 0, -1, gml("basictypes.Code"), Association.NONE, new QName(GML, "CodeType"))),
                 underground.properties());
-        assertEquals(List.of(new TypeEncoding.Xml(test("AbstractBuildingUnderground"),
+        assertEquals(List.of(new TypeEncoding.XML(test("AbstractBuildingUnderground"),
                         test("AbstractBuildingUndergroundType"), new QName(CORE, "AbstractOccupiedSpace"),
                         new QName(CORE, "AbstractOccupiedSpace"))),
                 underground.encodings());
@@ -100,14 +100,14 @@ class XsdFrontEndTest {
 
         ObjectType building = objectType(namespace, "BuildingUnderground");
         assertFalse(building.isAbstract());
-        assertEquals(new AdeRef(TESTADE_NAMESPACE, "AbstractBuildingUnderground"), building.supertype());
+        assertEquals(new ADERef(TESTADE_NAMESPACE, "AbstractBuildingUnderground"), building.supertype());
         assertEquals(List.of(property("consistsOf", 0, -1, ade("BuildingUndergroundPart"), Association.FEATURE,
                 null)), building.properties());
 
         assertEquals(List.of(), objectType(namespace, "BuildingUndergroundPart").properties());
-        assertEquals(new AdeRef(TESTADE_NAMESPACE, "Facility"),
+        assertEquals(new ADERef(TESTADE_NAMESPACE, "Facility"),
                 objectType(namespace, "ElectricalAppliance").supertype());
-        assertEquals(new AdeRef(TESTADE_NAMESPACE, "Facility"),
+        assertEquals(new ADERef(TESTADE_NAMESPACE, "Facility"),
                 objectType(namespace, "LightingFacility").supertype());
 
         ObjectType certification = objectType(namespace, "EnergyPerformanceCertification");
@@ -122,7 +122,7 @@ class XsdFrontEndTest {
 
         ObjectType industrialBuilding = objectType(namespace, "IndustrialBuilding");
         assertEquals(core("building.Building"), industrialBuilding.supertype());
-        assertEquals(List.of(new TypeEncoding.Xml(test("IndustrialBuilding"), test("IndustrialBuildingType"),
+        assertEquals(List.of(new TypeEncoding.XML(test("IndustrialBuilding"), test("IndustrialBuildingType"),
                 new QName(BLDG, "Building"), new QName(BLDG, "Building"))), industrialBuilding.encodings());
         assertEquals(core("building.BuildingPart"), objectType(namespace, "IndustrialBuildingPart").supertype());
 
@@ -131,7 +131,7 @@ class XsdFrontEndTest {
         assertEquals(List.of("remark", "coveredBy"),
                 construction.properties().stream().map(PropertyDef::name).toList());
         assertEquals(new PropertyDef("coveredBy", new Multiplicity(0, -1), ade("SolarRoofSurface"),
-                        Association.FEATURE, null, null, List.of(new PropertyEncoding.Xml(test("coveredBy"), null))),
+                        Association.FEATURE, null, null, List.of(new PropertyEncoding.XML(test("coveredBy"), null))),
                 construction.properties().get(1));
         assertEquals(core("construction.RoofSurface"), objectType(namespace, "SolarRoofSurface").supertype());
     }
@@ -139,11 +139,11 @@ class XsdFrontEndTest {
     @Test
     void readsChoicesAndEnumerations() throws Exception {
         Report report = new Report();
-        AdeModel model = new XsdFrontEnd(RESOLVER, report)
+        ADEModel model = new XSDFrontEnd(RESOLVER, report)
                 .read(Path.of(getClass().getResource("constructs.xsd").toURI()), "Constructs");
 
         assertEquals("0.1", model.version());
-        AdeNamespace namespace = model.namespaces().get(0);
+        ADENamespace namespace = model.namespaces().get(0);
         assertEquals("ex", namespace.prefix());
 
         EnumType status = assertInstanceOf(EnumType.class, type(namespace, "Status"));
@@ -156,7 +156,7 @@ class XsdFrontEndTest {
         ChoiceGroup second = new ChoiceGroup("choice1", 1);
         assertEquals(List.of("status", "stringValue", "intValue", "uom", "tag"),
                 thing.properties().stream().map(PropertyDef::name).toList());
-        assertEquals(new ValueRef.Ade(new AdeRef(CONSTRUCTS, "Status")), thing.properties().get(0).value());
+        assertEquals(new ValueRef.ADE(new ADERef(CONSTRUCTS, "Status")), thing.properties().get(0).value());
         assertEquals(List.of(new Multiplicity(0, 1), new Multiplicity(0, 1), new Multiplicity(0, 1),
                         new Multiplicity(0, 1), new Multiplicity(0, -1)),
                 thing.properties().stream().map(PropertyDef::multiplicity).toList());
@@ -178,12 +178,12 @@ class XsdFrontEndTest {
     @Test
     void readsTheConstructsOfTheCityGML2Corpus() throws Exception {
         Report report = new Report();
-        AdeModel model = new XsdFrontEnd(XmlObjectsSupertypeResolver.newInstance(), report)
+        ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report)
                 .read(Path.of(getClass().getResource("/org/citygml4j/ade/generator/codegen/constructs_v2.xsd").toURI()),
                         "Constructs");
         assertEquals(List.of(), report.getEntries());
 
-        AdeNamespace namespace = model.namespaces().get(0);
+        ADENamespace namespace = model.namespaces().get(0);
         assertNull(namespace.prefix());
 
         // hooks on the boundary surfaces of two modules get the module in front
@@ -203,11 +203,11 @@ class XsdFrontEndTest {
     @Test
     void readsReferencesAndRejectsArrays() throws Exception {
         Report report = new Report();
-        AdeModel model = new XsdFrontEnd(XmlObjectsSupertypeResolver.newInstance(), report)
+        ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report)
                 .read(Path.of(getClass().getResource("references.xsd").toURI()), "References");
 
         String references = "http://example.org/ade/references";
-        AdeNamespace namespace = model.namespaces().get(0);
+        ADENamespace namespace = model.namespaces().get(0);
         assertEquals(List.of("Thing", "Other"), namespace.types().stream().map(TypeDef::name).toList());
 
         ObjectType thing = objectType(namespace, "Thing");
@@ -215,7 +215,7 @@ class XsdFrontEndTest {
                 thing.properties().stream().map(PropertyDef::name).toList());
         assertEquals(List.of(
                         new ValueRef.Core(core("core.AbstractCityObject")),
-                        new ValueRef.Ade(new AdeRef(references, "Other")),
+                        new ValueRef.ADE(new ADERef(references, "Other")),
                         new ValueRef.Core(core("core.AbstractSpace")),
                         gml("base.Reference")),
                 thing.properties().stream().map(PropertyDef::value).toList());
@@ -234,21 +234,21 @@ class XsdFrontEndTest {
                 report.getEntries());
     }
 
-    private static TypeDef type(AdeNamespace namespace, String name) {
+    private static TypeDef type(ADENamespace namespace, String name) {
         return namespace.types().stream()
                 .filter(type -> type.name().equals(name))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("No type " + name + "."));
     }
 
-    private static ObjectType objectType(AdeNamespace namespace, String name) {
+    private static ObjectType objectType(ADENamespace namespace, String name) {
         return assertInstanceOf(ObjectType.class, type(namespace, name));
     }
 
     private static PropertyDef property(String name, int min, int max, ValueRef value, Association association,
                                         QName type) {
         return new PropertyDef(name, new Multiplicity(min, max), value, association, null, null,
-                List.of(new PropertyEncoding.Xml(test(name), type)));
+                List.of(new PropertyEncoding.XML(test(name), type)));
     }
 
     private static CoreRef core(String className) {
@@ -260,7 +260,7 @@ class XsdFrontEndTest {
     }
 
     private static ValueRef ade(String name) {
-        return new ValueRef.Ade(new AdeRef(TESTADE_NAMESPACE, name));
+        return new ValueRef.ADE(new ADERef(TESTADE_NAMESPACE, name));
     }
 
     private static QName test(String name) {

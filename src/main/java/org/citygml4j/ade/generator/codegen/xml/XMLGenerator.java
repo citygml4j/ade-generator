@@ -8,7 +8,7 @@ package org.citygml4j.ade.generator.codegen.xml;
 import com.palantir.javapoet.JavaFile;
 import com.palantir.javapoet.TypeSpec;
 import org.citygml4j.ade.generator.binding.Binding;
-import org.citygml4j.ade.generator.model.AdeNamespace;
+import org.citygml4j.ade.generator.model.ADENamespace;
 import org.citygml4j.ade.generator.report.Report;
 import org.citygml4j.ade.generator.resolve.AdapterLookup;
 import org.citygml4j.ade.generator.resolve.AdapterResolver;
@@ -18,7 +18,7 @@ import org.citygml4j.xml.CityGMLContextException;
 import java.nio.file.Path;
 import java.util.*;
 
-public class XmlGenerator {
+public class XMLGenerator {
     private static final String INDENT = "    ";
     private static final String SCHEMA_FOLDER = "schema";
 
@@ -27,7 +27,7 @@ public class XmlGenerator {
     private final ClassLoader classLoader;
     private final Report report;
 
-    public XmlGenerator(String basePackage, ClassLoader classLoader, Report report) {
+    public XMLGenerator(String basePackage, ClassLoader classLoader, Report report) {
         this.basePackage = Objects.requireNonNull(basePackage, "The base package must not be null.");
         this.classLoader = Objects.requireNonNull(classLoader, "The class loader must not be null.");
         this.report = Objects.requireNonNull(report, "The report must not be null.");
@@ -40,15 +40,15 @@ public class XmlGenerator {
     }
 
     public List<JavaFile> generate(Binding binding) {
-        XmlNames names = new XmlNames(binding, basePackage);
+        XMLNames names = new XMLNames(binding, basePackage);
         List<JavaFile> files = new ArrayList<>(new AdapterGenerator(names, resolver, classLoader, report)
                 .generate(binding));
 
         Map<String, String> resources = schemaResources(binding);
         ModuleGenerator moduleGenerator = new ModuleGenerator(names);
-        List<XmlNames.Module> modules = new ArrayList<>();
-        for (XmlNames.Module module : names.modules()) {
-            AdeNamespace namespace = module.namespace().namespace();
+        List<XMLNames.Module> modules = new ArrayList<>();
+        for (XMLNames.Module module : names.modules()) {
+            ADENamespace namespace = module.namespace().namespace();
             if (namespace.types().isEmpty()) {
                 continue;
             } else if (namespace.prefix() == null) {
@@ -71,7 +71,7 @@ public class XmlGenerator {
     // schema resource path of each namespace; the schema files keep their relative layout
     public Map<String, String> schemaResources(Binding binding) {
         Map<String, Path> sources = new LinkedHashMap<>();
-        for (AdeNamespace namespace : binding.model().namespaces()) {
+        for (ADENamespace namespace : binding.model().namespaces()) {
             if (namespace.source() != null && "file".equals(namespace.source().getScheme())) {
                 sources.put(namespace.uri(), Path.of(namespace.source()).toAbsolutePath().normalize());
             }
@@ -102,7 +102,7 @@ public class XmlGenerator {
     public Map<String, Path> schemaFiles(Binding binding) {
         Map<String, Path> files = new LinkedHashMap<>();
         Map<String, String> resources = schemaResources(binding);
-        for (AdeNamespace namespace : binding.model().namespaces()) {
+        for (ADENamespace namespace : binding.model().namespaces()) {
             String resource = resources.get(namespace.uri());
             if (resource != null) {
                 files.put(resource, Path.of(namespace.source()));

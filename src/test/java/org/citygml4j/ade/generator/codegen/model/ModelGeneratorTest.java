@@ -12,8 +12,8 @@ import org.citygml4j.ade.generator.codegen.SourceFormatter;
 import org.citygml4j.ade.generator.config.Mapping;
 import org.citygml4j.ade.generator.model.*;
 import org.citygml4j.ade.generator.report.Report;
-import org.citygml4j.ade.generator.resolve.XmlObjectsSupertypeResolver;
-import org.citygml4j.ade.generator.xsd.XsdFrontEnd;
+import org.citygml4j.ade.generator.resolve.XMLObjectsSupertypeResolver;
+import org.citygml4j.ade.generator.xsd.XSDFrontEnd;
 import org.citygml4j.core.model.CityGMLVersion;
 import org.junit.jupiter.api.Test;
 
@@ -35,7 +35,7 @@ class ModelGeneratorTest {
     @Test
     void generatesTestADEModelLikeTheSample() throws Exception {
         Report report = new Report();
-        AdeModel model = new XsdFrontEnd(XmlObjectsSupertypeResolver.newInstance(), report).read(samplesDir()
+        ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report).read(samplesDir()
                 .resolve("src/main/resources/org/citygml4j/ade/testade/schemas/testADE.xsd"), "TestADE");
         Binding binding = new Binder("implementing_ades", Mapping.read(Path.of(getClass()
                 .getResource("/org/citygml4j/ade/generator/codegen/testADE-mapping.json").toURI())), getClass().getClassLoader(), report).bind(model);
@@ -129,7 +129,7 @@ class ModelGeneratorTest {
     @Test
     void choiceGroupNameComesFromTheMappingFile() throws Exception {
         Report report = new Report();
-        AdeModel model = new XsdFrontEnd(XmlObjectsSupertypeResolver.newInstance(), report).read(Path.of(getClass()
+        ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report).read(Path.of(getClass()
                 .getResource("/org/citygml4j/ade/generator/codegen/values.xsd").toURI()), "Values");
         Binding binding = new Binder("org.example", new Mapping(Map.of(), Map.of("val:ValuesType/stringValue",
                 new Mapping.PropertyMapping(null, null, null, "content"))), getClass().getClassLoader(), report)
@@ -188,7 +188,7 @@ class ModelGeneratorTest {
     @Test
     void generatesReferenceClasses() throws Exception {
         Report report = new Report();
-        AdeModel model = new XsdFrontEnd(XmlObjectsSupertypeResolver.newInstance(), report).read(
+        ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report).read(
                 Path.of(getClass().getResource("/org/citygml4j/ade/generator/xsd/references.xsd").toURI()),
                 "References");
         Report bindingReport = new Report();
@@ -250,8 +250,8 @@ class ModelGeneratorTest {
     private String generate(TypeDef type) {
         Report report = new Report();
         Binding binding = new Binder("org.example", Mapping.empty(), getClass().getClassLoader(), report)
-                .bind(new AdeModel("Test", "1.0", CityGMLVersion.v3_0,List.of(
-                        new AdeNamespace("urn:test", "test", null, List.of(type)))));
+                .bind(new ADEModel("Test", "1.0", CityGMLVersion.v3_0,List.of(
+                        new ADENamespace("urn:test", "test", null, List.of(type)))));
         assertFalse(report.hasErrors(), () -> report.getEntries().toString());
         return SourceFormatter.format(new ModelGenerator().generate(binding).getFirst());
     }

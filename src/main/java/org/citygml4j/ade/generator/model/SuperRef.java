@@ -5,5 +5,5 @@
 
 package org.citygml4j.ade.generator.model;
 
-public sealed interface SuperRef permits AdeRef, CoreRef {
+public sealed interface SuperRef permits ADERef, CoreRef {
 }

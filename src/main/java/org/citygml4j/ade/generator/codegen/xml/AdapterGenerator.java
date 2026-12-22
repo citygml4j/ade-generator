@@ -45,7 +45,7 @@ class AdapterGenerator {
     private static final Set<String> RESERVED = Set.of("object", "name", "attributes", "reader", "namespaces",
             "writer");
 
-    private final XmlNames names;
+    private final XMLNames names;
     private final AdapterResolver resolver;
     private final ClassLoader classLoader;
     private final Report report;
@@ -91,7 +91,7 @@ class AdapterGenerator {
     private record Property(BoundField field, QName element, Codec codec) {
     }
 
-    AdapterGenerator(XmlNames names, AdapterResolver resolver, ClassLoader classLoader, Report report) {
+    AdapterGenerator(XMLNames names, AdapterResolver resolver, ClassLoader classLoader, Report report) {
         this.names = names;
         this.resolver = resolver;
         this.classLoader = classLoader;
@@ -114,12 +114,12 @@ class AdapterGenerator {
             for (BoundType type : namespace.types()) {
                 if (type instanceof BoundClass boundClass) {
                     String packageName = names.superAdapter(boundClass).packageName();
-                    adapters(boundClass).forEach(spec -> files.add(XmlGenerator.javaFile(packageName, spec)));
+                    adapters(boundClass).forEach(spec -> files.add(XMLGenerator.javaFile(packageName, spec)));
                 }
             }
 
             for (PropertyClass propertyClass : namespace.propertyClasses()) {
-                files.add(XmlGenerator.javaFile(names.propertyAdapter(propertyClass.className()).packageName(),
+                files.add(XMLGenerator.javaFile(names.propertyAdapter(propertyClass.className()).packageName(),
                         propertyAdapter(propertyClass)));
             }
         }
@@ -521,7 +521,7 @@ class AdapterGenerator {
                         new UomAttribute() :
                         new Text(simple.type(), simple.list());
             }
-            case ValueRef.Ade ignored -> {
+            case ValueRef.ADE ignored -> {
                 ClassName type = (ClassName) field.type();
                 if (def.association() != Association.NONE) {
                     return new UsingAdapter(names.propertyAdapter(type));
@@ -616,7 +616,7 @@ class AdapterGenerator {
     }
 
     private CodeBlock namespace(String namespaceURI) {
-        XmlNames.Module module = names.module(namespaceURI);
+        XMLNames.Module module = names.module(namespaceURI);
         return module != null ?
                 CodeBlock.of("$T.$N", module.className(), module.constant()) :
                 CodeBlock.of("$S", namespaceURI);
@@ -628,7 +628,7 @@ class AdapterGenerator {
 
     private QName baseElement(TypeDef typeDef) {
         for (TypeEncoding encoding : typeDef.encodings()) {
-            if (encoding instanceof TypeEncoding.Xml xml && xml.baseElement() != null) {
+            if (encoding instanceof TypeEncoding.XML xml && xml.baseElement() != null) {
                 return xml.baseElement();
             }
         }
@@ -638,7 +638,7 @@ class AdapterGenerator {
 
     private QName element(TypeDef typeDef) {
         for (TypeEncoding encoding : typeDef.encodings()) {
-            if (encoding instanceof TypeEncoding.Xml xml && xml.element() != null) {
+            if (encoding instanceof TypeEncoding.XML xml && xml.element() != null) {
                 return xml.element();
             }
         }
@@ -648,7 +648,7 @@ class AdapterGenerator {
 
     private QName propertyType(PropertyDef property) {
         for (PropertyEncoding encoding : property.encodings()) {
-            if (encoding instanceof PropertyEncoding.Xml xml && xml.type() != null) {
+            if (encoding instanceof PropertyEncoding.XML xml && xml.type() != null) {
                 return xml.type();
             }
         }
@@ -658,7 +658,7 @@ class AdapterGenerator {
 
     private QName element(PropertyDef property) {
         for (PropertyEncoding encoding : property.encodings()) {
-            if (encoding instanceof PropertyEncoding.Xml xml && xml.element() != null) {
+            if (encoding instanceof PropertyEncoding.XML xml && xml.element() != null) {
                 return xml.element();
             }
         }
@@ -668,8 +668,8 @@ class AdapterGenerator {
 
     private String subject(TypeDef typeDef) {
         for (TypeEncoding encoding : typeDef.encodings()) {
-            if (encoding instanceof TypeEncoding.Xml xml && xml.type() != null) {
-                XmlNames.Module module = names.module(xml.type().getNamespaceURI());
+            if (encoding instanceof TypeEncoding.XML xml && xml.type() != null) {
+                XMLNames.Module module = names.module(xml.type().getNamespaceURI());
                 String prefix = module != null ? module.namespace().namespace().prefix() : null;
                 return prefix != null ? prefix + ":" + xml.type().getLocalPart() : xml.type().toString();
             }

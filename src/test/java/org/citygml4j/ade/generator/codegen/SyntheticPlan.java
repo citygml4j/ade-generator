@@ -43,7 +43,7 @@ final class SyntheticPlan {
     private static String hookHead(BoundClass boundClass) {
         if (boundClass.def() instanceof HookType hookType) {
             for (TypeEncoding encoding : hookType.encodings()) {
-                if (encoding instanceof TypeEncoding.Xml xml && xml.element() == null
+                if (encoding instanceof TypeEncoding.XML xml && xml.element() == null
                         && xml.substitutionGroup() != null) {
                     return xml.substitutionGroup().toString();
                 }
@@ -57,8 +57,8 @@ final class SyntheticPlan {
         List<SyntheticData.FieldPlan> fields = new ArrayList<>();
         for (BoundField field : boundClass.fields()) {
             String element = field.def().encodings().stream()
-                    .filter(PropertyEncoding.Xml.class::isInstance)
-                    .map(encoding -> ((PropertyEncoding.Xml) encoding).element().toString())
+                    .filter(PropertyEncoding.XML.class::isInstance)
+                    .map(encoding -> ((PropertyEncoding.XML) encoding).element().toString())
                     .findFirst()
                     .orElse(null);
             fields.add(new SyntheticData.FieldPlan(field.name(), field.getter(), field.setter(), field.list(),

@@ -17,7 +17,7 @@ import org.xmlobjects.gml.model.feature.AbstractFeature;
 import javax.xml.namespace.QName;
 import java.util.*;
 
-public class XmlObjectsSupertypeResolver implements SupertypeResolver<QName> {
+public class XMLObjectsSupertypeResolver implements SupertypeResolver<QName> {
     private static final String GML = "http://www.opengis.net/gml/3.2";
     private static final String GML_3_1 = "http://www.opengis.net/gml";
     private static final String HOOK_PREFIX_2 = "_GenericApplicationPropertyOf";
@@ -39,7 +39,7 @@ public class XmlObjectsSupertypeResolver implements SupertypeResolver<QName> {
     private final ClassLoader classLoader;
     private final Map<String, Set<String>> packages = new HashMap<>();
 
-    public XmlObjectsSupertypeResolver(XMLObjects xmlObjects, ClassLoader classLoader) {
+    public XMLObjectsSupertypeResolver(XMLObjects xmlObjects, ClassLoader classLoader) {
         this.lookup = new AdapterLookup(xmlObjects, classLoader);
         this.classLoader = Objects.requireNonNull(classLoader, "The class loader must not be null.");
 
@@ -48,9 +48,9 @@ public class XmlObjectsSupertypeResolver implements SupertypeResolver<QName> {
                         .add(type.getPackageName())));
     }
 
-    public static XmlObjectsSupertypeResolver newInstance() throws CityGMLContextException {
-        ClassLoader classLoader = XmlObjectsSupertypeResolver.class.getClassLoader();
-        return new XmlObjectsSupertypeResolver(CityGMLContext.newInstance(classLoader).getXMLObjects(), classLoader);
+    public static XMLObjectsSupertypeResolver newInstance() throws CityGMLContextException {
+        ClassLoader classLoader = XMLObjectsSupertypeResolver.class.getClassLoader();
+        return new XMLObjectsSupertypeResolver(CityGMLContext.newInstance(classLoader).getXMLObjects(), classLoader);
     }
 
     @Override

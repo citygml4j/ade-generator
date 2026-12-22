@@ -5,9 +5,9 @@
 
 package org.citygml4j.ade.generator.xsd;
 
-import org.citygml4j.ade.generator.model.AdeModel;
+import org.citygml4j.ade.generator.model.ADEModel;
 import org.citygml4j.ade.generator.report.Report;
-import org.citygml4j.ade.generator.resolve.XmlObjectsSupertypeResolver;
+import org.citygml4j.ade.generator.resolve.XMLObjectsSupertypeResolver;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -46,7 +46,7 @@ class CorpusTest {
         Assumptions.assumeTrue(Files.exists(schema), "Schema not available locally: " + schema);
 
         Report report = new Report();
-        AdeModel model = new XsdFrontEnd(XmlObjectsSupertypeResolver.newInstance(), report).read(schema, name);
+        ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report).read(schema, name);
 
         List<String> errors = report.getEntries().stream()
                 .filter(entry -> entry.level() == Report.Level.ERROR)

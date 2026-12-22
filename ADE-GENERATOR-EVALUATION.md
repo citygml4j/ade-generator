@@ -290,7 +290,7 @@ the optional JSON mapping file. Base package `org.citygml4j.ade.generator`:
 
 | Package | Content |
 |---|---|
-| (root) | `AdeGenerator` (the pipeline) and `AdeGeneratorCommand` (picocli CLI entry point) |
+| (root) | `ADEGenerator` (the pipeline) and `ADEGeneratorCommand` (picocli CLI entry point) |
 | `config` | generator configuration and mapping file |
 | `model` | intermediate model: records only, no XSOM, JavaPoet or XML types |
 | `xsd` | XSD front end: XSOM through `CityGMLSchemaHandler`, tagged values, value-type table |
@@ -306,11 +306,11 @@ overrides apply there.
 
 ### Intermediate model
 
-- `AdeModel` (name, version, CityGML version) holds `AdeNamespace`s (URI, prefix, schema source), which hold
+- `ADEModel` (name, version, CityGML version) holds `ADENamespace`s (URI, prefix, schema source), which hold
   `TypeDef`s.
 - `TypeDef` is one of `ObjectType` (abstract flag, supertype, properties), `HookType` (the `ADEOf<X>` core class
   it extends, properties) and `EnumType` (values).
-- Supertypes are an `AdeRef` (namespace, name) or a `CoreRef` (citygml4j model class name). Core classes are shared
+- Supertypes are an `ADERef` (namespace, name) or a `CoreRef` (citygml4j model class name). Core classes are shared
   by all encodings, so a model class name is format-neutral.
 - `PropertyDef`: name, multiplicity, value, association, optional choice group, optional LoD (from tagged values),
   encodings. Values are a simple type, a library model class (`Code`, `Area`, `GeometryProperty`, …), an ADE type,
@@ -335,7 +335,7 @@ builder registered for the element and the type argument of its `ObjectBuilder<T
 if that exists. A small table covers the GML roots (`gml:AbstractGML`, `gml:AbstractObject` or no base type →
 `GMLObject`). `ADEOf*` types have a model class but no adapter.
 
-Implemented 2026-12-21 in `resolve.XmlObjectsSupertypeResolver` for model classes; adapters are found by
+Implemented 2026-12-21 in `resolve.XMLObjectsSupertypeResolver` for model classes; adapters are found by
 `resolve.AdapterResolver` (see "XML code generation"). The
 namespace → package table is not written by hand: it is derived from `XMLObjects.getObjectTypes()`, the packages of
 all classes registered for a namespace. An abstract element resolves only if exactly one of those packages has a
@@ -489,7 +489,7 @@ prefixes (see "Milestone 3 design"); after milestone 3 came `types` with `bounda
 
 ### XSD front end
 
-Implemented 2026-12-21 in `xsd.XsdFrontEnd` (tests: `XsdFrontEndTest`, `ValueTypesTest`, `CorpusTest`). Rules as
+Implemented 2026-12-21 in `xsd.XSDFrontEnd` (tests: `XSDFrontEndTest`, `ValueTypesTest`, `CorpusTest`). Rules as
 built:
 
 - **ADE namespaces:** the input schema's namespace, plus the target namespaces in the parsed schema set that a
@@ -608,9 +608,9 @@ header. `MovingConstruction` differs by the `accept` override; `AbstractBuilding
 
 ### XML code generation
 
-Implemented 2026-12-22 in `codegen.xml` (`XmlGenerator` with `AdapterGenerator`, `WalkerGenerator`,
-`ModuleGenerator`, `XmlNames`; tests: `XmlGeneratorTest`, `RoundTripTest`) and `resolve.AdapterResolver`. The
-pipeline is wired in `AdeGenerator.run()`: Java sources go to `<output>/java`, the schema files to
+Implemented 2026-12-22 in `codegen.xml` (`XMLGenerator` with `AdapterGenerator`, `WalkerGenerator`,
+`ModuleGenerator`, `XMLNames`; tests: `XMLGeneratorTest`, `RoundTripTest`) and `resolve.AdapterResolver`. The
+pipeline is wired in `ADEGenerator.run()`: Java sources go to `<output>/java`, the schema files to
 `<output>/resources`; nothing is written if the front end, the binding or the code generation report an error.
 
 - **Adapter lookup:** by naming convention from the model class, `.model.` → `.adapter.` plus `Adapter`, and
@@ -656,7 +656,7 @@ pipeline is wired in `AdeGenerator.run()`: Java sources go to `<output>/java`, t
 - **Formatting:** `SourceFormatter` also joins wrapped `throws` clauses and the closing parenthesis of wrapped
   annotations.
 
-Checked against the sample (`XmlGeneratorTest`): all 19 adapter, module and walker files are generated, 14 match
+Checked against the sample (`XMLGeneratorTest`): all 19 adapter, module and walker files are generated, 14 match
 it except for the license header. The expected differences:
 
 1. `AbstractBuildingUndergroundAdapter` and `BuildingPropertiesAdapter`: switch cases in schema order; the sample
@@ -796,7 +796,7 @@ Implemented 2026-12-22. Found while implementing, beyond the rules above:
   no safe automatic name, so the clash stays an error, and the mapping file got a `name` entry for the Java field
   name; the error message points to it. The 2.0 TestADE is generated with
   `{"TestADE:OtherConstructionType/boundedBy": {"name": "boundedBySurface"}}`.
-- **Base element in the type encoding:** `TypeEncoding.Xml` records the global element of a non-ADE base type.
+- **Base element in the type encoding:** `TypeEncoding.XML` records the global element of a non-ADE base type.
   The 2.0 adapter is found from that element, because one model class can have several 2.0 adapters
   (`AbstractThematicSurface` has one each in building, bridge, tunnel and waterbody). An adapter found this way is
   used only if it is for the same model class; otherwise the naming convention applies, so 3.0 output is
@@ -969,7 +969,7 @@ dataset had no boundary. The core classes that leave the method open are `Abstra
 
 Implemented 2026-12-22 in `Binder` (`boundaries`, `groupNames`), `BoundClass` (`boundaries`, `groupNames`),
 `ModelGenerator` and `Mapping` (`TypeMapping`, `PropertyMapping.group`). Core type names are resolved with the
-`XmlObjectsSupertypeResolver`, created only when a mapping file lists boundaries.
+`XMLObjectsSupertypeResolver`, created only when a mapping file lists boundaries.
 
 - **Sample:** `implementing_ades.model.AbstractBuildingUnderground` had the same `return false`. It now accepts
   `AbstractConstructionSurface`, `ClosureSurface`, `GenericThematicSurface` and `ADEObject`, as the core

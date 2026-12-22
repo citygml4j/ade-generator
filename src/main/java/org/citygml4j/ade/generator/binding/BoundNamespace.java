@@ -5,11 +5,11 @@
 
 package org.citygml4j.ade.generator.binding;
 
-import org.citygml4j.ade.generator.model.AdeNamespace;
+import org.citygml4j.ade.generator.model.ADENamespace;
 
 import java.util.List;
 
-public record BoundNamespace(AdeNamespace namespace, String basePackage, List<BoundType> types,
+public record BoundNamespace(ADENamespace namespace, String basePackage, List<BoundType> types,
                              List<PropertyClass> propertyClasses) {
 
     public BoundNamespace {

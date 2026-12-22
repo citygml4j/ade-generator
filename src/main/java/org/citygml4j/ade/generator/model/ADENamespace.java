@@ -8,9 +8,9 @@ package org.citygml4j.ade.generator.model;
 import java.net.URI;
 import java.util.List;
 
-public record AdeNamespace(String uri, String prefix, URI source, List<TypeDef> types) {
+public record ADENamespace(String uri, String prefix, URI source, List<TypeDef> types) {
 
-    public AdeNamespace {
+    public ADENamespace {
         types = List.copyOf(types);
     }
 }

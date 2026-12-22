@@ -10,10 +10,10 @@ import org.citygml4j.ade.generator.binding.Binder;
 import org.citygml4j.ade.generator.binding.Binding;
 import org.citygml4j.ade.generator.codegen.SourceFormatter;
 import org.citygml4j.ade.generator.config.Mapping;
-import org.citygml4j.ade.generator.model.AdeModel;
+import org.citygml4j.ade.generator.model.ADEModel;
 import org.citygml4j.ade.generator.report.Report;
-import org.citygml4j.ade.generator.resolve.XmlObjectsSupertypeResolver;
-import org.citygml4j.ade.generator.xsd.XsdFrontEnd;
+import org.citygml4j.ade.generator.resolve.XMLObjectsSupertypeResolver;
+import org.citygml4j.ade.generator.xsd.XSDFrontEnd;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -23,7 +23,7 @@ import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class XmlGeneratorTest {
+class XMLGeneratorTest {
 
     private static Path samplesDir() {
         String samplesDir = System.getProperty("citygml4j.samples.dir");
@@ -34,7 +34,7 @@ class XmlGeneratorTest {
     @Test
     void generatesTestADEAdaptersLikeTheSample() throws Exception {
         Report report = new Report();
-        AdeModel model = new XsdFrontEnd(XmlObjectsSupertypeResolver.newInstance(), report).read(samplesDir()
+        ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report).read(samplesDir()
                 .resolve("src/main/resources/org/citygml4j/ade/testade/schemas/testADE.xsd"), "TestADE");
         Binding binding = new Binder("implementing_ades", Mapping.empty(), getClass().getClassLoader(), report)
                 .bind(model);
@@ -42,7 +42,7 @@ class XmlGeneratorTest {
         Map<String, String> samples = new TreeMap<>();
         Set<String> generated = new TreeSet<>();
         Path sampleDir = samplesDir().resolve("src/main/java");
-        for (JavaFile file : new XmlGenerator("implementing_ades", getClass().getClassLoader(), report)
+        for (JavaFile file : new XMLGenerator("implementing_ades", getClass().getClassLoader(), report)
                 .generate(binding)) {
             String name = file.packageName().replace('.', '/') + "/" + file.typeSpec().name() + ".java";
             generated.add(name);

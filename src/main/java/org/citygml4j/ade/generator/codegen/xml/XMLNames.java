@@ -11,7 +11,7 @@ import org.citygml4j.ade.generator.model.ObjectType;
 
 import java.util.*;
 
-class XmlNames {
+class XMLNames {
     private final ClassName adeClass;
     private final ClassName walkerClass;
     private final Map<String, Module> modules = new LinkedHashMap<>();
@@ -21,7 +21,7 @@ class XmlNames {
     record Module(BoundNamespace namespace, ClassName className, String constant) {
     }
 
-    XmlNames(Binding binding, String basePackage) {
+    XMLNames(Binding binding, String basePackage) {
         String adeName = binding.model().name();
         adeClass = ClassName.get(basePackage, JavaNames.className(adeName));
         walkerClass = ClassName.get(basePackage + ".walker", adeClass.simpleName() + "Walker");
