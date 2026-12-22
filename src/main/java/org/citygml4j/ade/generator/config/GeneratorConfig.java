@@ -32,7 +32,9 @@ import java.util.Objects;
  * }</pre>
  *
  * @param schema      the XML schema file of the ADE
- * @param outputDir   the directory to write the generated files to
+ * @param outputDir   the directory {@link org.citygml4j.ade.generator.ADEGenerator#run()} writes the generated
+ *                    files to, or {@code null} if the files are only generated in memory with
+ *                    {@link org.citygml4j.ade.generator.ADEGenerator#generate()}
  * @param basePackage the Java package of the generated module, for example {@code org.example.noise}
  * @param adeName     the name of the ADE, used for the generated classes such as {@code <adeName>Module}
  * @param mappingFile the mapping file, or {@code null} if there is none
@@ -41,7 +43,6 @@ public record GeneratorConfig(Path schema, Path outputDir, String basePackage, S
 
     public GeneratorConfig {
         Objects.requireNonNull(schema, "The schema must not be null.");
-        Objects.requireNonNull(outputDir, "The output directory must not be null.");
         Objects.requireNonNull(basePackage, "The base package must not be null.");
         Objects.requireNonNull(adeName, "The ADE name must not be null.");
     }

@@ -18,12 +18,11 @@ import org.citygml4j.ade.generator.report.Report;
 import org.citygml4j.ade.generator.resolve.XMLObjectsSupertypeResolver;
 import org.citygml4j.ade.generator.xsd.XSDFrontEnd;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.Objects;
 
 /**
@@ -32,7 +31,8 @@ import java.util.Objects;
  * <p>The generated module consists of the model classes, the XML adapters, the {@code ADEModule} and
  * {@code CityGMLADE} classes, an {@code ADEWalker} and a copy of the ADE schema files. The Java sources are written
  * below {@value #JAVA_FOLDER} and the schema files below {@value #RESOURCES_FOLDER} in the output directory of the
- * {@link GeneratorConfig}. Existing files with the same names are overwritten.
+ * {@link GeneratorConfig}. Existing files with the same names are overwritten. {@link #generate()} returns the same
+ * files in memory instead, for example to compile them directly.
  *
  * <pre>{@code
  * GeneratorConfig config = new GeneratorConfig(schema, outputDir, "org.example.noise", "Noise", null);
@@ -69,6 +69,30 @@ public class ADEGenerator {
     }
 
     /**
+     * The generated module in memory.
+     *
+     * <p>The keys of both maps are paths relative to the source or resource folder, with {@code /} as separator,
+     * such as {@code org/example/noise/model/Facility.java} or {@code org/example/noise/schema/noise.xsd}. They keep
+     * the order in which the files were generated.
+     *
+     * @param report      the notes, warnings and errors found while reading the schema and the mapping file and
+     *                    while generating the code
+     * @param sources     the Java source code by relative path; empty if the report has errors
+     * @param schemaFiles the schema files of the ADE by the relative resource path the generated module loads them
+     *                    from; empty if the report has errors
+     */
+    public record Output(Report report, Map<String, String> sources, Map<String, Path> schemaFiles) {
+
+        /**
+         * Creates the output and copies the maps.
+         */
+        public Output {
+            sources = Collections.unmodifiableMap(new LinkedHashMap<>(sources));
+            schemaFiles = Collections.unmodifiableMap(new LinkedHashMap<>(schemaFiles));
+        }
+    }
+
+    /**
      * Creates a generator for the given configuration.
      *
      * @param config the generator configuration
@@ -87,15 +111,53 @@ public class ADEGenerator {
     }
 
     /**
-     * Reads the schema and the mapping file, generates the module and writes its files.
+     * Reads the schema and the mapping file, generates the module and writes its files to the output directory.
      *
      * <p>Problems in the schema or the mapping file do not throw an exception but are reported in
      * {@link Result#report()}. If the report contains an error, no file is written.
      *
      * @return the report and the written files
-     * @throws Exception if the schema or the mapping file cannot be read, or a file cannot be written
+     * @throws IllegalStateException if the configuration has no output directory
+     * @throws Exception             if the schema or the mapping file cannot be read, or a file cannot be written
      */
     public Result run() throws Exception {
+        if (config.outputDir() == null) {
+            throw new IllegalStateException("The configuration has no output directory.");
+        }
+
+        Output output = generate();
+        if (output.report().hasErrors()) {
+            return new Result(output.report(), List.of());
+        }
+
+        List<Path> files = new ArrayList<>();
+        Path javaDir = config.outputDir().resolve(JAVA_FOLDER);
+        for (Map.Entry<String, String> entry : output.sources().entrySet()) {
+            Path target = javaDir.resolve(entry.getKey());
+            Files.createDirectories(target.getParent());
+            files.add(Files.writeString(target, entry.getValue(), StandardCharsets.UTF_8));
+        }
+
+        Path resourcesDir = config.outputDir().resolve(RESOURCES_FOLDER);
+        for (Map.Entry<String, Path> entry : output.schemaFiles().entrySet()) {
+            Path target = resourcesDir.resolve(entry.getKey());
+            Files.createDirectories(target.getParent());
+            files.add(Files.copy(entry.getValue(), target, StandardCopyOption.REPLACE_EXISTING));
+        }
+
+        return new Result(output.report(), files);
+    }
+
+    /**
+     * Reads the schema and the mapping file and generates the module in memory, without writing any file.
+     *
+     * <p>Problems in the schema or the mapping file do not throw an exception but are reported in
+     * {@link Output#report()}. If the report contains an error, the output has no files.
+     *
+     * @return the report, the Java sources and the schema files
+     * @throws Exception if the schema or the mapping file cannot be read
+     */
+    public Output generate() throws Exception {
         Report report = new Report();
         ClassLoader classLoader = ADEGenerator.class.getClassLoader();
         Mapping mapping = config.mappingFile() != null ? Mapping.read(config.mappingFile()) : Mapping.empty();
@@ -104,29 +166,24 @@ public class ADEGenerator {
                 .read(config.schema(), config.adeName());
         Binding binding = new Binder(config.basePackage(), mapping, classLoader, report).bind(model);
         if (report.hasErrors()) {
-            return new Result(report, List.of());
+            return new Output(report, Map.of(), Map.of());
         }
 
         XMLGenerator xmlGenerator = new XMLGenerator(config.basePackage(), classLoader, report);
         List<JavaFile> javaFiles = new ArrayList<>(new ModelGenerator().generate(binding));
         javaFiles.addAll(xmlGenerator.generate(binding));
         if (report.hasErrors()) {
-            return new Result(report, List.of());
+            return new Output(report, Map.of(), Map.of());
         }
 
-        List<Path> files = new ArrayList<>();
-        Path javaDir = config.outputDir().resolve(JAVA_FOLDER);
+        Map<String, String> sources = new LinkedHashMap<>();
         for (JavaFile javaFile : javaFiles) {
-            files.add(SourceFormatter.write(javaFile, javaDir));
+            sources.put(SourceFormatter.path(javaFile), SourceFormatter.format(javaFile));
         }
 
-        Path resourcesDir = config.outputDir().resolve(RESOURCES_FOLDER);
-        for (Map.Entry<String, Path> entry : xmlGenerator.schemaFiles(binding).entrySet()) {
-            Path target = resourcesDir.resolve(entry.getKey().substring(1));
-            Files.createDirectories(target.getParent());
-            files.add(Files.copy(entry.getValue(), target, StandardCopyOption.REPLACE_EXISTING));
-        }
-
-        return new Result(report, files);
+        // the resource paths of the module start with /
+        Map<String, Path> schemaFiles = new LinkedHashMap<>();
+        xmlGenerator.schemaFiles(binding).forEach((resource, file) -> schemaFiles.put(resource.substring(1), file));
+        return new Output(report, sources, schemaFiles);
     }
 }

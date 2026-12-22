@@ -23,17 +23,16 @@ public class SourceFormatter {
     }
 
     public static Path write(JavaFile file, Path outputDir) throws IOException {
-        Path directory = outputDir;
-        if (!file.packageName().isEmpty()) {
-            for (String segment : file.packageName().split("\\.")) {
-                directory = directory.resolve(segment);
-            }
-        }
-
-        Files.createDirectories(directory);
-        Path path = directory.resolve(file.typeSpec().name() + ".java");
+        Path path = outputDir.resolve(path(file));
+        Files.createDirectories(path.getParent());
         Files.writeString(path, format(file), StandardCharsets.UTF_8);
         return path;
+    }
+
+    // the path of the source file relative to the source folder, with / as separator
+    public static String path(JavaFile file) {
+        String name = file.typeSpec().name() + ".java";
+        return file.packageName().isEmpty() ? name : file.packageName().replace('.', '/') + "/" + name;
     }
 
     public static String format(JavaFile file) {

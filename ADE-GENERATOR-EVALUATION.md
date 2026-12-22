@@ -983,6 +983,23 @@ Implemented 2026-12-22 in `Binder` (`boundaries`, `groupNames`), `BoundClass` (`
 Results: 96 generator tests, none skipped, all passing (5 new: boundaries and their errors, group names and their
 errors in `BinderTest`, and the generated group methods in `ModelGeneratorTest`).
 
+## Java API
+
+Added after milestone 3. The generator is published like the other modules (`maven-publish`, with sources and
+Javadoc jars, `Automatic-Module-Name: org.citygml4j.ade.generator`), but stays out of the citygml4j distribution
+and its aggregated Javadoc. Its public API, and the only classes with Javadoc, are `ADEGenerator` (with `Result`
+and `Output`), `GeneratorConfig` and `Report`; everything else is internal.
+
+- `ADEGenerator.generate()` returns the module in memory, as XJC's `S2JJAXBModel.generateCode()` returns a
+  `JCodeModel`: the report, the Java sources by relative path (`org/example/model/Facility.java`) and the schema
+  files by the resource path the module loads them from. The sources are strings, so the API does not depend on
+  JavaPoet.
+- `ADEGenerator.run()` is `generate()` plus writing the files below `java` and `resources` in the output directory.
+  The output directory of `GeneratorConfig` may be `null` for `generate()`; `run()` then throws
+  `IllegalStateException`.
+- Class names use capitalized acronyms (`ADEGenerator`, `XMLGenerator`, `XSDFrontEnd`, `ADEModel`), as in
+  citygml4j.
+
 ## One model for both versions
 
 ### Shared model for two existing schemas: not in v1
