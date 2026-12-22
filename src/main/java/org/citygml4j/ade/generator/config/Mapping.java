@@ -20,7 +20,8 @@ public record Mapping(Map<String, PropertyMapping> properties) {
         properties = properties != null ? Map.copyOf(properties) : Map.of();
     }
 
-    public record PropertyMapping(Integer lod) {
+    // name: the Java field name, for example to avoid a clash with an inherited method
+    public record PropertyMapping(Integer lod, String name) {
     }
 
     public static Mapping empty() {

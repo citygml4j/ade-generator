@@ -63,14 +63,55 @@ class XmlObjectsSupertypeResolverTest {
         assertResolves(bldg, "_AbstractBuilding", "org.citygml4j.core.model.building.AbstractBuilding");
         assertResolves(core, "_CityObject", "org.citygml4j.core.model.core.AbstractCityObject");
         assertResolves(gml, "_Geometry", "org.xmlobjects.gml.model.geometry.AbstractGeometry");
-        assertResolves(gml, "_Feature", "org.xmlobjects.gml.model.feature.AbstractFeature");
-        assertEquals(Optional.empty(), resolver.resolve(new QName(core, "_Site")));
+        assertResolves(gml, "_Feature", "org.citygml4j.core.model.core.AbstractFeature");
+    }
+
+    // abstract 2.0 elements without a 3.0 class of the same name resolve through the type bound of their adapter
+    @Test
+    void resolvesCityGML2ElementsThroughAdapters() {
+        String core = "http://www.opengis.net/citygml/2.0";
+        String bldg = "http://www.opengis.net/citygml/building/2.0";
+        assertResolves(core, "_Site", "org.citygml4j.core.model.construction.AbstractConstruction");
+        assertResolves(bldg, "_BoundarySurface", "org.citygml4j.core.model.core.AbstractThematicSurface");
+        assertResolves(bldg, "_Opening", "org.citygml4j.core.model.construction.AbstractFillingSurface");
+        assertResolves("http://www.opengis.net/citygml/transportation/2.0", "_TransportationObject",
+                "org.citygml4j.core.model.transportation.AbstractTransportationSpace");
+        assertResolves("http://www.opengis.net/citygml/waterbody/2.0", "_WaterBoundarySurface",
+                "org.citygml4j.core.model.core.AbstractThematicSurface");
+        assertResolves(bldg, "RoofSurface", "org.citygml4j.core.model.construction.RoofSurface");
+    }
+
+    @Test
+    void resolvesCityGML2Hooks() {
+        assertResolvesHook("building/2.0", "AbstractBuilding", "building.ADEOfAbstractBuilding");
+        assertResolvesHook("2.0", "CityObject", "core.ADEOfAbstractCityObject");
+        assertResolvesHook("2.0", "Site", "construction.ADEOfAbstractConstruction");
+        assertResolvesHook("building/2.0", "BoundarySurface", "core.ADEOfAbstractThematicSurface");
+        assertResolvesHook("building/2.0", "Window", "construction.ADEOfWindowSurface");
+        assertResolvesHook("building/2.0", "IntBuildingInstallation", "building.ADEOfBuildingInstallation");
+        assertResolvesHook("building/2.0", "Room", "building.ADEOfBuildingRoom");
+        assertResolvesHook("transportation/2.0", "TransportationComplex",
+                "deprecated.transportation.ADEOfTransportationComplex");
+        assertResolvesHook("relief/2.0", "TinRelief", "relief.ADEOfTINRelief");
+        assertResolvesHook("waterbody/2.0", "WaterObject", "waterbody.ADEOfWaterBody");
+        assertResolvesHook("waterbody/2.0", "WaterClosureSurface", "core.ADEOfClosureSurface");
+        assertEquals(Optional.empty(), resolver.resolveHook(hook("appearance/2.0", "TexCoordList")));
+        assertEquals(Optional.empty(), resolver.resolveHook(new QName(BLDG, "ADEOfAbstractBuilding")));
     }
 
     @Test
     void doesNotResolveUnknownElements() {
         assertEquals(Optional.empty(), resolver.resolve(new QName(BLDG, "NoSuchElement")));
         assertEquals(Optional.empty(), resolver.resolve(new QName("http://example.org/unknown", "Building")));
+    }
+
+    private static void assertResolvesHook(String module, String owner, String className) {
+        assertEquals(Optional.of(new CoreRef("org.citygml4j.core.model." + className)),
+                resolver.resolveHook(hook(module, owner)), owner);
+    }
+
+    private static QName hook(String module, String owner) {
+        return new QName("http://www.opengis.net/citygml/" + module, "_GenericApplicationPropertyOf" + owner);
     }
 
     private static void assertResolves(String namespace, String name, String className) {

@@ -11,4 +11,9 @@ import java.util.Optional;
 
 public interface SupertypeResolver<K> {
     Optional<CoreRef> resolve(K name);
+
+    // the ADEOf class for the head of CityGML 2.0 hook elements
+    default Optional<CoreRef> resolveHook(K head) {
+        return Optional.empty();
+    }
 }

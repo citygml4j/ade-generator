@@ -34,15 +34,20 @@ import java.util.*;
 public class RoundTripRunner {
 
     public static String roundTrip(String adeClassName, String input) throws Exception {
+        return roundTrip(adeClassName, input, CityGMLVersion.v3_0.name());
+    }
+
+    public static String roundTrip(String adeClassName, String input, String versionName) throws Exception {
+        CityGMLVersion version = CityGMLVersion.valueOf(versionName);
         CityGMLContext context = context(adeClassName);
         AbstractFeature feature = read(context, input);
 
         ByteArrayOutputStream output = new ByteArrayOutputStream();
-        try (CityGMLWriter writer = context.createCityGMLOutputFactory(CityGMLVersion.v3_0)
+        try (CityGMLWriter writer = context.createCityGMLOutputFactory(version)
                 .createCityGMLWriter(output, StandardCharsets.UTF_8.name())) {
             writer.withIndent("  ")
                     .withDefaultPrefixes()
-                    .withDefaultNamespace(CoreModule.of(CityGMLVersion.v3_0).getNamespaceURI())
+                    .withDefaultNamespace(CoreModule.of(version).getNamespaceURI())
                     .write(feature);
         }
 

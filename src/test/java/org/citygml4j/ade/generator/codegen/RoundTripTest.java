@@ -5,8 +5,11 @@
 
 package org.citygml4j.ade.generator.codegen;
 
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.w3c.dom.Document;
 import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
@@ -37,6 +40,8 @@ class RoundTripTest {
     private static final String BASE_PACKAGE = "generated.testade";
     private static final String TEST_ADE_NAMESPACE = "http://www.citygml.org/ade/TestADE/2.0";
     private static final String VALUES_NAMESPACE = "http://example.org/ade/values";
+    private static final String TEST_ADE_2_NAMESPACE = "http://www.citygml.org/ade/TestADE/1.0";
+    private static final Path TEST_ADE_2_DATASETS = Path.of("C:/devel/java/extension-test-ade/resources/datasets");
 
     private static Path testADESchema() {
         return samplesDir().resolve("src/main/resources/org/citygml4j/ade/testade/schemas/testADE.xsd");
@@ -49,6 +54,15 @@ class RoundTripTest {
     // uses every element of the TestADE schema
     private static Path allElementsDataset() throws Exception {
         return Path.of(RoundTripTest.class.getResource("test_ade_all_v3.gml").toURI());
+    }
+
+    private static GeneratedModule testADE2(Path tmp) throws Exception {
+        return GeneratedModule.generate(resource("testADE_v2.xsd"), resource("testADE_v2-mapping.json"), "TestADE",
+                BASE_PACKAGE, tmp);
+    }
+
+    private static Path resource(String name) throws Exception {
+        return Path.of(RoundTripTest.class.getResource(name).toURI());
     }
 
     private static Path samplesDir() {
@@ -87,6 +101,48 @@ class RoundTripTest {
         String invalid = actual.replace("<test:certificationId>ID_4711</test:certificationId>", "");
         assertNotEquals(actual, invalid);
         assertEquals(1, validate(classes, BASE_PACKAGE + ".TestADE", invalid).size());
+    }
+
+    // the datasets of the citygml4j 2.x TestADE module, if available locally
+    @ParameterizedTest
+    @ValueSource(strings = {"TestLod2OtherConstructions.gml", "TestLod4IndustrialBuildings.gml"})
+    void generatedTestADE2ReadsAndWritesTheDatasets(String dataset, @TempDir Path tmp) throws Exception {
+        Path input = TEST_ADE_2_DATASETS.resolve(dataset);
+        Assumptions.assumeTrue(Files.exists(input), "Dataset not available locally: " + input);
+
+        Path classes = testADE2(tmp).classes();
+        String actual = roundTrip(classes, BASE_PACKAGE + ".TestADE", input, "v2_0");
+        List<String> expected = adeContent(Files.readString(input), TEST_ADE_2_NAMESPACE);
+        assertFalse(expected.isEmpty());
+        assertEquals(expected, adeContent(actual, TEST_ADE_2_NAMESPACE));
+        assertEquals(List.of(), validate(classes, BASE_PACKAGE + ".TestADE", Files.readString(input)));
+        assertEquals(List.of(), validate(classes, BASE_PACKAGE + ".TestADE", actual));
+
+        Map<String, Object> parents = checkParents(classes, BASE_PACKAGE + ".TestADE", input, BASE_PACKAGE);
+        assertEquals(List.of(), parents.get("violations"));
+        assertTrue((int) parents.get("checks") > 0);
+    }
+
+    @Test
+    void generatedTestADE2ReadsAndWritesEveryElement(@TempDir Path tmp) throws Exception {
+        Path classes = testADE2(tmp).classes();
+        Path input = resource("test_ade_all_v2.gml");
+        Map<String, Integer> inputElements = adeElements(Files.readString(input), "test");
+        assertEquals(schemaElements(Files.readString(resource("testADE_v2.xsd"))), inputElements.keySet());
+
+        String actual = roundTrip(classes, BASE_PACKAGE + ".TestADE", input, "v2_0");
+        // written with the prefix the schema declares
+        assertEquals(inputElements, adeElements(actual, "TestADE"));
+        assertEquals(adeContent(Files.readString(input), TEST_ADE_2_NAMESPACE),
+                adeContent(actual, TEST_ADE_2_NAMESPACE), actual);
+        // written through the 2.0 building property adapter, not as a bridge or tunnel surface
+        assertTrue(actual.contains("<bldg:WallSurface gml:id=\"ID_wall\">"), actual);
+        assertEquals(List.of(), validate(classes, BASE_PACKAGE + ".TestADE", Files.readString(input)));
+        assertEquals(List.of(), validate(classes, BASE_PACKAGE + ".TestADE", actual));
+
+        Map<String, Object> parents = checkParents(classes, BASE_PACKAGE + ".TestADE", input, BASE_PACKAGE);
+        assertEquals(List.of(), parents.get("violations"));
+        assertTrue((int) parents.get("checks") > 0);
     }
 
     @Test
@@ -213,6 +269,10 @@ class RoundTripTest {
 
     private String roundTrip(Path classes, String adeClassName, Path input) throws Exception {
         return (String) run(classes, "roundTrip", adeClassName, input.toString());
+    }
+
+    private String roundTrip(Path classes, String adeClassName, Path input, String version) throws Exception {
+        return (String) run(classes, "roundTrip", adeClassName, input.toString(), version);
     }
 
     @SuppressWarnings("unchecked")

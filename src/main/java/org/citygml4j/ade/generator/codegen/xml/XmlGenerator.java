@@ -10,7 +10,10 @@ import com.palantir.javapoet.TypeSpec;
 import org.citygml4j.ade.generator.binding.Binding;
 import org.citygml4j.ade.generator.model.AdeNamespace;
 import org.citygml4j.ade.generator.report.Report;
+import org.citygml4j.ade.generator.resolve.AdapterLookup;
 import org.citygml4j.ade.generator.resolve.AdapterResolver;
+import org.citygml4j.xml.CityGMLContext;
+import org.citygml4j.xml.CityGMLContextException;
 
 import java.nio.file.Path;
 import java.util.*;
@@ -28,7 +31,12 @@ public class XmlGenerator {
         this.basePackage = Objects.requireNonNull(basePackage, "The base package must not be null.");
         this.classLoader = Objects.requireNonNull(classLoader, "The class loader must not be null.");
         this.report = Objects.requireNonNull(report, "The report must not be null.");
-        resolver = new AdapterResolver(classLoader);
+        try {
+            resolver = new AdapterResolver(new AdapterLookup(CityGMLContext.newInstance(classLoader).getXMLObjects(),
+                    classLoader), classLoader);
+        } catch (CityGMLContextException e) {
+            throw new IllegalStateException("Failed to create the citygml4j context.", e);
+        }
     }
 
     public List<JavaFile> generate(Binding binding) {

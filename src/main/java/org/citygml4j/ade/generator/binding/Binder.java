@@ -19,6 +19,7 @@ import org.xmlobjects.gml.model.basictypes.Code;
 import org.xmlobjects.gml.model.geometry.GeometryProperty;
 import org.xmlobjects.model.Child;
 
+import javax.lang.model.SourceVersion;
 import javax.xml.datatype.Duration;
 import javax.xml.namespace.QName;
 import java.lang.reflect.Method;
@@ -286,7 +287,7 @@ public class Binder {
     private BoundField bindField(AdeNamespace namespace, TypeDef typeDef, PropertyDef property,
                                  boolean classifier, String subject) {
         boolean list = property.multiplicity().isMany();
-        String name = JavaNames.fieldName(property.name(), list);
+        String name = fieldName(typeDef, property, subject);
 
         TypeName type;
         boolean child;
@@ -354,15 +355,37 @@ public class Binder {
                 overrides);
     }
 
+    private String fieldName(TypeDef typeDef, PropertyDef property, String subject) {
+        Mapping.PropertyMapping propertyMapping = propertyMapping(typeDef, property);
+        if (propertyMapping != null && propertyMapping.name() != null) {
+            if (SourceVersion.isName(propertyMapping.name())) {
+                return propertyMapping.name();
+            } else if (subject != null) {
+                report.error(subject, "The field name " + propertyMapping.name() + " from the mapping file is not " +
+                        "a valid Java name.");
+            }
+        }
+
+        return JavaNames.fieldName(property.name(), property.multiplicity().isMany());
+    }
+
+    private Mapping.PropertyMapping propertyMapping(TypeDef typeDef, PropertyDef property) {
+        String key = mappingKey(typeDef, property);
+        Mapping.PropertyMapping propertyMapping = key != null ? mapping.properties().get(key) : null;
+        if (propertyMapping != null) {
+            usedMappings.add(key);
+        }
+
+        return propertyMapping;
+    }
+
     private Integer lod(AdeNamespace namespace, TypeDef typeDef, PropertyDef property, Class<?> javaClass,
                         String subject) {
         boolean geometry = javaClass != null && (GeometryProperty.class.isAssignableFrom(javaClass)
                 || ImplicitGeometryProperty.class.isAssignableFrom(javaClass));
 
-        String key = mappingKey(namespace, typeDef, property);
-        Mapping.PropertyMapping propertyMapping = key != null ? mapping.properties().get(key) : null;
+        Mapping.PropertyMapping propertyMapping = propertyMapping(typeDef, property);
         if (propertyMapping != null) {
-            usedMappings.add(key);
             if (propertyMapping.lod() != null) {
                 if (geometry) {
                     return propertyMapping.lod();
@@ -384,7 +407,7 @@ public class Binder {
         return matcher.matches() ? Integer.valueOf(matcher.group(1)) : null;
     }
 
-    private String mappingKey(AdeNamespace namespace, TypeDef typeDef, PropertyDef property) {
+    private String mappingKey(TypeDef typeDef, PropertyDef property) {
         QName type = typeDef.encodings().stream()
                 .filter(TypeEncoding.Xml.class::isInstance)
                 .map(encoding -> ((TypeEncoding.Xml) encoding).type())
@@ -392,9 +415,8 @@ public class Binder {
                 .findFirst()
                 .orElse(null);
 
-        return type != null && namespace.prefix() != null ?
-                namespace.prefix() + ":" + type.getLocalPart() + "/" + elementName(property) :
-                null;
+        String prefix = type != null ? prefixes.get(type.getNamespaceURI()) : null;
+        return prefix != null ? prefix + ":" + type.getLocalPart() + "/" + elementName(property) : null;
     }
 
     private boolean isStandardObjectClassifier(ObjectType objectType, Class<?> coreClass, String subject) {
@@ -450,8 +472,7 @@ public class Binder {
         Set<String> names = new HashSet<>();
         SuperRef supertype = objectType.supertype();
         while (supertype instanceof AdeRef ref && typeDefs.get(ref) instanceof ObjectType superType) {
-            superType.properties().forEach(property ->
-                    names.add(JavaNames.fieldName(property.name(), property.multiplicity().isMany())));
+            superType.properties().forEach(property -> names.add(fieldName(superType, property, null)));
             supertype = superType.supertype();
         }
 
@@ -466,7 +487,8 @@ public class Binder {
         for (Method method : coreClass.getMethods()) {
             if (method.getParameterCount() == 0 && method.getName().equals(field.getter())) {
                 report.error(subject, "The getter " + field.getter() + "() clashes with the method inherited " +
-                        "from " + method.getDeclaringClass().getName() + ".");
+                        "from " + method.getDeclaringClass().getName() + ". Give the field another name with " +
+                        "\"name\" in the mapping file.");
                 return;
             }
         }
@@ -582,15 +604,21 @@ public class Binder {
         return type;
     }
 
+    // the property class of the target or of its nearest superclass that has one
     private Class<?> propertyClass(String targetClassName) {
-        int index = targetClassName.lastIndexOf('.');
-        String packageName = targetClassName.substring(0, index);
-        String simpleName = targetClassName.substring(index + 1);
-        if (targetClassName.startsWith(GML_PACKAGE) && simpleName.startsWith("Abstract")) {
-            simpleName = simpleName.substring("Abstract".length());
+        for (Class<?> target = load(targetClassName); target != null; target = target.getSuperclass()) {
+            String simpleName = target.getSimpleName();
+            if (target.getName().startsWith(GML_PACKAGE) && simpleName.startsWith("Abstract")) {
+                simpleName = simpleName.substring("Abstract".length());
+            }
+
+            Class<?> propertyClass = load(target.getPackageName() + "." + simpleName + "Property");
+            if (propertyClass != null) {
+                return propertyClass;
+            }
         }
 
-        return load(packageName + "." + simpleName + "Property");
+        return null;
     }
 
     private TypeName simpleType(SimpleType type) {

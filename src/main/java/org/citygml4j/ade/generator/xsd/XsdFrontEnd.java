@@ -35,6 +35,8 @@ public class XsdFrontEnd {
     private static final String GML_TARGET_ELEMENT = "targetElement";
     private static final String HOOK_PREFIX_3 = "ADEOf";
     private static final String HOOK_PREFIX_2 = "_GenericApplicationPropertyOf";
+    private static final String SHAPE_CHANGE = "http://www.interactive-instruments.de/ShapeChange/AppInfo";
+    private static final String TAGGED_VALUE = "taggedValue";
 
     private final SupertypeResolver<QName> resolver;
     private final Report report;
@@ -90,7 +92,6 @@ public class XsdFrontEnd {
             version = CityGMLVersion.v3_0;
         } else if (schemaSet.getSchema(CITYGML_2) != null) {
             version = CityGMLVersion.v2_0;
-            report.error(header.targetNamespace(), "CityGML 2.0 ADEs are not supported yet.");
         } else {
             throw new SchemaHandlerException("The schema " + schemaFile + " does not import CityGML 2.0 or 3.0.");
         }
@@ -141,15 +142,17 @@ public class XsdFrontEnd {
     }
 
     private List<TypeDef> readTypes(XSSchema schema) {
-        for (XSElementDecl element : schema.getElementDecls().values()) {
-            if (isHook2(element)) {
-                report.error(name(element), "CityGML 2.0 hook elements are not supported yet.");
-                // map the value anyway to report unsupported value types
-                value(element.getType(), name(element));
-            } else if (element.getType().isLocal()) {
-                report.error(name(element), "Elements with an anonymous type are not supported.");
-            }
-        }
+        Map<XSElementDecl, List<XSElementDecl>> hooks = new LinkedHashMap<>();
+        schema.getElementDecls().values().stream()
+                .sorted(Comparator.comparing((XSElementDecl element) -> element.getLocator().getSystemId())
+                        .thenComparingInt(element -> element.getLocator().getLineNumber()))
+                .forEach(element -> {
+                    if (isHook2(element)) {
+                        hooks.computeIfAbsent(head(element), k -> new ArrayList<>()).add(element);
+                    } else if (element.getType().isLocal()) {
+                        report.error(name(element), "Elements with an anonymous type are not supported.");
+                    }
+                });
 
         List<XSType> types = new ArrayList<>();
         types.addAll(schema.getComplexTypes().values());
@@ -167,7 +170,81 @@ public class XsdFrontEnd {
             }
         }
 
+        Map<XSElementDecl, String> hookNames = hookNames(hooks.keySet());
+        hooks.forEach((head, elements) -> typeDefs.add(readHook(head, hookNames.get(head), elements)));
         return typeDefs;
+    }
+
+    // CityGML 2.0: all hook elements of a namespace with the same head form one hook type
+    private HookType readHook(XSElementDecl head, String name, List<XSElementDecl> elements) {
+        Optional<CoreRef> target = resolver.resolveHook(qName(head));
+        if (target.isEmpty()) {
+            report.error(name(head), "No citygml4j ADE class found for the hook " + name(head) + ".");
+        }
+
+        List<PropertyDef> properties = new ArrayList<>();
+        for (XSElementDecl element : elements) {
+            PropertyDef property = readProperty(element, multiplicity(element), null, name(element));
+            if (property != null) {
+                properties.add(property);
+            }
+        }
+
+        return new HookType(name, target.orElse(null), properties,
+                List.of(new TypeEncoding.Xml(null, null, qName(head), null)));
+    }
+
+    // <X>Properties without a leading Abstract, unless another hook of the namespace gets the same name
+    private Map<XSElementDecl, String> hookNames(Collection<XSElementDecl> heads) {
+        Map<XSElementDecl, String> names = new LinkedHashMap<>();
+        Map<String, Integer> counts = new HashMap<>();
+        for (XSElementDecl head : heads) {
+            String owner = head.getName().substring(HOOK_PREFIX_2.length());
+            String name = (owner.startsWith("Abstract") ? owner.substring("Abstract".length()) : owner) + "Properties";
+            names.put(head, name);
+            counts.merge(name, 1, Integer::sum);
+        }
+
+        names.replaceAll((head, name) -> {
+            String owner = head.getName().substring(HOOK_PREFIX_2.length());
+            return counts.get(name) > 1 && owner.startsWith("Abstract") ? owner + "Properties" : name;
+        });
+
+        return names;
+    }
+
+    // hook elements cannot declare their multiplicity; ShapeChange writes it as tagged values
+    private Multiplicity multiplicity(XSElementDecl element) {
+        String minOccurs = taggedValue(element, "minOccurs");
+        String maxOccurs = taggedValue(element, "maxOccurs");
+        try {
+            int min = minOccurs != null ? Integer.parseInt(minOccurs) : 0;
+            int max = maxOccurs != null && !maxOccurs.equals("*") && !maxOccurs.equals("unbounded") ?
+                    Integer.parseInt(maxOccurs) :
+                    Multiplicity.UNBOUNDED;
+            return new Multiplicity(min, max);
+        } catch (IllegalArgumentException e) {
+            report.warning(name(element), "Invalid multiplicity in the tagged values (minOccurs " + minOccurs +
+                    ", maxOccurs " + maxOccurs + "). Using 0..*.");
+            return new Multiplicity(0, Multiplicity.UNBOUNDED);
+        }
+    }
+
+    private String taggedValue(XSElementDecl element, String tag) {
+        XSAnnotation annotation = element.getAnnotation();
+        if (annotation == null || !(annotation.getAnnotation() instanceof Element root)) {
+            return null;
+        }
+
+        NodeList nodes = root.getElementsByTagNameNS(SHAPE_CHANGE, TAGGED_VALUE);
+        for (int i = 0; i < nodes.getLength(); i++) {
+            Element node = (Element) nodes.item(i);
+            if (tag.equals(node.getAttribute("tag"))) {
+                return node.getTextContent().trim();
+            }
+        }
+
+        return null;
     }
 
     private TypeDef readComplexType(XSComplexType type) {
@@ -190,12 +267,15 @@ public class XsdFrontEnd {
         }
 
         XSElementDecl element = element(type);
+        XSType base = type.getBaseType();
+        XSElementDecl baseElement = base != schemaSet.getAnyType() && !isAde(base) ? element(base) : null;
         List<TypeEncoding> encodings = List.of(new TypeEncoding.Xml(
                 element != null ? qName(element) : null,
                 qName(type),
                 element != null && element.getSubstAffiliation() != null ?
                         qName(element.getSubstAffiliation()) :
-                        null));
+                        null,
+                baseElement != null ? qName(baseElement) : null));
 
         List<PropertyDef> properties = readProperties(type, subject);
         if (kind == Kind.HOOK) {
@@ -216,7 +296,7 @@ public class XsdFrontEnd {
                 .map(facet -> facet.getValue().value)
                 .toList();
 
-        return new EnumType(typeDefName(type), values, List.of(new TypeEncoding.Xml(null, qName(type), null)));
+        return new EnumType(typeDefName(type), values, List.of(new TypeEncoding.Xml(null, qName(type), null, null)));
     }
 
     private SuperRef supertype(XSComplexType type, String subject) {
@@ -268,9 +348,15 @@ public class XsdFrontEnd {
 
         XSTerm term = particle.getTerm();
         if (term.isElementDecl()) {
-            PropertyDef property = readProperty(term.asElementDecl(), new Multiplicity(min, max), choice, context);
-            if (property != null) {
-                properties.add(property);
+            XSElementDecl element = term.asElementDecl();
+            String subject = context.subject + "/" + element.getName();
+            if (element.isGlobal()) {
+                report.error(subject, "Element references in object types are not supported.");
+            } else {
+                PropertyDef property = readProperty(element, new Multiplicity(min, max), choice, subject);
+                if (property != null) {
+                    properties.add(property);
+                }
             }
         } else if (term.isModelGroupDecl()) {
             collect(term.asModelGroupDecl().getModelGroup(), min, max, choice, context, properties);
@@ -302,13 +388,7 @@ public class XsdFrontEnd {
     }
 
     private PropertyDef readProperty(XSElementDecl element, Multiplicity multiplicity, ChoiceGroup choice,
-                                     Context context) {
-        String subject = context.subject + "/" + element.getName();
-        if (element.isGlobal()) {
-            report.error(subject, "Element references in object types are not supported.");
-            return null;
-        }
-
+                                     String subject) {
         XSType type = element.getType();
         Value value = !type.isLocal() && isGml(type, GML_REFERENCE) ?
                 reference(element, subject) :
@@ -567,8 +647,18 @@ public class XsdFrontEnd {
     }
 
     private boolean isHook2(XSElementDecl element) {
-        XSElementDecl head = element.getSubstAffiliation();
-        return head != null && head.getName().startsWith(HOOK_PREFIX_2);
+        return head(element) != null;
+    }
+
+    // the _GenericApplicationPropertyOf<X> element the hook element substitutes, directly or not
+    private XSElementDecl head(XSElementDecl element) {
+        for (XSElementDecl head = element.getSubstAffiliation(); head != null; head = head.getSubstAffiliation()) {
+            if (head.getName().startsWith(HOOK_PREFIX_2) && !isAde(head)) {
+                return head;
+            }
+        }
+
+        return null;
     }
 
     private boolean isAde(XSDeclaration declaration) {

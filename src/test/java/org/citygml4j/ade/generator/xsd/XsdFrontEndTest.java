@@ -83,7 +83,8 @@ class XsdFrontEndTest {
                 property("function", 0, -1, gml("basictypes.Code"), Association.NONE, new QName(GML, "CodeType"))),
                 underground.properties());
         assertEquals(List.of(new TypeEncoding.Xml(test("AbstractBuildingUnderground"),
-                        test("AbstractBuildingUndergroundType"), new QName(CORE, "AbstractOccupiedSpace"))),
+                        test("AbstractBuildingUndergroundType"), new QName(CORE, "AbstractOccupiedSpace"),
+                        new QName(CORE, "AbstractOccupiedSpace"))),
                 underground.encodings());
 
         HookType hook = assertInstanceOf(HookType.class, type(namespace, "BuildingProperties"));
@@ -122,7 +123,7 @@ class XsdFrontEndTest {
         ObjectType industrialBuilding = objectType(namespace, "IndustrialBuilding");
         assertEquals(core("building.Building"), industrialBuilding.supertype());
         assertEquals(List.of(new TypeEncoding.Xml(test("IndustrialBuilding"), test("IndustrialBuildingType"),
-                new QName(BLDG, "Building"))), industrialBuilding.encodings());
+                new QName(BLDG, "Building"), new QName(BLDG, "Building"))), industrialBuilding.encodings());
         assertEquals(core("building.BuildingPart"), objectType(namespace, "IndustrialBuildingPart").supertype());
 
         ObjectType construction = objectType(namespace, "MovingConstruction");

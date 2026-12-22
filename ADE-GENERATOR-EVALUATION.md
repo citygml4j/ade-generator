@@ -678,6 +678,139 @@ unloading never removed them, and loading another ADE for the same namespace fai
 2026-12-22: the loader keeps the modules it registered for each ADE instance and unloads those
 (`CityGMLADELoaderTest`). The round trips still need separate class loaders, because of the classindex lookup.
 
+## Milestone 2 design
+
+Agreed 2026-12-22. Goal: generate the CityGML 2.0 TestADE
+(`C:\devel\java\extension-test-ade\resources\schema\CityGML-TestADE.xsd`) and round-trip
+`TestLod2OtherConstructions.gml` and `TestLod4IndustrialBuildings.gml`. There is no reference output: the
+existing module is written for citygml4j 2.13. The checks are therefore the round trip, schema validation, the
+contract test and the parent check.
+
+### What the 2.0 TestADE needs
+
+- 4 hook elements on `bldg:_GenericApplicationPropertyOfAbstractBuilding`: `ownerName`, `floorArea`,
+  `energyPerformanceCertification` (tagged values `maxOccurs` 1, the last also `minOccurs` 1) and `buildingUnit`
+  (no tagged value, so 0..*).
+- Supertypes `bldg:_AbstractBuilding`, `bldg:BuildingPart`, `bldg:RoofSurface`, `core:_CityObject`,
+  `gml:_Feature`, `gml:_Object` and the two gaps `core:_Site` (`OtherConstruction`) and, as a property target,
+  `bldg:_BoundarySurface` (`OtherConstruction/boundedBy`).
+- Not affected: the schema declares the ShapeChange namespace for its `taggedValue` annotations, but does not
+  import a schema for it, so it parses offline.
+- The two datasets have 279,680 lines together but use only part of the schema: no `floorArea`,
+  `BuildingUnitPart`, `LightingFacilities`, `consistsOf`, `class`, `function`, `address` or LoD geometry of
+  building units. A second dataset that uses every element is needed, as for 3.0.
+
+### Supertype resolution for 2.0: through the 2.0 adapters
+
+For an abstract 2.0 element, the model class is the type bound of its 2.0 adapter: `<Name>Adapter` (leading `_`
+removed, `Abstract` added if missing) in the packages of the builders registered for the element's namespace,
+then in the shared non-deprecated adapter packages (`adapter.core.AbstractCityObjectAdapter`). This rule comes
+first for 2.0 namespaces; the package rule stays for 3.0. Checked by a probe over all abstract elements of the
+CityGML 2.0 schemas: all 10 gaps resolve, among them `core:_Site` → `AbstractConstruction`,
+`bldg:_BoundarySurface` → `AbstractThematicSurface`, `bldg:_Opening` → `AbstractFillingSurface` and
+`tran:_TransportationObject` → `AbstractTransportationSpace`. `wtr:_WaterBoundarySurface` now resolves to
+`AbstractThematicSurface`, which is what citygml4j reads it into, instead of `AbstractWaterBoundarySurface`. Only
+`gen:_genericAttribute` and `wtr:_WaterObject` stay unresolved, and no profiled ADE extends them. Concrete
+elements resolve through the registry, as before (`bldg:RoofSurface` 2.0 → `con.RoofSurface`).
+
+Adapters for 2.0 follow the same lookup instead of the `.model.` → `.adapter.` convention, which only finds the
+3.0 adapters: the adapter registered for a concrete element (`deprecated.building.RoofSurfaceAdapter`), the
+lookup above for an abstract one (`deprecated.building.AbstractBuildingAdapter`,
+`deprecated.core.AbstractSiteAdapter`).
+
+### Property classes: nearest superclass
+
+`bldg:BoundarySurfacePropertyType` targets `AbstractThematicSurface`, for which citygml4j has no
+`AbstractThematicSurfaceProperty`. The binder walks up the target's superclasses to the first one with a property
+class: `AbstractSpaceBoundaryProperty`, which is also what citygml4j's own 2.0 adapter produces for
+`bldg:boundedBy`. The rule is general; it changes nothing for the 3.0 schemas tested so far.
+
+### Hooks: one class per parent and namespace
+
+- **Grouping:** all hook elements of one ADE namespace with the same head become one `HookType`, with one property
+  per element in schema order. The property is named after the element; its value comes from the element's type,
+  as for any property.
+- **Multiplicity:** from the ShapeChange tagged values `minOccurs`/`maxOccurs` if present, else 0..*, which is
+  what the substitution group allows.
+- **Core class:** the head `_GenericApplicationPropertyOf<X>` names an element `X` or `_X` of the head's namespace
+  (case ignored: `TinRelief` → `TINRelief`). It resolves as a supertype would; the hook class extends the first
+  `ADEOf<C>` found in the package of that class or of a superclass. Checked against the `substitutionGroups` of
+  all citygml4j 2.0 adapters: this gives citygml4j's own choice for all 2.0 hooks, including the 22 whose names
+  differ (`Site` → `ADEOfAbstractConstruction`, `Window` → `ADEOfWindowSurface`, `IntBuildingInstallation` →
+  `ADEOfBuildingInstallation`), except `wtr:WaterObject`, which citygml4j reads into `ADEOfWaterBody`: a table
+  entry. `app:TextureParameterization`, `TexCoordList` and `TexCoordGen` have no `ADEOf` class in citygml4j
+  (removed in 3.0): error.
+- **Name:** `<X>Properties` with a leading `Abstract` removed, as the 3.0 TestADE and the citygml4j 3 i-UR module
+  name their containers (`ADEOfAbstractBuilding` → `BuildingProperties`). If an ADE has hooks on both
+  `_AbstractBuilding` and `Building`, the abstract one keeps the prefix (`AbstractBuildingProperties`).
+- **Reading:** the adapter is annotated with `@XMLElements` listing all hook elements, which citygml4j treats as a
+  singleton: all hook elements of the ADE on one feature fill the same object (`ADEBuilderHelper`). A hook element
+  is the element the builder is called for, so the adapter reads it in `initializeObject`, switching on the
+  element name, with the same code as a child property in `buildChildObject`.
+- **Writing:** `createElement` returns `null`, so `XMLWriter` writes only the child elements, which are the hook
+  elements. `writeChildElements` writes the fields in schema order.
+
+### Other generator changes
+
+- Module and ADE class with `CityGMLVersion.v2_0`.
+- `OtherConstruction/boundedBy` stays an ADE field (`List<AbstractSpaceBoundaryProperty> boundedBy`). It is not
+  merged into the core `boundaries`, although citygml4j does that for `bldg:boundedBy`: mapping an ADE property onto
+  a core property would be a mapping-file feature, not a rule.
+- Front end: hook elements are no longer errors, and the general "2.0 not supported" error goes.
+
+### Tests
+
+- The 2.0 TestADE schema is copied into the generator's test resources, as `values.xsd` is.
+- Round trip of the two datasets, read from `extension-test-ade` and skipped if not available, as `CorpusTest`
+  does: every `test:` element is written again, attributes and text included; input and output are schema-valid;
+  parent check.
+- A 2.0 dataset using every element, in the test resources, with the same checks.
+- Contract test on the generated 2.0 classes.
+
+### Implementation
+
+Implemented 2026-12-22. Found while implementing, beyond the rules above:
+
+- **`gml:_Feature` (GML 3.1.1) resolves to citygml4j's `core.AbstractFeature`**, not to the gml-objects class.
+  CityGML 2.0 has no `core:AbstractFeature`, and citygml4j reads its own 2.0 `gml:_Feature` subtypes (`Address`,
+  `CityModel`) into subclasses of `core.AbstractFeature`. With the gml-objects class, `Facilities` got a stub for
+  `updateEnvelope`. The 3.2 `gml:AbstractFeature` is unchanged.
+- **Deprecated packages first:** a 2.0 namespace has builders in `adapter.deprecated.<module>` and in packages
+  shared with 3.0. `adapter.building.AbstractBuildingAdapter` reads 3.0 only, so the lookup of an abstract adapter
+  tries the deprecated packages first. The first version extended the 3.0 adapter.
+- **Property adapters by property type:** a core property written through the shared adapter can pick the wrong
+  2.0 module. `AbstractSpaceBoundaryPropertyAdapter` would write a `WallSurface` with any of the building,
+  bridge or tunnel serializers. citygml4j's `deprecated.building.AbstractBoundarySurfacePropertyAdapter` removes
+  the other namespaces first. The generator now looks for an adapter named after the property type
+  (`bldg:BoundarySurfacePropertyType` → `AbstractBoundarySurfacePropertyAdapter`) in the namespace's packages and
+  uses it if it extends the adapter found by convention.
+- **`_X` element names give class names `AbstractX`**, as for supertypes (`_AbstractBuildingUnit` →
+  `AbstractBuildingUnit`); before, the class was `_AbstractBuildingUnit` and its adapter
+  `Abstract_AbstractBuildingUnitAdapter`.
+- **Getter clash:** `OtherConstruction/boundedBy` gives `getBoundedBy()`, which clashes with the GML envelope
+  property of `AbstractFeature`. The citygml4j 2.x module renamed the field by hand to `boundedBySurface`. There is
+  no safe automatic name, so the clash stays an error, and the mapping file got a `name` entry for the Java field
+  name; the error message points to it. The 2.0 TestADE is generated with
+  `{"TestADE:OtherConstructionType/boundedBy": {"name": "boundedBySurface"}}`.
+- **Base element in the type encoding:** `TypeEncoding.Xml` records the global element of a non-ADE base type.
+  The 2.0 adapter is found from that element, because one model class can have several 2.0 adapters
+  (`AbstractThematicSurface` has one each in building, bridge, tunnel and waterbody). An adapter found this way is
+  used only if it is for the same model class; otherwise the naming convention applies, so 3.0 output is
+  unchanged.
+
+Results (51 generator tests, none skipped, all passing; all 3.0 tests unchanged):
+
+- `CorpusTest`: TestADE 2.0 and the Noise ADE now map without errors; Energy ADE 3.0 has only the three
+  `gml:UnitOfMeasureType` errors left; i-UR still has its `anyType` error. All 2.0 hook elements of these ADEs
+  resolve.
+- `TestLod2OtherConstructions.gml` (88,679 lines) and `TestLod4IndustrialBuildings.gml` (191,001 lines): every
+  `test:` element is written again with its attributes and text, 14,867 and 34,147 elements; input and output are
+  valid; the parent check covers 4,859 and 15,932 children, all with the right parent.
+- `test_ade_all_v2.gml` uses every element of the schema (checked by the test): 61 ADE elements unchanged after the
+  round trip, a core `bldg:WallSurface` inside `OtherConstruction/boundedBy` written as a building surface, input
+  and output valid, 37 children checked by the parent check.
+- Contract test on the generated 2.0 classes: 185 checks, all passing.
+
 ## One model for both versions
 
 ### Shared model for two existing schemas: not in v1

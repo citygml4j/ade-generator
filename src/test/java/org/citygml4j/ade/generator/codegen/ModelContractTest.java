@@ -37,6 +37,12 @@ class ModelContractTest {
     }
 
     @Test
+    void generatedTestADE2KeepsTheContract(@TempDir Path tmp) throws Exception {
+        assertContract(GeneratedModule.generate(Path.of(getClass().getResource("testADE_v2.xsd").toURI()),
+                Path.of(getClass().getResource("testADE_v2-mapping.json").toURI()), "TestADE", BASE_PACKAGE, tmp));
+    }
+
+    @Test
     void handWrittenSampleKeepsTheContract() throws Exception {
         Binding binding = GeneratedModule.bind(testADESchema(), "TestADE", "implementing_ades");
         ModelContract contract = new ModelContract(binding, getClass().getClassLoader());

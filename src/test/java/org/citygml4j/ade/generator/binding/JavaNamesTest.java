@@ -31,6 +31,8 @@ class JavaNamesTest {
     void classNames() {
         assertEquals("BuildingUnderground", JavaNames.className("BuildingUnderground"));
         assertEquals("Bas006", JavaNames.className("bas-006"));
+        assertEquals("AbstractBuildingUnit", JavaNames.className("_AbstractBuildingUnit"));
+        assertEquals("AbstractFacility", JavaNames.className("_Facility"));
     }
 
     @Test

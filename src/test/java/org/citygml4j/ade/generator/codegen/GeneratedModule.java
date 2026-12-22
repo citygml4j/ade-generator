@@ -41,7 +41,17 @@ record GeneratedModule(Binding binding, Path classes) {
     // the edit gets the simple class name and the source, and returns the source to compile
     static GeneratedModule generate(Path schema, String adeName, String basePackage, Path tmp,
                                     BinaryOperator<String> edit) throws Exception {
-        Binding binding = bind(schema, adeName, basePackage);
+        return generate(schema, Mapping.empty(), adeName, basePackage, tmp, edit);
+    }
+
+    static GeneratedModule generate(Path schema, Path mapping, String adeName, String basePackage, Path tmp)
+            throws Exception {
+        return generate(schema, Mapping.read(mapping), adeName, basePackage, tmp, (name, source) -> source);
+    }
+
+    private static GeneratedModule generate(Path schema, Mapping mapping, String adeName, String basePackage,
+                                            Path tmp, BinaryOperator<String> edit) throws Exception {
+        Binding binding = bind(schema, mapping, adeName, basePackage);
         Report report = new Report();
         XmlGenerator xmlGenerator = new XmlGenerator(basePackage, GeneratedModule.class.getClassLoader(), report);
         List<JavaFile> files = new ArrayList<>(new ModelGenerator().generate(binding));
@@ -60,9 +70,13 @@ record GeneratedModule(Binding binding, Path classes) {
     }
 
     static Binding bind(Path schema, String adeName, String basePackage) throws Exception {
+        return bind(schema, Mapping.empty(), adeName, basePackage);
+    }
+
+    static Binding bind(Path schema, Mapping mapping, String adeName, String basePackage) throws Exception {
         Report report = new Report();
         AdeModel model = new XsdFrontEnd(XmlObjectsSupertypeResolver.newInstance(), report).read(schema, adeName);
-        Binding binding = new Binder(basePackage, Mapping.empty(), GeneratedModule.class.getClassLoader(), report)
+        Binding binding = new Binder(basePackage, mapping, GeneratedModule.class.getClassLoader(), report)
                 .bind(model);
         assertFalse(report.hasErrors(), () -> report.getEntries().toString());
         return binding;

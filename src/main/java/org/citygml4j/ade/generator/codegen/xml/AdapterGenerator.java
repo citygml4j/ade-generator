@@ -11,6 +11,7 @@ import org.citygml4j.ade.generator.model.*;
 import org.citygml4j.ade.generator.report.Report;
 import org.citygml4j.ade.generator.resolve.AdapterResolver;
 import org.xmlobjects.annotation.XMLElement;
+import org.xmlobjects.annotation.XMLElements;
 import org.xmlobjects.builder.ObjectBuildException;
 import org.xmlobjects.builder.ObjectBuilder;
 import org.xmlobjects.gml.adapter.base.AbstractInlinePropertyAdapter;
@@ -123,13 +124,24 @@ class AdapterGenerator {
         QName element = element(boundClass.def());
         List<TypeSpec> specs = new ArrayList<>();
 
-        if (names.isGeneric(boundClass)) {
+        if (isHook2(boundClass)) {
+            // CityGML 2.0 hook elements are read into one object; without an element of its own, only the
+            // hook elements are written
+            TypeSpec.Builder hook = TypeSpec.classBuilder(names.adapter(boundClass))
+                    .addModifiers(Modifier.PUBLIC);
+            addBase(hook, base, modelClass);
+            addXMLElements(hook, properties);
+            hook.addMethod(createObject(modelClass));
+            addReadMethod(hook, "initializeObject", boundClass, modelClass, base, properties);
+            addWriteChildElements(hook, modelClass, base, properties);
+            specs.add(hook.build());
+        } else if (names.isGeneric(boundClass)) {
             TypeVariableName t = TypeVariableName.get("T", modelClass);
             TypeSpec.Builder generic = TypeSpec.classBuilder(names.genericAdapter(boundClass))
                     .addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT)
                     .addTypeVariable(t);
             addBase(generic, base, t);
-            addBuildChildObject(generic, boundClass, t, base, properties);
+            addReadMethod(generic, "buildChildObject", boundClass, t, base, properties);
             addWriteChildElements(generic, t, base, properties);
             specs.add(generic.build());
 
@@ -148,7 +160,7 @@ class AdapterGenerator {
             addBase(concrete, base, modelClass);
             addXMLElement(concrete, element);
             concrete.addMethod(createObject(modelClass));
-            addBuildChildObject(concrete, boundClass, modelClass, base, properties);
+            addReadMethod(concrete, "buildChildObject", boundClass, modelClass, base, properties);
             addCreateElement(concrete, modelClass, element);
             addWriteChildElements(concrete, modelClass, base, properties);
             specs.add(concrete.build());
@@ -170,7 +182,7 @@ class AdapterGenerator {
             return null;
         }
 
-        return resolver.resolve(coreClass)
+        return resolver.resolve(baseElement(boundClass.def()), coreClass)
                 .map(adapter -> adapter.kind() == AdapterResolver.Kind.GENERIC ?
                         new Base(BaseKind.GENERIC, ClassName.get(adapter.type())) :
                         new Base(BaseKind.COMPOSITE, ClassName.get(adapter.type())))
@@ -201,6 +213,18 @@ class AdapterGenerator {
         }
     }
 
+    private void addXMLElements(TypeSpec.Builder builder, List<Property> properties) {
+        AnnotationSpec.Builder elements = AnnotationSpec.builder(XMLElements.class);
+        for (Property property : properties) {
+            elements.addMember("value", "$L", AnnotationSpec.builder(XMLElement.class)
+                    .addMember("name", "$S", property.element().getLocalPart())
+                    .addMember("namespaceURI", namespace(property.element().getNamespaceURI()))
+                    .build());
+        }
+
+        builder.addAnnotation(elements.build());
+    }
+
     private MethodSpec createObject(ClassName modelClass) {
         return MethodSpec.methodBuilder("createObject")
                 .addAnnotation(Override.class)
@@ -228,16 +252,16 @@ class AdapterGenerator {
         }
     }
 
-    private void addBuildChildObject(TypeSpec.Builder builder, BoundClass boundClass, TypeName type, Base base,
-                                     List<Property> properties) {
+    private void addReadMethod(TypeSpec.Builder builder, String methodName, BoundClass boundClass, TypeName type,
+                               Base base, List<Property> properties) {
         if (properties.isEmpty()) {
             return;
         }
 
         String namespaceURI = properties.getFirst().element().getNamespaceURI();
         CodeBlock namespace = namespace(namespaceURI);
-        CodeBlock superCall = CodeBlock.of("super.buildChildObject(object, name, attributes, reader)");
-        MethodSpec.Builder method = MethodSpec.methodBuilder("buildChildObject")
+        CodeBlock superCall = CodeBlock.of("super.$N(object, name, attributes, reader)", methodName);
+        MethodSpec.Builder method = MethodSpec.methodBuilder(methodName)
                 .addAnnotation(Override.class)
                 .addModifiers(Modifier.PUBLIC)
                 .addParameter(type, "object")
@@ -507,7 +531,7 @@ class AdapterGenerator {
             return null;
         }
 
-        Optional<Class<?>> adapter = resolver.resolveConcrete(type);
+        Optional<Class<?>> adapter = resolver.resolveConcrete(propertyType(field.def()), type);
         if (adapter.isPresent()) {
             return new UsingAdapter(ClassName.get(adapter.get()));
         } else if (isDoubleList(type)) {
@@ -567,10 +591,34 @@ class AdapterGenerator {
                 CodeBlock.of("$S", namespaceURI);
     }
 
+    private boolean isHook2(BoundClass boundClass) {
+        return boundClass.def() instanceof HookType && element(boundClass.def()) == null;
+    }
+
+    private QName baseElement(TypeDef typeDef) {
+        for (TypeEncoding encoding : typeDef.encodings()) {
+            if (encoding instanceof TypeEncoding.Xml xml && xml.baseElement() != null) {
+                return xml.baseElement();
+            }
+        }
+
+        return null;
+    }
+
     private QName element(TypeDef typeDef) {
         for (TypeEncoding encoding : typeDef.encodings()) {
             if (encoding instanceof TypeEncoding.Xml xml && xml.element() != null) {
                 return xml.element();
+            }
+        }
+
+        return null;
+    }
+
+    private QName propertyType(PropertyDef property) {
+        for (PropertyEncoding encoding : property.encodings()) {
+            if (encoding instanceof PropertyEncoding.Xml xml && xml.type() != null) {
+                return xml.type();
             }
         }
 

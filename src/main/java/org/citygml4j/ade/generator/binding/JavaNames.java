@@ -15,7 +15,13 @@ public class JavaNames {
     private JavaNames() {
     }
 
+    // abstract CityGML 2.0 elements are named _X: the class is AbstractX, as for citygml4j's own classes
     public static String className(String name) {
+        if (name.startsWith("_") && name.length() > 1) {
+            String stripped = name.replaceFirst("^_+", "");
+            name = stripped.startsWith("Abstract") ? stripped : "Abstract" + capitalize(stripped);
+        }
+
         return capitalize(identifier(name));
     }
 
