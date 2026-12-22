@@ -438,6 +438,17 @@ Checked 2026-12-21 against the examples:
   visible to this check; only the XML comparison finds them, given data that contains them. `test_ade_objects_v3.gml` lacks `consistsOf`, `BuildingUndergroundPart`,
   `IndustrialBuilding(Part)`, `ElectricalAppliance`, `class`/`function`/`usage` and `address`, so a second dataset
   covering every ADE element is added.
+  Added 2026-12-22 as `test_ade_all_v3.gml` in the generator's test resources: all 11 concrete elements and all 16
+  properties of `testADE.xsd`, with `codeSpace` and `uom` attributes, repeated properties, two `xlink:href`
+  references (`equippedWith`, `consistsOf`), a part inside `BuildingUnderground`, an `IndustrialBuildingPart` inside
+  an `IndustrialBuilding`, and surfaces with and without `remark`. The test checks that the dataset's element set
+  equals the schema's. Results: the generated module writes the same document as the sample module; ADE element
+  counts, attributes and text are unchanged after the round trip, except that a `gml:AreaType` value is written
+  as a double (`1200.0`), so the dataset uses that form. The input, and the output written with the generated
+  module, are valid against the CityGML schemas plus `testADE.xsd` (`RoundTripRunner.validate`, using
+  `CityGMLContext.getDefaultSchemaHandler().getSchemas()`, which includes the loaded ADE's schema). With a
+  required `certificationId` removed, the validation reports one error. The parent check covers 32 children with
+  the generated module and 32 with the sample, all with the right parent.
 
 Expected differences from the sample:
 

@@ -13,12 +13,20 @@ import org.citygml4j.xml.CityGMLContext;
 import org.citygml4j.xml.module.citygml.CoreModule;
 import org.citygml4j.xml.reader.CityGMLReader;
 import org.citygml4j.xml.writer.CityGMLWriter;
+import org.xml.sax.ErrorHandler;
+import org.xml.sax.SAXParseException;
 import org.xmlobjects.model.Child;
+
+import javax.xml.XMLConstants;
+import javax.xml.transform.stream.StreamSource;
+import javax.xml.validation.SchemaFactory;
+import javax.xml.validation.Validator;
 
 import java.io.ByteArrayOutputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
+import java.io.StringReader;
 import java.nio.file.Path;
 import java.util.*;
 
@@ -47,6 +55,35 @@ public class RoundTripRunner {
         ParentCheck check = new ParentCheck(adePackage + ".");
         check.walk(read(context(adeClassName), input));
         return Map.of("checks", check.checks, "violations", List.copyOf(check.violations));
+    }
+
+    // returns the schema errors of the document, validated against the CityGML schemas and the ADE schema
+    public static List<String> validate(String adeClassName, String document) throws Exception {
+        CityGMLContext context = context(adeClassName);
+        Validator validator = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI)
+                .newSchema(context.getDefaultSchemaHandler().getSchemas())
+                .newValidator();
+
+        List<String> errors = new ArrayList<>();
+        validator.setErrorHandler(new ErrorHandler() {
+            @Override
+            public void warning(SAXParseException e) {
+                error(e);
+            }
+
+            @Override
+            public void error(SAXParseException e) {
+                errors.add("[" + e.getLineNumber() + ", " + e.getColumnNumber() + "] " + e.getMessage());
+            }
+
+            @Override
+            public void fatalError(SAXParseException e) {
+                error(e);
+            }
+        });
+
+        validator.validate(new StreamSource(new StringReader(document)));
+        return errors;
     }
 
     private static CityGMLContext context(String adeClassName) throws Exception {

@@ -25,7 +25,9 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -33,6 +35,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class RoundTripTest {
     private static final String BASE_PACKAGE = "generated.testade";
+    private static final String TEST_ADE_NAMESPACE = "http://www.citygml.org/ade/TestADE/2.0";
+    private static final String VALUES_NAMESPACE = "http://example.org/ade/values";
 
     private static Path testADESchema() {
         return samplesDir().resolve("src/main/resources/org/citygml4j/ade/testade/schemas/testADE.xsd");
@@ -40,6 +44,11 @@ class RoundTripTest {
 
     private static Path testADEDataset() {
         return samplesDir().resolve("input/datasets/test_ade_objects_v3.gml");
+    }
+
+    // uses every element of the TestADE schema
+    private static Path allElementsDataset() throws Exception {
+        return Path.of(RoundTripTest.class.getResource("test_ade_all_v3.gml").toURI());
     }
 
     private static Path samplesDir() {
@@ -60,12 +69,34 @@ class RoundTripTest {
     }
 
     @Test
+    void generatedTestADEWritesWhatTheSampleWritesForEveryElement(@TempDir Path tmp) throws Exception {
+        Path classes = GeneratedModule.generate(testADESchema(), "TestADE", BASE_PACKAGE, tmp).classes();
+        Path input = allElementsDataset();
+        Map<String, Integer> inputElements = adeElements(Files.readString(input), "test");
+        assertEquals(schemaElements(Files.readString(testADESchema())), inputElements.keySet());
+
+        String expected = roundTrip(null, "implementing_ades.TestADE", input);
+        String actual = roundTrip(classes, BASE_PACKAGE + ".TestADE", input);
+        assertEquals(expected, actual);
+        assertEquals(inputElements, adeElements(actual, "test"));
+        assertEquals(adeContent(Files.readString(input), TEST_ADE_NAMESPACE),
+                adeContent(actual, TEST_ADE_NAMESPACE), actual);
+        assertEquals(List.of(), validate(null, "implementing_ades.TestADE", Files.readString(input)));
+        assertEquals(List.of(), validate(classes, BASE_PACKAGE + ".TestADE", actual));
+
+        String invalid = actual.replace("<test:certificationId>ID_4711</test:certificationId>", "");
+        assertNotEquals(actual, invalid);
+        assertEquals(1, validate(classes, BASE_PACKAGE + ".TestADE", invalid).size());
+    }
+
+    @Test
     void generatedCodeReadsAndWritesEveryKindOfValue(@TempDir Path tmp) throws Exception {
         Path classes = GeneratedModule.generate(Path.of(getClass().getResource("values.xsd").toURI()), "Values",
                 BASE_PACKAGE, tmp).classes();
         Path input = Path.of(getClass().getResource("values.gml").toURI());
         String actual = roundTrip(classes, BASE_PACKAGE + ".Values", input);
-        assertEquals(adeContent(Files.readString(input)), adeContent(actual), actual);
+        assertEquals(adeContent(Files.readString(input), VALUES_NAMESPACE), adeContent(actual, VALUES_NAMESPACE),
+                actual);
     }
 
     @Test
@@ -80,6 +111,20 @@ class RoundTripTest {
         assertEquals(List.of(), sample.get("violations"));
         assertTrue((int) generated.get("checks") > 0);
         assertEquals(sample.get("checks"), generated.get("checks"));
+    }
+
+    @Test
+    void childrenOfEveryTestADEElementHaveTheirParents(@TempDir Path tmp) throws Exception {
+        Path classes = GeneratedModule.generate(testADESchema(), "TestADE", BASE_PACKAGE, tmp).classes();
+        Map<String, Object> generated = checkParents(classes, BASE_PACKAGE + ".TestADE", allElementsDataset(),
+                BASE_PACKAGE);
+        Map<String, Object> sample = checkParents(null, "implementing_ades.TestADE", allElementsDataset(),
+                "implementing_ades");
+
+        assertEquals(List.of(), generated.get("violations"));
+        assertEquals(List.of(), sample.get("violations"));
+        assertEquals(sample.get("checks"), generated.get("checks"));
+        assertTrue((int) generated.get("checks") > 0);
     }
 
     @Test
@@ -107,12 +152,12 @@ class RoundTripTest {
     }
 
     // the ADE elements in document order, with their attributes and text
-    private List<String> adeContent(String document) throws Exception {
+    private List<String> adeContent(String document, String namespace) throws Exception {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         factory.setNamespaceAware(true);
         Document dom = factory.newDocumentBuilder().parse(new InputSource(new StringReader(document)));
         List<String> content = new ArrayList<>();
-        NodeList elements = dom.getElementsByTagNameNS("http://example.org/ade/values", "*");
+        NodeList elements = dom.getElementsByTagNameNS(namespace, "*");
         for (int i = 0; i < elements.getLength(); i++) {
             org.w3c.dom.Element element = (org.w3c.dom.Element) elements.item(i);
             StringBuilder entry = new StringBuilder(element.getLocalName());
@@ -137,6 +182,20 @@ class RoundTripTest {
         return content;
     }
 
+    // the concrete elements declared by the schema, global and local
+    private Set<String> schemaElements(String schema) {
+        Set<String> elements = new TreeSet<>();
+        Matcher matcher = Pattern.compile("<element (abstract=\"true\" )?(maxOccurs=\"\\w+\" )?" +
+                "(minOccurs=\"\\d+\" )?name=\"(\\w+)\"").matcher(schema);
+        while (matcher.find()) {
+            if (matcher.group(1) == null) {
+                elements.add(matcher.group(4));
+            }
+        }
+
+        return elements;
+    }
+
     private Map<String, Integer> adeElements(String document, String prefix) {
         Map<String, Integer> elements = new TreeMap<>();
         Matcher matcher = Pattern.compile("<" + prefix + ":(\\w+)").matcher(document);
@@ -145,6 +204,11 @@ class RoundTripTest {
         }
 
         return elements;
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<String> validate(Path classes, String adeClassName, String document) throws Exception {
+        return (List<String>) run(classes, "validate", adeClassName, document);
     }
 
     private String roundTrip(Path classes, String adeClassName, Path input) throws Exception {
