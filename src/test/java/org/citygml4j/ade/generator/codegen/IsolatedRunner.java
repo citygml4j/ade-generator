@@ -8,6 +8,7 @@ package org.citygml4j.ade.generator.codegen;
 import java.io.File;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.net.URLConnection;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -18,15 +19,20 @@ import java.util.List;
 class IsolatedRunner implements AutoCloseable {
     private final URLClassLoader loader;
 
-    // classes: a folder or JAR file that replaces the samples, or null to use the samples
-    IsolatedRunner(Path classes) throws Exception {
+    static {
+        // a cached connection would keep the JAR file open
+        URLConnection.setDefaultUseCaches("jar", false);
+    }
+
+    // jar: the module that replaces the samples, or null to use the samples
+    IsolatedRunner(Path jar) throws Exception {
         List<URL> urls = new ArrayList<>();
-        if (classes != null) {
-            urls.add(classes.toUri().toURL());
+        if (jar != null) {
+            urls.add(jar.toUri().toURL());
         }
 
         for (String entry : System.getProperty("java.class.path").split(File.pathSeparator)) {
-            if (classes == null || !entry.contains("citygml4j-samples")) {
+            if (jar == null || !entry.contains("citygml4j-samples")) {
                 urls.add(Path.of(entry).toUri().toURL());
             }
         }

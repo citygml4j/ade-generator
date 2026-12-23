@@ -76,6 +76,6 @@ class ModelContractTest {
     }
 
     private URLClassLoader loader(GeneratedModule module) throws Exception {
-        return new URLClassLoader(new URL[]{module.classes().toUri().toURL()}, getClass().getClassLoader());
+        return new URLClassLoader(new URL[]{module.jar().toUri().toURL()}, getClass().getClassLoader());
     }
 }

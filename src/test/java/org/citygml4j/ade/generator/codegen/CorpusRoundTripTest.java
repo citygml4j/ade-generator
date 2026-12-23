@@ -133,7 +133,7 @@ class CorpusRoundTripTest {
     @MethodSource("ades")
     void generatedModuleKeepsTheContract(ADE ade) throws Exception {
         GeneratedModule module = module(ade);
-        try (URLClassLoader loader = new URLClassLoader(new URL[]{module.classes().toUri().toURL()},
+        try (URLClassLoader loader = new URLClassLoader(new URL[]{module.jar().toUri().toURL()},
                 getClass().getClassLoader())) {
             ModelContract contract = new ModelContract(module.binding(), loader);
             assertEquals(ade.withoutSubclass().stream()
@@ -328,7 +328,7 @@ class CorpusRoundTripTest {
     private Object run(GeneratedModule module, String method, String... arguments) throws Exception {
         IsolatedRunner runner = RUNNERS.get(module);
         if (runner == null) {
-            runner = new IsolatedRunner(module.classes());
+            runner = new IsolatedRunner(module.jar());
             RUNNERS.put(module, runner);
         }
 

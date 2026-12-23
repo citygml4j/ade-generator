@@ -17,23 +17,21 @@ import org.citygml4j.ade.generator.report.Report;
 import org.citygml4j.ade.generator.resolve.XMLObjectsSupertypeResolver;
 import org.citygml4j.ade.generator.xsd.XSDFrontEnd;
 
-import javax.tools.JavaCompiler;
-import javax.tools.StandardJavaFileManager;
-import javax.tools.ToolProvider;
-import java.io.StringWriter;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BinaryOperator;
+import java.util.jar.Attributes;
+import java.util.jar.Manifest;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
-// generates an ADE module from a schema and compiles it, together with its schema files
-record GeneratedModule(Binding binding, Path classes) {
+// generates an ADE module from a schema and compiles it into a JAR, together with its schema files; a JAR, since
+// opening every class file on its own is slow on Windows
+record GeneratedModule(Binding binding, Path jar) {
 
     static GeneratedModule generate(Path schema, String adeName, String basePackage, Path tmp) throws Exception {
         return generate(schema, adeName, basePackage, tmp, (name, source) -> source);
@@ -60,15 +58,18 @@ record GeneratedModule(Binding binding, Path classes) {
         files.addAll(xmlGenerator.generate(binding));
         assertFalse(report.hasErrors(), () -> report.getEntries().toString());
 
-        Path classes = tmp.resolve("classes");
-        compile(files, tmp.resolve("src"), classes, edit);
-        for (Map.Entry<String, Path> entry : xmlGenerator.schemaFiles(binding).entrySet()) {
-            Path target = classes.resolve(entry.getKey().substring(1));
-            Files.createDirectories(target.getParent());
-            Files.copy(entry.getValue(), target);
+        Map<String, String> sources = new LinkedHashMap<>();
+        for (JavaFile file : files) {
+            sources.put(SourceFormatter.path(file), edit.apply(file.typeSpec().name(), SourceFormatter.format(file)));
         }
 
-        return new GeneratedModule(binding, classes);
+        Map<String, Path> schemaFiles = new LinkedHashMap<>();
+        xmlGenerator.schemaFiles(binding).forEach((resource, path) -> schemaFiles.put(resource.substring(1), path));
+        Files.createDirectories(tmp);
+        Manifest manifest = new Manifest();
+        manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
+        Path jar = Files.write(tmp.resolve("module.jar"), new JarBuilder().build(sources, schemaFiles, manifest));
+        return new GeneratedModule(binding, jar);
     }
 
     static Binding bind(Path schema, String adeName, String basePackage) throws Exception {
@@ -82,28 +83,5 @@ record GeneratedModule(Binding binding, Path classes) {
                 .bind(model);
         assertFalse(report.hasErrors(), () -> report.getEntries().toString());
         return binding;
-    }
-
-    private static void compile(List<JavaFile> files, Path sourceDir, Path classes, BinaryOperator<String> edit)
-            throws Exception {
-        List<Path> sources = new ArrayList<>();
-        for (JavaFile file : files) {
-            Path path = SourceFormatter.write(file, sourceDir);
-            Files.writeString(path, edit.apply(file.typeSpec().name(), Files.readString(path)));
-            sources.add(path);
-        }
-
-        Files.createDirectories(classes);
-        JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
-        StringWriter output = new StringWriter();
-        try (StandardJavaFileManager fileManager = compiler.getStandardFileManager(null, null,
-                StandardCharsets.UTF_8)) {
-            // annotation processing writes the classindex entries that xml-objects finds the adapters by
-            boolean success = compiler.getTask(output, fileManager, null,
-                    List.of("-processor", JarBuilder.CLASS_INDEX_PROCESSOR, "-classpath", System.getProperty("java.class.path"),
-                            "-d", classes.toString()),
-                    null, fileManager.getJavaFileObjectsFromPaths(sources)).call();
-            assertTrue(success, output::toString);
-        }
     }
 }

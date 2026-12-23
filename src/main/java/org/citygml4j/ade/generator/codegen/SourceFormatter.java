@@ -7,10 +7,6 @@ package org.citygml4j.ade.generator.codegen;
 
 import com.palantir.javapoet.JavaFile;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -20,13 +16,6 @@ public class SourceFormatter {
     private static final int CONTINUATION_INDENT = 8;
 
     private SourceFormatter() {
-    }
-
-    public static Path write(JavaFile file, Path outputDir) throws IOException {
-        Path path = outputDir.resolve(path(file));
-        Files.createDirectories(path.getParent());
-        Files.writeString(path, format(file), StandardCharsets.UTF_8);
-        return path;
     }
 
     // the path of the source file relative to the source folder, with / as separator

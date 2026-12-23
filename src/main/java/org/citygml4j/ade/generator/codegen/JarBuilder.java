@@ -14,9 +14,12 @@ import org.xmlobjects.gml.model.GMLObject;
 import org.xmlobjects.xal.model.Address;
 
 import javax.tools.*;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
@@ -29,11 +32,10 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 import java.util.jar.Manifest;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 // compiles the generated sources with the compiler of the JDK and packs them with the schema files into a JAR
 public class JarBuilder {
-    static final String CLASS_INDEX_PROCESSOR = "org.atteo.classindex.processor.ClassIndexProcessor";
+    private static final String CLASS_INDEX_PROCESSOR = "org.atteo.classindex.processor.ClassIndexProcessor";
     // a constant time, so that the same input gives the same JAR
     private static final LocalDateTime ENTRY_TIME = LocalDateTime.of(1980, 2, 1, 0, 0);
     // one class of each library the generated code is compiled against
@@ -54,36 +56,29 @@ public class JarBuilder {
 
     public byte[] build(Map<String, String> sources, Map<String, Path> schemaFiles, Manifest manifest)
             throws IOException, CompilationException {
-        Path classes = Files.createTempDirectory("citygml4j-ade-generator");
-        try {
-            compile(sources, classes);
-
-            SortedMap<String, Path> entries = new TreeMap<>(schemaFiles);
-            try (Stream<Path> files = Files.walk(classes)) {
-                files.filter(Files::isRegularFile).forEach(file ->
-                        entries.put(classes.relativize(file).toString().replace('\\', '/'), file));
-            }
-
-            ByteArrayOutputStream jar = new ByteArrayOutputStream();
-            try (JarOutputStream output = new JarOutputStream(jar)) {
-                // the manifest must be the first entry
-                output.putNextEntry(entry("META-INF/MANIFEST.MF"));
-                manifest.write(output);
-                output.closeEntry();
-                for (Map.Entry<String, Path> entry : entries.entrySet()) {
-                    output.putNextEntry(entry(entry.getKey()));
-                    Files.copy(entry.getValue(), output);
-                    output.closeEntry();
-                }
-            }
-
-            return jar.toByteArray();
-        } finally {
-            delete(classes);
+        SortedMap<String, byte[]> entries = compile(sources);
+        for (Map.Entry<String, Path> entry : schemaFiles.entrySet()) {
+            entries.put(entry.getKey(), Files.readAllBytes(entry.getValue()));
         }
+
+        ByteArrayOutputStream jar = new ByteArrayOutputStream();
+        try (JarOutputStream output = new JarOutputStream(jar)) {
+            // the manifest must be the first entry
+            output.putNextEntry(entry("META-INF/MANIFEST.MF"));
+            manifest.write(output);
+            output.closeEntry();
+            for (Map.Entry<String, byte[]> entry : entries.entrySet()) {
+                output.putNextEntry(entry(entry.getKey()));
+                output.write(entry.getValue());
+                output.closeEntry();
+            }
+        }
+
+        return jar.toByteArray();
     }
 
-    private void compile(Map<String, String> sources, Path classes) throws IOException, CompilationException {
+    // returns the compiled classes and the index files by their path in the JAR
+    private SortedMap<String, byte[]> compile(Map<String, String> sources) throws IOException, CompilationException {
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
         List<JavaFileObject> files = new ArrayList<>();
         sources.forEach((path, source) -> files.add(new Source(path, source)));
@@ -91,12 +86,12 @@ public class JarBuilder {
         DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
         try (StandardJavaFileManager fileManager = compiler.getStandardFileManager(diagnostics, Locale.ENGLISH,
                 StandardCharsets.UTF_8)) {
-            fileManager.setLocationFromPaths(StandardLocation.CLASS_OUTPUT, List.of(classes));
             fileManager.setLocationFromPaths(StandardLocation.CLASS_PATH, libraries());
 
             // the processor writes the index files in META-INF/services that citygml4j finds the ADE and its
             // adapters by
-            boolean success = compiler.getTask(null, fileManager, diagnostics, List.of("--release", release(),
+            MemoryOutput output = new MemoryOutput(fileManager);
+            boolean success = compiler.getTask(null, output, diagnostics, List.of("--release", release(),
                     "-processor", CLASS_INDEX_PROCESSOR), null, files).call();
             if (!success) {
                 throw new CompilationException(diagnostics.getDiagnostics().stream()
@@ -105,6 +100,8 @@ public class JarBuilder {
                         .map(this::format)
                         .collect(Collectors.joining(" ")));
             }
+
+            return output.entries();
         }
     }
 
@@ -144,17 +141,6 @@ public class JarBuilder {
         return entry;
     }
 
-    private void delete(Path dir) throws IOException {
-        List<Path> paths;
-        try (Stream<Path> files = Files.walk(dir)) {
-            paths = files.sorted(Comparator.reverseOrder()).toList();
-        }
-
-        for (Path path : paths) {
-            Files.delete(path);
-        }
-    }
-
     private static class Source extends SimpleJavaFileObject {
         private final String path;
         private final String source;
@@ -173,6 +159,78 @@ public class JarBuilder {
         @Override
         public CharSequence getCharContent(boolean ignoreEncodingErrors) {
             return source;
+        }
+    }
+
+    // keeps the compiler output in memory
+    private static class MemoryOutput extends ForwardingJavaFileManager<StandardJavaFileManager> {
+        private final Map<String, OutputFile> files = new HashMap<>();
+
+        MemoryOutput(StandardJavaFileManager fileManager) {
+            super(fileManager);
+        }
+
+        SortedMap<String, byte[]> entries() {
+            SortedMap<String, byte[]> entries = new TreeMap<>();
+            files.forEach((path, file) -> entries.put(path, file.content.toByteArray()));
+            return entries;
+        }
+
+        @Override
+        public boolean hasLocation(Location location) {
+            return location == StandardLocation.CLASS_OUTPUT || super.hasLocation(location);
+        }
+
+        @Override
+        public JavaFileObject getJavaFileForOutput(Location location, String className, JavaFileObject.Kind kind,
+                                                   FileObject sibling) {
+            return output(className.replace('.', '/') + kind.extension, kind);
+        }
+
+        @Override
+        public FileObject getFileForOutput(Location location, String packageName, String relativeName,
+                                           FileObject sibling) {
+            return output(path(packageName, relativeName), JavaFileObject.Kind.OTHER);
+        }
+
+        @Override
+        public FileObject getFileForInput(Location location, String packageName, String relativeName)
+                throws IOException {
+            return location == StandardLocation.CLASS_OUTPUT ?
+                    files.get(path(packageName, relativeName)) :
+                    super.getFileForInput(location, packageName, relativeName);
+        }
+
+        private String path(String packageName, String relativeName) {
+            return packageName.isEmpty() ? relativeName : packageName.replace('.', '/') + "/" + relativeName;
+        }
+
+        private OutputFile output(String path, JavaFileObject.Kind kind) {
+            return files.computeIfAbsent(path, k -> new OutputFile(path, kind));
+        }
+    }
+
+    private static class OutputFile extends SimpleJavaFileObject {
+        private final ByteArrayOutputStream content = new ByteArrayOutputStream();
+
+        OutputFile(String path, Kind kind) {
+            super(URI.create("memory:///" + path), kind);
+        }
+
+        @Override
+        public OutputStream openOutputStream() {
+            content.reset();
+            return content;
+        }
+
+        @Override
+        public InputStream openInputStream() {
+            return new ByteArrayInputStream(content.toByteArray());
+        }
+
+        @Override
+        public CharSequence getCharContent(boolean ignoreEncodingErrors) {
+            return content.toString(StandardCharsets.UTF_8);
         }
     }
 }
