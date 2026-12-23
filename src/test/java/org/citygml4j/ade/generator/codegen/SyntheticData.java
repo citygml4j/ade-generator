@@ -13,6 +13,7 @@ import org.citygml4j.core.model.core.AbstractCityObjectProperty;
 import org.citygml4j.core.model.core.AbstractFeature;
 import org.citygml4j.core.model.core.AbstractFeatureProperty;
 import org.citygml4j.core.model.core.CityModel;
+import org.citygml4j.core.model.generics.GenericUnoccupiedSpace;
 import org.citygml4j.core.model.tunnel.Tunnel;
 import org.citygml4j.xml.CityGMLContext;
 import org.citygml4j.xml.reader.CityGMLReader;
@@ -141,6 +142,10 @@ class SyntheticData {
                     "</core:relativeGMLGeometry><core:referencePoint><gml:Point><gml:pos>1 2 3</gml:pos>" +
                     "</gml:Point></core:referencePoint></core:ImplicitGeometry></frn:lod1ImplicitRepresentation>" +
                     "</frn:CityFurniture>");
+
+    // core objects that only CityGML 3.0 has
+    private static final List<Class<? extends AbstractFeature>> CORE_OBJECTS_3 = List.of(
+            GenericUnoccupiedSpace.class);
 
     private static final List<Supplier<?>> GML_OBJECTS = List.of(
             () -> new Solid(new Shell(List.of(new SurfaceProperty(polygon())))),
@@ -538,6 +543,12 @@ class SyntheticData {
             Object[] read = readSnippet(snippet);
             if (raw.isInstance(read[1])) {
                 return read[1];
+            }
+        }
+
+        for (Class<? extends AbstractFeature> core : CORE_OBJECTS_3) {
+            if (raw.isAssignableFrom(core)) {
+                return core.getConstructor().newInstance();
             }
         }
 

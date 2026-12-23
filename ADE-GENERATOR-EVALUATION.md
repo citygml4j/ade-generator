@@ -1227,12 +1227,10 @@ on `master` (7c36693ad, `ADEPropertyTest`) and merged. All other adapters write 
 - **CityGML version:** each ADE of `CorpusRoundTripTest` has one.
 - **Synthetic dataset for CityGML 3.0:** the host of a hook is an instance of its `getTargetType()`; for abstract
   classes it is a building, bridge or tunnel.
-- All 128 generator tests pass.
 
 ### Result for i-UR 4.0
 
-i-UR 4.0 is not in the test corpus, because no licence is stated for it (open). It was checked with the implemented
-generator in a copy of the repository:
+i-UR 4.0 is part of the test corpus (user decision, no licence is stated for it):
 
 - It is generated without errors, with 2 warnings (the stubs), and compiles: 435 model classes and 446 adapters.
 - The 5 official samples and the synthetic dataset round-trip with the same ADE content. Input and output are valid,

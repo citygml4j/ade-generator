@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<core:CityModel xmlns:urf="https://www.geospatial.jp/iur/urf/4.0" xmlns:core="http://www.opengis.net/citygml/3.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:xlink="http://www.w3.org/1999/xlink" xsi:schemaLocation="https://www.geospatial.jp/iur/urf/4.0 iur/schemas/urf/4.0/urbanFunction.xsd http://www.opengis.net/citygml/3.0 http://schemas.opengis.net/citygml/3.0/core.xsd http://www.opengis.net/gml/3.2 http://schemas.opengis.net/gml/3.2.1/gml.xsd">
+	<gml:boundedBy>
+		<gml:Envelope srsName="http://www.opengis.net/def/crs/EPSG/0/6697" srsDimension="3">
+			<gml:lowerCorner>33.8 130.48 0</gml:lowerCorner>
+			<gml:upperCorner>33.9 130.56 0</gml:upperCorner>
+		</gml:Envelope>
+	</gml:boundedBy>
+	<core:cityObjectMember>
+		<urf:AdministrativeArea>
+				<core:lod0MultiSurface>
+				<gml:MultiSurface srsName="http://www.opengis.net/def/crs/EPSG/0/6697">
+					<gml:surfaceMember>
+						<gml:Polygon>
+							<gml:exterior>
+								<gml:LinearRing>
+									<gml:pos>33.84252833 130.4901808 0</gml:pos>
+									<gml:pos>33.84259361 130.4903153 0</gml:pos>
+									<gml:pos>33.84265861 130.4903806 0</gml:pos>
+									<gml:pos>33.84280722 130.4904194 0</gml:pos>
+									<gml:pos>33.84288305 130.4904022 0</gml:pos>
+									<gml:pos>33.84297722 130.4903369 0</gml:pos>
+									<gml:pos>33.843075 130.4901808 0</gml:pos>
+									<gml:pos>33.84347305 130.4894167 0</gml:pos>
+									<gml:pos>33.84351667 130.48923 0</gml:pos>
+									<gml:pos>33.84352749 130.4891214 0</gml:pos>
+									<gml:pos>33.84351667 130.4890128 0</gml:pos>
+									<gml:pos>33.84346944 130.4888522 0</gml:pos>
+									<gml:pos>33.84337556 130.4887481 0</gml:pos>
+									<gml:pos>33.84328861 130.4887178 0</gml:pos>
+									<gml:pos>33.84316916 130.4887264 0</gml:pos>
+									<gml:pos>33.84297 130.4887958 0</gml:pos>
+									<gml:pos>33.84280361 130.4889478 0</gml:pos>
+									<gml:pos>33.84268777 130.4891606 0</gml:pos>
+									<gml:pos>33.84263333 130.4894297 0</gml:pos>
+									<gml:pos>33.84258639 130.4895556 0</gml:pos>
+									<gml:pos>33.84253195 130.4897856 0</gml:pos>
+									<gml:pos>33.84251389 130.4900461 0</gml:pos>
+									<gml:pos>33.84252833 130.4901808 0</gml:pos>
+								</gml:LinearRing>
+							</gml:exterior>
+						</gml:Polygon>
+					</gml:surfaceMember>
+					<gml:surfaceMember>
+						<gml:Polygon>
+							<gml:exterior>
+								<gml:LinearRing>
+									<gml:pos>33.851877 130.4870541 0</gml:pos>
+									<gml:pos>33.85189303 130.4870513 0</gml:pos>
+									<gml:pos>33.85190825 130.4870474 0</gml:pos>
+									<gml:pos>33.85191711 130.4870324 0</gml:pos>
+									<gml:pos>33.85192383 130.4870214 0</gml:pos>
+									<gml:pos>33.85194641 130.4870113 0</gml:pos>
+									<gml:pos>33.85195089 130.4869995 0</gml:pos>
+									<gml:pos>33.85195908 130.4869979 0</gml:pos>
+									<gml:pos>33.85197205 130.4869974 0</gml:pos>
+									<gml:pos>33.85197636 130.4869901 0</gml:pos>
+									<gml:pos>33.85196489 130.4869847 0</gml:pos>
+									<gml:pos>33.85195497 130.4869862 0</gml:pos>
+									<gml:pos>33.8519322 130.4869944 0</gml:pos>
+									<gml:pos>33.85191858 130.4869937 0</gml:pos>
+									<gml:pos>33.85190097 130.4869915 0</gml:pos>
+									<gml:pos>33.85188605 130.4869974 0</gml:pos>
+									<gml:pos>33.85187216 130.4870016 0</gml:pos>
+									<gml:pos>33.85185147 130.4870095 0</gml:pos>
+									<gml:pos>33.85183213 130.4870209 0</gml:pos>
+									<gml:pos>33.85182264 130.4870282 0</gml:pos>
+									<gml:pos>33.85181992 130.4870303 0</gml:pos>
+									<gml:pos>33.85180725 130.4870389 0</gml:pos>
+									<gml:pos>33.851804 130.4870411 0</gml:pos>
+									<gml:pos>33.85179197 130.487052 0</gml:pos>
+									<gml:pos>33.85178589 130.4870635 0</gml:pos>
+									<gml:pos>33.85178467 130.4870783 0</gml:pos>
+									<gml:pos>33.85178922 130.4870908 0</gml:pos>
+									<gml:pos>33.85179967 130.4871053 0</gml:pos>
+									<gml:pos>33.85180575 130.4871139 0</gml:pos>
+									<gml:pos>33.85180928 130.4871177 0</gml:pos>
+									<gml:pos>33.85180869 130.4871285 0</gml:pos>
+									<gml:pos>33.85180447 130.4871371 0</gml:pos>
+									<gml:pos>33.85180313 130.4871619 0</gml:pos>
+									<gml:pos>33.85181083 130.4871692 0</gml:pos>
+									<gml:pos>33.85182475 130.4871759 0</gml:pos>
+									<gml:pos>33.85183539 130.4871784 0</gml:pos>
+									<gml:pos>33.85184747 130.4871748 0</gml:pos>
+									<gml:pos>33.85186097 130.4871685 0</gml:pos>
+									<gml:pos>33.85186847 130.4871552 0</gml:pos>
+									<gml:pos>33.85186797 130.4871394 0</gml:pos>
+									<gml:pos>33.85186641 130.4871315 0</gml:pos>
+									<gml:pos>33.85186528 130.4871178 0</gml:pos>
+									<gml:pos>33.851863 130.4870933 0</gml:pos>
+									<gml:pos>33.85186592 130.4870819 0</gml:pos>
+									<gml:pos>33.85186959 130.4870694 0</gml:pos>
+									<gml:pos>33.85186908 130.4870602 0</gml:pos>
+									<gml:pos>33.851877 130.4870541 0</gml:pos>
+								</gml:LinearRing>
+							</gml:exterior>
+						</gml:Polygon>
+					</gml:surfaceMember>
+					<gml:surfaceMember>
+						<gml:Polygon>
+							<gml:exterior>
+								<gml:LinearRing>
+									<gml:pos>33.85189449 130.4871222 0</gml:pos>
+									<gml:pos>33.85189995 130.4871329 0</gml:pos>
+									<gml:pos>33.85190972 130.4871427 0</gml:pos>
+									<gml:pos>33.85192516 130.487146 0</gml:pos>
+									<gml:pos>33.85193847 130.4871405 0</gml:pos>
+									<gml:pos>33.8519533 130.487126 0</gml:pos>
+									<gml:pos>33.851961 130.4871141 0</gml:pos>
+									<gml:pos>33.85196841 130.4870982 0</gml:pos>
+									<gml:pos>33.85198164 130.4870902 0</gml:pos>
+									<gml:pos>33.85199367 130.487078 0</gml:pos>
+									<gml:pos>33.85198697 130.487069 0</gml:pos>
+									<gml:pos>33.85196889 130.4870599 0</gml:pos>
+									<gml:pos>33.85195828 130.4870663 0</gml:pos>
+									<gml:pos>33.85194713 130.4870776 0</gml:pos>
+									<gml:pos>33.85193433 130.4870758 0</gml:pos>
+									<gml:pos>33.85192392 130.4870864 0</gml:pos>
+									<gml:pos>33.85190605 130.4870833 0</gml:pos>
+									<gml:pos>33.85189313 130.4870995 0</gml:pos>
+									<gml:pos>33.85189159 130.4871164 0</gml:pos>
+									<gml:pos>33.85189449 130.4871222 0</gml:pos>
+								</gml:LinearRing>
+							</gml:exterior>
+						</gml:Polygon>
+					</gml:surfaceMember>
+					<gml:surfaceMember>
+						<gml:Polygon>
+							<gml:exterior>
+								<gml:LinearRing>
+									<gml:pos>33.85193833 130.4869333 0</gml:pos>
+									<gml:pos>33.85194477 130.4869429 0</gml:pos>
+									<gml:pos>33.85194872 130.4869596 0</gml:pos>
+									<gml:pos>33.85196975 130.4869616 0</gml:pos>
+									<gml:pos>33.85198989 130.4869515 0</gml:pos>
+									<gml:pos>33.85200264 130.4869389 0</gml:pos>
+									<gml:pos>33.852008 130.4869254 0</gml:pos>
+									<gml:pos>33.85200072 130.4869109 0</gml:pos>
+									<gml:pos>33.85199259 130.4869034 0</gml:pos>
+									<gml:pos>33.85197283 130.4868991 0</gml:pos>
+									<gml:pos>33.85195283 130.4869049 0</gml:pos>
+									<gml:pos>33.85193508 130.4869062 0</gml:pos>
+									<gml:pos>33.85192767 130.4869043 0</gml:pos>
+									<gml:pos>33.85192536 130.4868937 0</gml:pos>
+									<gml:pos>33.85194311 130.4868851 0</gml:pos>
+									<gml:pos>33.85192847 130.486883 0</gml:pos>
+									<gml:pos>33.85191253 130.4868843 0</gml:pos>
+									<gml:pos>33.85190008 130.4868825 0</gml:pos>
+									<gml:pos>33.85188872 130.486882 0</gml:pos>
+									<gml:pos>33.85187592 130.4868817 0</gml:pos>
+									<gml:pos>33.85187116 130.4868708 0</gml:pos>
+									<gml:pos>33.85188256 130.4868554 0</gml:pos>
+									<gml:pos>33.85187958 130.4868511 0</gml:pos>
+									<gml:pos>33.85186794 130.4868492 0</gml:pos>
+									<gml:pos>33.85185228 130.4868565 0</gml:pos>
+									<gml:pos>33.85183825 130.4868649 0</gml:pos>
+									<gml:pos>33.85182186 130.4868735 0</gml:pos>
+									<gml:pos>33.85181922 130.4868845 0</gml:pos>
+									<gml:pos>33.85182241 130.4868929 0</gml:pos>
+									<gml:pos>33.85182703 130.4869002 0</gml:pos>
+									<gml:pos>33.85183444 130.4869039 0</gml:pos>
+									<gml:pos>33.85184672 130.4869073 0</gml:pos>
+									<gml:pos>33.85186303 130.4869078 0</gml:pos>
+									<gml:pos>33.85187856 130.4869079 0</gml:pos>
+									<gml:pos>33.85189739 130.486905 0</gml:pos>
+									<gml:pos>33.85190847 130.4869071 0</gml:pos>
+									<gml:pos>33.85191853 130.4869177 0</gml:pos>
+									<gml:pos>33.85193833 130.4869333 0</gml:pos>
+								</gml:LinearRing>
+							</gml:exterior>
+						</gml:Polygon>
+					</gml:surfaceMember>
+				</gml:MultiSurface>
+			</core:lod0MultiSurface>
+			<urf:prefecture codeSpace="https://www.geospatial.jp/iur/codelists/3.2/Common_localPublicAuthorities.xml">40</urf:prefecture>
+			<urf:city codeSpace="https://www.geospatial.jp/iur/codelists/3.2/Common_localPublicAuthorities.xml">40220</urf:city>
+			<urf:surveyYear>2017-01-01</urf:surveyYear>	
+		</urf:AdministrativeArea>
+	</core:cityObjectMember>
+</core:CityModel>

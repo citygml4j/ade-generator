@@ -1,6 +1,6 @@
 # Test corpus
 
-Schemas and datasets of existing CityGML 2.0 ADEs, copied unchanged unless noted. They keep the licence of their
+Schemas and datasets of existing ADEs, copied unchanged unless noted. They keep the licence of their
 origin.
 
 | Folder | Origin | Commit | Licence |
@@ -9,11 +9,13 @@ origin.
 | `energy` | https://github.com/tudelft3d/Energy_ADE (`xsd`, `test_data`; `datasets-fme` from `FME/input_citygml`) | ef8e25d | Apache License 2.0 |
 | `iur` | https://github.com/citygml4j/iur-ade-citygml4j (`resources/ade-xjc`) | 495817b | Apache License 2.0 |
 | `iur32` | https://www.geospatial.jp/iur/ (`schemas/*/3.2`; `datasets` from `sampledata/sampledata_3_2.zip`) | 2026-12-23 | no licence stated |
+| `iur40` | https://www.geospatial.jp/iur/ (`schemas/*/4.0`; `datasets` from `sampledata/sampledata_4_0.zip`) | 2026-12-23 | no licence stated |
 | `iur32/datasets-fixture` | https://github.com/kei-w/iur-ade-generator (`fixtures`) | 208ad68 | Apache License 2.0 |
 | `testade` | https://github.com/3dcitydb/extension-test-ade (`resources/datasets`) | 9844e65 | Apache License 2.0 |
 | `3cim` | https://github.com/3CIM/3CIM2.0 (`CityGML-3CIM.xsd`) | 053b255 | CC0 1.0 |
 
-`iur32/schema/iur-3.2.xsd` is written for the tests: it only imports the four i-UR 3.2 schemas.
+`iur32/schema/iur-3.2.xsd` and `iur40/schema/iur-4.0.xsd` are written for the tests: they only import the i-UR schemas
+of their version. i-UR 4.0 is a CityGML 3.0 ADE, the others are CityGML 2.0 ADEs.
 
 Change: `3cim/schema/CityGML-3CIM.xsd` lacks the import of the ShapeChange schema from shapechange.net, because the
 tests must not use the network. The schema only describes the tagged values in the annotations.

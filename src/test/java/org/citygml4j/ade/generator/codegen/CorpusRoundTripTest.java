@@ -84,12 +84,26 @@ class CorpusRoundTripTest {
     private static final ADE CONSTRUCTS = new ADE("Constructs", resource("constructs_v2.xsd"),
             "constructs_v2-config.json", List.of(resource("constructs_v2.gml")));
 
+    private static final ADE IUR_40 = new ADE("IUR40", CityGMLVersion.v3_0, corpus("iur40/schema/iur-4.0.xsd"),
+            "iur40-config.json", List.of(corpus("iur40/datasets")), List.of("RoomAttribute"),
+            Set.of("urf/4.0 AccessControlledSpace", "urf/4.0 DisasterPreventionBlockImprovementZonePlan",
+                    "urf/4.0 DistrictPlan", "urf/4.0 HistoricSceneryMaintenanceAndImprovementDistrictPlan",
+                    "urf/4.0 NumberOfHouseholds", "urf/4.0 RoadsideDistrictPlan", "urf/4.0 RuralDistrictPlan",
+                    "urf/4.0 Target", "urf/4.0 districtDevelopmentPlan", "urf/4.0 facilitiesAllocation",
+                    "urf/4.0 facilityAllocation", "urf/4.0 landUsePolicy", "urf/4.0 level", "urf/4.0 objectives",
+                    "urf/4.0 policy", "urf/4.0 promotionDistrict",
+                    "urf/4.0 specifiedZonalDisasterPreventionFacilitiesAllocation",
+                    "urf/4.0 zonalDisasterPreventionFacilities",
+                    "urf/4.0 zonalDisasterPreventionFacilitiesAllocation",
+                    "uro/4.0 IfcCoordinateReferenceSystemSelect", "uro/4.0 TrafficObjectUsecaseAttribute",
+                    "uro/4.0 minWidth"));
+
     // CityGML 3.0 hooks with subtypes, over two namespaces
     private static final ADE HOOKS = new ADE("Hooks", CityGMLVersion.v3_0, resource("hooks/hooks.xsd"), null,
             List.of(resource("hooks/hooks.gml")), List.of(), Set.of());
 
     static Stream<ADE> ades() {
-        return Stream.of(CONSTRUCTS, HOOKS, NOISE, ENERGY, IUR, IUR_32, CIM);
+        return Stream.of(CONSTRUCTS, HOOKS, NOISE, ENERGY, IUR, IUR_32, IUR_40, CIM);
     }
 
     static Stream<Arguments> datasets() throws Exception {
