@@ -50,6 +50,50 @@ class ADEGeneratorTest {
     }
 
     @Test
+    void statisticsMatchTheGeneratedFiles() throws Exception {
+        ADEGenerator.Output generated = new ADEGenerator(new GeneratorConfig(testADESchema(), null,
+                "org.example.testade", "TestADE", null)).generate();
+        ADEGenerator.Statistics statistics = generated.statistics();
+        assertEquals(1, statistics.namespaces());
+        assertTrue(statistics.objectTypes() > 0 && statistics.hooks() > 0 && statistics.properties() > 0);
+        assertEquals(count(generated, "/model/"), statistics.modelClasses());
+        assertEquals(count(generated, "/adapter/"), statistics.adapters());
+        assertEquals(count(generated, "/module/"), statistics.modules());
+        assertEquals(generated.schemaFiles().size(), statistics.schemaFiles());
+    }
+
+    private static int count(ADEGenerator.Output output, String folder) {
+        return (int) output.sources().keySet().stream().filter(path -> path.contains(folder)).count();
+    }
+
+    @Test
+    void warnsAboutExistingOutput(@TempDir Path output) throws Exception {
+        ADEGenerator generator = new ADEGenerator(new GeneratorConfig(testADESchema(), output,
+                "org.example.testade", "TestADE", null));
+        assertEquals(List.of(), problems(generator.run().report()));
+
+        // the same files again, also with other line endings, are no problem
+        Path model = output.resolve("java/org/example/testade/model");
+        Path edited = model.resolve("BuildingUnderground.java");
+        Files.writeString(edited, Files.readString(edited).replace("\n", "\r\n"));
+        assertEquals(List.of(), problems(generator.generate().report()));
+
+        Files.writeString(edited, Files.readString(edited) + "// edited");
+        Path old = Files.writeString(model.resolve("Old.java"), "class Old {}");
+        assertEquals(List.of(
+                new Report.Entry(Report.Level.WARNING, "output", "1 existing file(s) in the output directory differ " +
+                        "from the generated ones. Writing the module overwrites them."),
+                new Report.Entry(Report.Level.WARNING, "output", "1 existing Java file(s) in the generated packages " +
+                        "are not part of the generated module. They are kept; check whether they are left over from " +
+                        "an earlier run.")), problems(generator.generate().report()));
+        assertTrue(Files.readString(edited).endsWith("// edited"));
+
+        generator.run();
+        assertFalse(Files.readString(edited).endsWith("// edited"));
+        assertTrue(Files.exists(old));
+    }
+
+    @Test
     void generateReturnsNoFilesOnErrors(@TempDir Path dir) throws Exception {
         Path mapping = Files.writeString(dir.resolve("config.json"),
                 "{\"mapping\": {\"properties\": {\"test:NoSuchType/x\": {\"lod\": 1}}}}");

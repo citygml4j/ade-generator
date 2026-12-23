@@ -5,16 +5,31 @@ plugins {
 
 description = 'Generates citygml4j ADE modules from CityGML ADE XML Schemas'
 
+// the command line tool in the cli package needs these at runtime, but not the users of the published library:
+// runtimeClasspath is used for running and the distribution, but not published
+configurations {
+    cli {
+        canBeConsumed = false
+        canBeResolved = false
+    }
+    compileOnly.extendsFrom cli
+    runtimeClasspath.extendsFrom cli
+    testImplementation.extendsFrom cli
+}
+
 dependencies {
     implementation project(':citygml4j-xml')
     implementation 'com.palantir.javapoet:javapoet:0.24.0'
-    implementation 'info.picocli:picocli:4.7.7'
+    implementation 'org.slf4j:slf4j-api:2.0.20'
     implementation 'tools.jackson.core:jackson-databind:3.3.0'
+    cli 'info.picocli:picocli:4.7.7'
+    cli 'org.apache.logging.log4j:log4j-core:2.26.1'
+    cli 'org.apache.logging.log4j:log4j-slf4j2-impl:2.26.1'
     testImplementation project(':citygml4j-samples')
 }
 
 application {
-    mainClass = 'org.citygml4j.ade.generator.ADEGeneratorCommand'
+    mainClass = 'org.citygml4j.ade.generator.cli.Launcher'
 }
 
 // the public API for calling the generator from Java code; everything else is internal

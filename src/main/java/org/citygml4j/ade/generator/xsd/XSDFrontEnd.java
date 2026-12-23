@@ -101,6 +101,7 @@ public class XSDFrontEnd {
         schemaSet.getSchemas().stream()
                 .map(XSSchema::getTargetNamespace)
                 .filter(namespace -> !knownNamespaces.contains(namespace)
+                        && !header.targetNamespace().equals(namespace)
                         && !XMLConstants.W3C_XML_SCHEMA_NS_URI.equals(namespace)
                         && !XMLConstants.XML_NS_URI.equals(namespace))
                 .sorted()

@@ -40,7 +40,8 @@ public class Report {
      * @param level   the severity
      * @param subject the schema component the entry is about, such as {@code noise:FacilityType} for a type,
      *                {@code noise:FacilityType/height} for a property or a namespace URI; the same form is used
-     *                for the keys of the configuration file
+     *                for the keys of the configuration file. Entries that are not about the schema use
+     *                {@code ade.<setting>} for a setting of the ADE and {@code output} for the output directory
      * @param message the description of the problem or decision
      */
     public record Entry(Level level, String subject, String message) {
@@ -99,6 +100,16 @@ public class Report {
      */
     public List<Entry> getEntries() {
         return Collections.unmodifiableList(entries);
+    }
+
+    /**
+     * Returns the number of entries with the given level.
+     *
+     * @param level the severity
+     * @return the number of entries
+     */
+    public int count(Level level) {
+        return (int) entries.stream().filter(entry -> entry.level() == level).count();
     }
 
     /**

@@ -290,7 +290,8 @@ the optional JSON mapping file. Base package `org.citygml4j.ade.generator`:
 
 | Package | Content |
 |---|---|
-| (root) | `ADEGenerator` (the pipeline) and `ADEGeneratorCommand` (picocli CLI entry point) |
+| (root) | `ADEGenerator` (the pipeline) |
+| `cli` | command line tool: `Launcher`, `GenerateCommand` and logging, see "Command line and logging" |
 | `config` | generator configuration and mapping file |
 | `model` | intermediate model: records only, no XSOM, JavaPoet or XML types |
 | `xsd` | XSD front end: XSOM through `CityGMLSchemaHandler`, tagged values, value-type table |
@@ -1004,7 +1005,7 @@ and `Output`), `GeneratorConfig` and `Report`; everything else is internal.
 
 ## Configuration file
 
-Added after the Java API. The mapping file became the configuration file (`--config`, `GeneratorConfig.configFile`)
+Added after the Java API. The mapping file became the configuration file (`--config-file`, `GeneratorConfig.configFile`)
 with two objects:
 
 ```json
@@ -1059,6 +1060,33 @@ Before, it could only be changed through the prefix, which also goes into the wr
   already took the package from `BoundNamespace`.
 - **Tests:** `BinderTest` for the default, the override and the reports; the i-UR round trip generates `uro` into a
   package outside the base package.
+
+## Command line and logging
+
+Follows citydb-tool, so that both tools look and behave alike.
+
+```
+citygml4j-ade-generator generate --schema noise.xsd --output out --config-file noise-config.json
+```
+
+- **`cli` package:** `Launcher` has the main method, the options for all commands (`--log-level`, `--log-file`,
+  `--quiet`), the execution time, the final status and the exit code. `GenerateCommand` is the `generate`
+  subcommand; a subcommand leaves room for others, such as compiling `.ext.json` schemas. Plugins, the PID file and
+  log rotation of citydb-tool were left out.
+- **Logging:** the generator logs with SLF4J, and only `cli` configures Log4j, with the pattern of citydb-tool on
+  stderr. `info` shows what is read from where, the types found per namespace, the steps and a summary; `debug` adds
+  the Java class and the adapter of each type and every written file. `Report` stays the result for API users; its
+  new entries are logged after each step, notes as `info`.
+- **`--preview`** runs `generate()` and shows the summary without writing files.
+- **`--config-file`** replaced `--config`, the name in citydb-tool.
+- **Existing output:** warnings with the subject `output` tell how many existing files differ from the generated
+  ones and are overwritten, and how many other Java files the generated packages contain, for example after a type
+  was renamed. Differences in line endings do not count, and nothing is deleted. Packages that a run no longer
+  generates are not checked.
+- **`ADEGenerator.Statistics`** in `Result` and `Output` has the figures of the summary.
+- **Dependencies:** the published library must not force Log4j on its users. picocli and Log4j are in the Gradle
+  configuration `cli`, which `compileOnly` and `runtimeClasspath` extend: they are used for compiling, running and
+  the distribution, but are not in the published metadata. The library itself only adds `slf4j-api`.
 
 ## One model for both versions
 

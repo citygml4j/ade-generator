@@ -11,6 +11,8 @@ import org.citygml4j.ade.generator.model.*;
 import org.citygml4j.ade.generator.report.Report;
 import org.citygml4j.ade.generator.resolve.AdapterResolver;
 import org.citygml4j.ade.generator.xsd.ValueTypes;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.xmlobjects.annotation.XMLElement;
 import org.xmlobjects.annotation.XMLElements;
 import org.xmlobjects.builder.ObjectBuildException;
@@ -58,6 +60,8 @@ class AdapterGenerator {
         COMPOSITE,
         INTERFACES
     }
+
+    private final Logger logger = LoggerFactory.getLogger(AdapterGenerator.class);
 
     private record Base(BaseKind kind, ClassName adapter) {
         boolean hasSuper() {
@@ -132,6 +136,9 @@ class AdapterGenerator {
         if (base == null) {
             return List.of();
         }
+
+        logger.debug("{}: the adapter uses {}.", subject(boundClass.def()), base.adapter() != null ?
+                base.adapter().canonicalName() : "no other adapter");
 
         List<Property> properties = properties(boundClass);
         ClassName modelClass = boundClass.className();
