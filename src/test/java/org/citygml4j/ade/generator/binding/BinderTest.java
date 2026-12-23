@@ -42,9 +42,9 @@ class BinderTest {
     }
 
     static Path testADESchema() {
-        String samplesDir = System.getProperty("citygml4j.samples.dir");
-        assertNotNull(samplesDir, "System property citygml4j.samples.dir is not set.");
-        return Path.of(samplesDir, "src/main/resources/org/citygml4j/ade/testade/schemas/testADE.xsd");
+        String testADEDir = System.getProperty("testade.dir");
+        assertNotNull(testADEDir, "System property testade.dir is not set.");
+        return Path.of(testADEDir, "resources/org/citygml4j/ade/testade/schemas/testADE.xsd");
     }
 
     private static Binding bind(Mapping mapping, Report report) {

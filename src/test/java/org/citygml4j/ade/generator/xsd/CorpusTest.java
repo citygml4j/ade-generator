@@ -21,8 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class CorpusTest {
     static Stream<Arguments> corpus() throws Exception {
         return Stream.of(
-                Arguments.of("TestADE 3.0", Path.of(System.getProperty("citygml4j.samples.dir"),
-                        "src/main/resources/org/citygml4j/ade/testade/schemas/testADE.xsd"), 1, List.of()),
+                Arguments.of("TestADE 3.0", Path.of(System.getProperty("testade.dir"),
+                        "resources/org/citygml4j/ade/testade/schemas/testADE.xsd"), 1, List.of()),
                 Arguments.of("TestADE 2.0",
                         resource("corpus/testade/schema/CityGML-TestADE.xsd"), 1,
                         List.of()),

@@ -20,8 +20,8 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LauncherTest {
-    private static final Path TESTADE = Path.of(System.getProperty("citygml4j.samples.dir"))
-            .resolve("src/main/resources/org/citygml4j/ade/testade/schemas/testADE.xsd");
+    private static final Path TESTADE = Path.of(System.getProperty("testade.dir"))
+            .resolve("resources/org/citygml4j/ade/testade/schemas/testADE.xsd");
 
     @TempDir
     Path dir;

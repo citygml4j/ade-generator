@@ -27,22 +27,22 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ModelGeneratorTest {
 
-    private static Path samplesDir() {
-        String samplesDir = System.getProperty("citygml4j.samples.dir");
-        assertNotNull(samplesDir, "System property citygml4j.samples.dir is not set.");
-        return Path.of(samplesDir);
+    private static Path testADEDir() {
+        String testADEDir = System.getProperty("testade.dir");
+        assertNotNull(testADEDir, "System property testade.dir is not set.");
+        return Path.of(testADEDir);
     }
 
     @Test
     void generatesTestADEModelLikeTheSample() throws Exception {
         Report report = new Report();
-        ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report).read(samplesDir()
-                .resolve("src/main/resources/org/citygml4j/ade/testade/schemas/testADE.xsd"), "TestADE");
+        ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report).read(testADEDir()
+                .resolve("resources/org/citygml4j/ade/testade/schemas/testADE.xsd"), "TestADE");
         Binding binding = new Binder("implementing_ades", ConfigFile.read(Path.of(getClass()
                 .getResource("/org/citygml4j/ade/generator/schemas/testADE-config.json").toURI())).mapping(), getClass().getClassLoader(), report).bind(model);
         assertFalse(report.hasErrors(), () -> report.getEntries().toString());
 
-        Path sampleDir = samplesDir().resolve("src/main/java/implementing_ades/model");
+        Path sampleDir = testADEDir().resolve("java/implementing_ades/model");
         Map<String, String> differences = new TreeMap<>();
         Map<String, String> samples = new TreeMap<>();
         Set<String> generated = new TreeSet<>();

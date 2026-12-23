@@ -37,7 +37,7 @@ import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RoundTripTest {
-    // the runners by JAR file; null for the samples
+    // the runners by JAR file; null for the hand-written TestADE
     private static final Map<Path, IsolatedRunner> RUNNERS = new HashMap<>();
     private static final Map<String, Path> JARS = new HashMap<>();
     private static final String BASE_PACKAGE = "generated.testade";
@@ -49,11 +49,11 @@ class RoundTripTest {
     static Path modules;
 
     private static Path testADESchema() {
-        return samplesDir().resolve("src/main/resources/org/citygml4j/ade/testade/schemas/testADE.xsd");
+        return testADEDir().resolve("resources/org/citygml4j/ade/testade/schemas/testADE.xsd");
     }
 
-    private static Path testADEDataset() {
-        return samplesDir().resolve("input/datasets/test_ade_objects_v3.gml");
+    private static Path testADEDataset() throws Exception {
+        return resource("schemas/test_ade_objects_v3.gml");
     }
 
     // uses every element of the TestADE schema
@@ -90,10 +90,10 @@ class RoundTripTest {
         return Path.of(RoundTripTest.class.getResource("/org/citygml4j/ade/generator/" + name).toURI());
     }
 
-    private static Path samplesDir() {
-        String samplesDir = System.getProperty("citygml4j.samples.dir");
-        assertNotNull(samplesDir, "System property citygml4j.samples.dir is not set.");
-        return Path.of(samplesDir);
+    private static Path testADEDir() {
+        String testADEDir = System.getProperty("testade.dir");
+        assertNotNull(testADEDir, "System property testade.dir is not set.");
+        return Path.of(testADEDir);
     }
 
     @Test

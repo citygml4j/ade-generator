@@ -20,9 +20,9 @@ class ModelContractTest {
     private static final String BASE_PACKAGE = "generated.contract";
 
     private static Path testADESchema() {
-        String samplesDir = System.getProperty("citygml4j.samples.dir");
-        assertNotNull(samplesDir, "System property citygml4j.samples.dir is not set.");
-        return Path.of(samplesDir).resolve("src/main/resources/org/citygml4j/ade/testade/schemas/testADE.xsd");
+        String testADEDir = System.getProperty("testade.dir");
+        assertNotNull(testADEDir, "System property testade.dir is not set.");
+        return Path.of(testADEDir).resolve("resources/org/citygml4j/ade/testade/schemas/testADE.xsd");
     }
 
     @Test

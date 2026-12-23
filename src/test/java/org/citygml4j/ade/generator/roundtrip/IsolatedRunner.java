@@ -24,7 +24,7 @@ class IsolatedRunner implements AutoCloseable {
         URLConnection.setDefaultUseCaches("jar", false);
     }
 
-    // jar: the module that replaces the samples, or null to use the samples
+    // jar: the module that replaces the hand-written TestADE, or null to use the hand-written one
     IsolatedRunner(Path jar) throws Exception {
         List<URL> urls = new ArrayList<>();
         if (jar != null) {
@@ -32,7 +32,7 @@ class IsolatedRunner implements AutoCloseable {
         }
 
         for (String entry : System.getProperty("java.class.path").split(File.pathSeparator)) {
-            if (jar == null || !entry.contains("citygml4j-samples")) {
+            if (jar == null || !Path.of(entry).endsWith("testADE")) {
                 urls.add(Path.of(entry).toUri().toURL());
             }
         }

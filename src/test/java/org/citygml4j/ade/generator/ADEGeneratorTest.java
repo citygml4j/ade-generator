@@ -21,8 +21,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class ADEGeneratorTest {
 
     private static Path testADESchema() {
-        return Path.of(System.getProperty("citygml4j.samples.dir"))
-                .resolve("src/main/resources/org/citygml4j/ade/testade/schemas/testADE.xsd");
+        return Path.of(System.getProperty("testade.dir"))
+                .resolve("resources/org/citygml4j/ade/testade/schemas/testADE.xsd");
     }
 
     @Test

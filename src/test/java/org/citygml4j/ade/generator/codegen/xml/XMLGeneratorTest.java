@@ -25,23 +25,23 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class XMLGeneratorTest {
 
-    private static Path samplesDir() {
-        String samplesDir = System.getProperty("citygml4j.samples.dir");
-        assertNotNull(samplesDir, "System property citygml4j.samples.dir is not set.");
-        return Path.of(samplesDir);
+    private static Path testADEDir() {
+        String testADEDir = System.getProperty("testade.dir");
+        assertNotNull(testADEDir, "System property testade.dir is not set.");
+        return Path.of(testADEDir);
     }
 
     @Test
     void generatesTestADEAdaptersLikeTheSample() throws Exception {
         Report report = new Report();
-        ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report).read(samplesDir()
-                .resolve("src/main/resources/org/citygml4j/ade/testade/schemas/testADE.xsd"), "TestADE");
+        ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report).read(testADEDir()
+                .resolve("resources/org/citygml4j/ade/testade/schemas/testADE.xsd"), "TestADE");
         Binding binding = new Binder("implementing_ades", Mapping.empty(), getClass().getClassLoader(), report)
                 .bind(model);
         Map<String, String> differences = new TreeMap<>();
         Map<String, String> samples = new TreeMap<>();
         Set<String> generated = new TreeSet<>();
-        Path sampleDir = samplesDir().resolve("src/main/java");
+        Path sampleDir = testADEDir().resolve("java");
         for (JavaFile file : new XMLGenerator("implementing_ades", getClass().getClassLoader(), report)
                 .generate(binding)) {
             String name = file.packageName().replace('.', '/') + "/" + file.typeSpec().name() + ".java";

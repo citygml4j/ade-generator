@@ -1,9 +1,38 @@
 plugins {
+    id 'java-library'
     id 'application'
     id 'maven-publish'
+    id 'signing'
+    id 'io.github.gradle-nexus.publish-plugin' version '2.0.0'
 }
 
+group = 'org.citygml4j'
+version = '1.0.0-SNAPSHOT'
 description = 'Generates citygml4j ADE modules from CityGML ADE XML Schemas'
+
+ext {
+    citygml4jVersion = '4.0.2-SNAPSHOT'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+    withJavadocJar()
+    withSourcesJar()
+}
+
+repositories {
+    maven {
+        url = 'https://central.sonatype.com/repository/maven-snapshots/'
+    }
+    mavenCentral()
+}
+
+// the hand-written TestADE module of the citygml4j samples, which the tests compare the generated code with
+sourceSets {
+    testADE
+}
 
 // the command line tool in the cli package needs these at runtime, but not the users of the published library:
 // runtimeClasspath is used for running and the distribution, but not published
@@ -18,14 +47,19 @@ configurations {
 }
 
 dependencies {
-    implementation project(':citygml4j-xml')
+    implementation "org.citygml4j:citygml4j-xml:$citygml4jVersion"
     implementation 'com.palantir.javapoet:javapoet:0.24.0'
     implementation 'org.slf4j:slf4j-api:2.0.20'
     implementation 'tools.jackson.core:jackson-databind:3.3.0'
     cli 'info.picocli:picocli:4.7.7'
     cli 'org.apache.logging.log4j:log4j-core:2.26.1'
     cli 'org.apache.logging.log4j:log4j-slf4j2-impl:2.26.1'
-    testImplementation project(':citygml4j-samples')
+    testADEImplementation "org.citygml4j:citygml4j-xml:$citygml4jVersion"
+    testADEAnnotationProcessor "org.citygml4j:citygml4j-xml:$citygml4jVersion"
+    testImplementation sourceSets.testADE.output
+    testImplementation platform('org.junit:junit-bom:5.13.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 application {
@@ -37,19 +71,31 @@ tasks.named('javadoc') {
     include 'org/citygml4j/ade/generator/ADEGenerator.java'
     include 'org/citygml4j/ade/generator/config/GeneratorConfig.java'
     include 'org/citygml4j/ade/generator/report/Report.java'
+    options {
+        title = "$project.name $project.version"
+        header = title
+        addStringOption('Xdoclint:none', '-quiet')
+    }
 }
 
 tasks.named('jar') {
-    manifest.attributes('Automatic-Module-Name': 'org.citygml4j.ade.generator')
+    manifest.attributes(
+            'Implementation-Title': project.name,
+            'Implementation-Version': project.version,
+            'Automatic-Module-Name': 'org.citygml4j.ade.generator'
+    )
+    into('META-INF') {
+        from 'LICENSE'
+    }
 }
 
-// the samples write their resources to their classes folder, which the test compile classpath contains
-tasks.named('compileTestJava') {
-    dependsOn ':citygml4j-samples:processResources'
+distributions.main.contents {
+    from 'LICENSE'
 }
 
 tasks.named('test') {
-    systemProperty 'citygml4j.samples.dir', project(':citygml4j-samples').projectDir.absolutePath
+    useJUnitPlatform()
+    systemProperty 'testade.dir', file('src/testADE').absolutePath
     // registers NetworkGuard for all tests
     systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
     // only tests marked with @Execution(CONCURRENT) run in parallel threads
@@ -59,4 +105,51 @@ tasks.named('test') {
             Math.max(1, Math.min(4, Runtime.runtime.availableProcessors().intdiv(4)))
     maxHeapSize = '1g'
     maxParallelForks = Math.max(1, Math.min(3, Runtime.runtime.availableProcessors().intdiv(2)))
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            from components.java
+            pom {
+                name = project.name
+                description = project.description
+                url = 'https://github.com/citygml4j/ade-generator'
+                licenses {
+                    license {
+                        name = 'The Apache License, Version 2.0'
+                        url = 'https://www.apache.org/licenses/LICENSE-2.0.txt'
+                        distribution = 'repo'
+                    }
+                }
+                developers {
+                    developer {
+                        id = 'clausnagel'
+                        name = 'Claus Nagel'
+                        email = 'claus.nagel@gmail.com'
+                        roles = ['architect', 'developer']
+                        timezone = '+1'
+                    }
+                }
+                scm {
+                    url = 'https://github.com/citygml4j/ade-generator'
+                    connection = 'scm:git:https://github.com/citygml4j/ade-generator.git'
+                }
+            }
+        }
+    }
+}
+
+signing {
+    required = { !project.hasProperty('skip.signing') }
+    sign publishing.publications.mavenJava
+}
+
+nexusPublishing {
+    repositories {
+        sonatype {
+            nexusUrl.set(uri('https://ossrh-staging-api.central.sonatype.com/service/local/'))
+            snapshotRepositoryUrl.set(uri('https://central.sonatype.com/repository/maven-snapshots/'))
+        }
+    }
 }
