@@ -1,7 +1,7 @@
 # Test corpus
 
 Schemas and datasets of existing ADEs, copied unchanged unless noted. They keep the licence of their
-origin.
+origin. The `config.json` files are written for the tests.
 
 | Folder | Origin | Commit | Licence |
 |---|---|---|---|
@@ -11,7 +11,7 @@ origin.
 | `iur32` | https://www.geospatial.jp/iur/ (`schemas/*/3.2`; `datasets` from `sampledata/sampledata_3_2.zip`) | 2026-12-23 | no licence stated |
 | `iur40` | https://www.geospatial.jp/iur/ (`schemas/*/4.0`; `datasets` from `sampledata/sampledata_4_0.zip`) | 2026-12-23 | no licence stated |
 | `iur32/datasets-fixture` | https://github.com/kei-w/iur-ade-generator (`fixtures`) | 208ad68 | Apache License 2.0 |
-| `testade` | https://github.com/3dcitydb/extension-test-ade (`resources/datasets`) | 9844e65 | Apache License 2.0 |
+| `testade` | https://github.com/3dcitydb/extension-test-ade (`resources/schema`, `resources/datasets`) | 9844e65 | Apache License 2.0 |
 | `utility` | https://github.com/tum-gis/citygml3-utility-network-ade (`XSD`) | 602fa5f | Apache License 2.0 |
 | `utility20` | https://github.com/TatjanaKutzner/CityGML-UtilityNetwork-ADE (`XSD`) | b8179f2 | Apache License 2.0 |
 | `utility20/datasets` | https://github.com/vp717/CityGML-UtilityNetwork-ADE-Nanaimo-Water-Network-Sample (`data_out`), changed, see below | dd5f582 | source data: Open Government Licence – Nanaimo |

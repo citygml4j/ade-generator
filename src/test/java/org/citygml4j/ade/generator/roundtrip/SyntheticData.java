@@ -3,7 +3,7 @@
  * Copyright Claus Nagel <claus.nagel@gmail.com>
  */
 
-package org.citygml4j.ade.generator.codegen;
+package org.citygml4j.ade.generator.roundtrip;
 
 import org.citygml4j.core.model.ade.ADEProperty;
 import org.citygml4j.core.model.bridge.Bridge;

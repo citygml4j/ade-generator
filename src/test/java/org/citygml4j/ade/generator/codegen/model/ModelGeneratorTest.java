@@ -39,7 +39,7 @@ class ModelGeneratorTest {
         ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report).read(samplesDir()
                 .resolve("src/main/resources/org/citygml4j/ade/testade/schemas/testADE.xsd"), "TestADE");
         Binding binding = new Binder("implementing_ades", ConfigFile.read(Path.of(getClass()
-                .getResource("/org/citygml4j/ade/generator/codegen/testADE-config.json").toURI())).mapping(), getClass().getClassLoader(), report).bind(model);
+                .getResource("/org/citygml4j/ade/generator/schemas/testADE-config.json").toURI())).mapping(), getClass().getClassLoader(), report).bind(model);
         assertFalse(report.hasErrors(), () -> report.getEntries().toString());
 
         Path sampleDir = samplesDir().resolve("src/main/java/implementing_ades/model");
@@ -131,7 +131,7 @@ class ModelGeneratorTest {
     void choiceGroupNameComesFromTheMappingFile() throws Exception {
         Report report = new Report();
         ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report).read(Path.of(getClass()
-                .getResource("/org/citygml4j/ade/generator/codegen/values.xsd").toURI()), "Values");
+                .getResource("/org/citygml4j/ade/generator/schemas/values.xsd").toURI()), "Values");
         Binding binding = new Binder("org.example", new Mapping(Map.of(), Map.of("val:ValuesType/stringValue",
                 new Mapping.PropertyMapping(null, null, null, "content"))), getClass().getClassLoader(), report)
                 .bind(model);
@@ -190,7 +190,7 @@ class ModelGeneratorTest {
     void generatesReferenceClasses() throws Exception {
         Report report = new Report();
         ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report).read(
-                Path.of(getClass().getResource("/org/citygml4j/ade/generator/xsd/references.xsd").toURI()),
+                Path.of(getClass().getResource("/org/citygml4j/ade/generator/schemas/references.xsd").toURI()),
                 "References");
         Report bindingReport = new Report();
         Binding binding = new Binder("org.example", Mapping.empty(), getClass().getClassLoader(), bindingReport)

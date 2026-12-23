@@ -672,7 +672,7 @@ Round trip (`RoundTripTest`): the generated model and XML code are compiled with
 processing, because xml-objects finds adapters through the classindex index) and loaded in a class loader without
 the samples, each run in a class loader of its own. Reading and writing `test_ade_objects_v3.gml` gives output
 identical to the hand-written sample module, and every `test:` element of the input is written again. A second
-schema, `codegen/values.xsd`, covers every value kind, references, a type without element, a choice, a generic
+schema, `schemas/values.xsd`, covers every value kind, references, a type without element, a choice, a generic
 adapter implementing the interfaces, a fall-through `switch` and a generic adapter on `CompositeObjectAdapter`; its
 dataset round-trips element by element, attributes and text included. `gYear` loses a `Z` offset on writing
 (`TextContent.ofGYear` writes no offset by default), so the dataset uses a value without offset.
@@ -926,7 +926,7 @@ Implemented 2026-12-22. Found while implementing, beyond the rules above:
 - **Order of 2.0 hook elements:** hook elements may come in any order, and a generated hook class writes them in
   schema order. The Energy datasets differ only in this order, so the dataset comparison uses multisets of
   elements.
-- **A test schema with the corpus constructs:** `codegen/constructs_v2.xsd` (with mapping file and dataset) has
+- **A test schema with the corpus constructs:** `schemas/constructs_v2.xsd` (with mapping file and dataset) has
   no prefix, a `_CityObject` hook on an ADE feature, `gml:UnitOfMeasureType`, `anyType` with mixed content, hooks
   on the bridge and tunnel boundary surfaces and a list-valued hook. It runs with the corpus tests and needs no
   local corpus. Without the return form, its dataset and 12 of the Energy datasets fail.
@@ -994,7 +994,7 @@ Implemented 2026-12-22 in `Binder` (`boundaries`, `groupNames`), `BoundClass` (`
 
 - **Sample:** `implementing_ades.model.AbstractBuildingUnderground` had the same `return false`. It now accepts
   `AbstractConstructionSurface`, `ClosureSurface`, `GenericThematicSurface` and `ADEObject`, as the core
-  `AbstractConstruction` does. The generator reproduces it with `codegen/testADE-mapping.json`, which the sample
+  `AbstractConstruction` does. The generator reproduces it with `schemas/testADE-config.json`, which the sample
   comparison, `BinderTest` and the TestADE round trips use.
 - **Dataset:** `test_ade_all_v3.gml` gives `BuildingUnderground` a `con:WallSurface` boundary. Without the
   `boundaries` entry, the round trip drops it and `generatedTestADEWritesWhatTheSampleWritesForEveryElement` fails.
@@ -1052,7 +1052,7 @@ with two objects:
   the same inputs, which the file in the repository records. Schema and output directory stay command-line only, so
   that no path in the file needs a base.
 - The old mapping file format is dropped without transition (nothing was released). The test mapping files are now
-  `*-config.json` with a `mapping` object.
+  `config.json` or `*-config.json` with a `mapping` object.
 
 ### Package per namespace
 
@@ -1226,7 +1226,7 @@ on `master` (7c36693ad, `ADEPropertyTest`) and merged. All other adapters write 
 
 ### Tests
 
-- **Hooks schema:** `codegen/hooks/hooks.xsd` and `base.xsd`, with a dataset, have abstract and concrete hooks with
+- **Hooks schema:** `schemas/hooks/hooks.xsd` and `base.xsd`, with a dataset, have abstract and concrete hooks with
   subtypes, hooks that extend one of another namespace, a hook that is abstract only by its element, properties that
   hold hooks, and a hook on `BuildingInstallation`. They run through the same tests as the corpus (model contract,
   dataset, synthetic dataset), and `XSDFrontEndTest` checks the supertypes.

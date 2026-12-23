@@ -53,7 +53,7 @@ class BinderTest {
 
     static Mapping testADEMapping() throws Exception {
         return ConfigFile.read(Path.of(BinderTest.class.getResource(
-                "/org/citygml4j/ade/generator/codegen/testADE-config.json").toURI())).mapping();
+                "/org/citygml4j/ade/generator/schemas/testADE-config.json").toURI())).mapping();
     }
 
     @Test
@@ -342,7 +342,7 @@ class BinderTest {
     private static ADEModel constructs() throws Exception {
         Report report = new Report();
         ADEModel constructs = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report).read(
-                Path.of(BinderTest.class.getResource("/org/citygml4j/ade/generator/codegen/constructs_v2.xsd")
+                Path.of(BinderTest.class.getResource("/org/citygml4j/ade/generator/schemas/constructs_v2.xsd")
                         .toURI()), "Constructs");
         assertFalse(report.hasErrors(), () -> report.getEntries().toString());
         return constructs;
@@ -474,7 +474,7 @@ class BinderTest {
             throws Exception {
         Report frontEnd = new Report();
         ADEModel values = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), frontEnd).read(Path.of(
-                BinderTest.class.getResource("/org/citygml4j/ade/generator/codegen/values.xsd").toURI()), "Values");
+                BinderTest.class.getResource("/org/citygml4j/ade/generator/schemas/values.xsd").toURI()), "Values");
         assertFalse(frontEnd.hasErrors(), () -> frontEnd.getEntries().toString());
         return new Binder("org.example", new Mapping(Map.of(), properties), BinderTest.class.getClassLoader(),
                 report).bind(values);

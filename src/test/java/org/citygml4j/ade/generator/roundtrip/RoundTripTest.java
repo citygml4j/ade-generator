@@ -3,7 +3,7 @@
  * Copyright Claus Nagel <claus.nagel@gmail.com>
  */
 
-package org.citygml4j.ade.generator.codegen;
+package org.citygml4j.ade.generator.roundtrip;
 
 import org.citygml4j.ade.generator.ADEGenerator;
 import org.citygml4j.ade.generator.config.GeneratorConfig;
@@ -58,19 +58,20 @@ class RoundTripTest {
 
     // uses every element of the TestADE schema
     private static Path allElementsDataset() throws Exception {
-        return Path.of(RoundTripTest.class.getResource("test_ade_all_v3.gml").toURI());
+        return resource("schemas/test_ade_all_v3.gml");
     }
 
     private static Path testADE() throws Exception {
-        return module("testADE", testADESchema(), "testADE-config.json", "TestADE");
+        return module("testADE", testADESchema(), "schemas/testADE-config.json", "TestADE");
     }
 
     private static Path testADE2() throws Exception {
-        return module("testADE2", resource("testADE_v2.xsd"), "testADE_v2-config.json", "TestADE");
+        return module("testADE2", resource("corpus/testade/schema/CityGML-TestADE.xsd"), "corpus/testade/config.json",
+                "TestADE");
     }
 
     private static Path values() throws Exception {
-        return module("values", resource("values.xsd"), null, "Values");
+        return module("values", resource("schemas/values.xsd"), null, "Values");
     }
 
     // generates and compiles each module once
@@ -86,7 +87,7 @@ class RoundTripTest {
     }
 
     private static Path resource(String name) throws Exception {
-        return Path.of(RoundTripTest.class.getResource(name).toURI());
+        return Path.of(RoundTripTest.class.getResource("/org/citygml4j/ade/generator/" + name).toURI());
     }
 
     private static Path samplesDir() {
@@ -132,7 +133,7 @@ class RoundTripTest {
     @ParameterizedTest
     @ValueSource(strings = {"TestLod2OtherConstructions.gml", "TestLod4IndustrialBuildings.gml"})
     void generatedTestADE2ReadsAndWritesTheDatasets(String dataset) throws Exception {
-        Path input = resource("/org/citygml4j/ade/generator/corpus/testade/datasets/" + dataset);
+        Path input = resource("corpus/testade/datasets/" + dataset);
         Path module = testADE2();
         String actual = roundTrip(module, BASE_PACKAGE + ".TestADE", input, "v2_0");
         List<String> expected = adeContent(Files.readString(input), TEST_ADE_2_NAMESPACE);
@@ -149,9 +150,10 @@ class RoundTripTest {
     @Test
     void generatedTestADE2ReadsAndWritesEveryElement() throws Exception {
         Path module = testADE2();
-        Path input = resource("test_ade_all_v2.gml");
+        Path input = resource("schemas/test_ade_all_v2.gml");
         Map<String, Integer> inputElements = adeElements(Files.readString(input), "test");
-        assertEquals(schemaElements(Files.readString(resource("testADE_v2.xsd"))), inputElements.keySet());
+        assertEquals(schemaElements(Files.readString(resource("corpus/testade/schema/CityGML-TestADE.xsd"))),
+                inputElements.keySet());
 
         String actual = roundTrip(module, BASE_PACKAGE + ".TestADE", input, "v2_0");
         // written with the prefix the schema declares
@@ -171,7 +173,7 @@ class RoundTripTest {
     @Test
     void generatedCodeReadsAndWritesEveryKindOfValue() throws Exception {
         Path module = values();
-        Path input = Path.of(getClass().getResource("values.gml").toURI());
+        Path input = resource("schemas/values.gml");
         String actual = roundTrip(module, BASE_PACKAGE + ".Values", input);
         assertEquals(adeContent(Files.readString(input), VALUES_NAMESPACE), adeContent(actual, VALUES_NAMESPACE),
                 actual);
@@ -209,7 +211,7 @@ class RoundTripTest {
     void childrenReadByTheGeneratedValuesHaveTheirParents() throws Exception {
         Path module = values();
         Map<String, Object> result = checkParents(module, BASE_PACKAGE + ".Values",
-                Path.of(getClass().getResource("values.gml").toURI()), BASE_PACKAGE);
+                resource("schemas/values.gml"), BASE_PACKAGE);
 
         assertEquals(List.of(), result.get("violations"));
         assertTrue((int) result.get("checks") > 0);
@@ -337,7 +339,7 @@ class RoundTripTest {
     void jarFileHasTheReferencedSchemaFiles(@TempDir Path dir) throws Exception {
         Path jar = dir.resolve("split.jar");
         ADEGenerator.Result result = new ADEGenerator(new GeneratorConfig(
-                Path.of(getClass().getResource("split/ade/split.xsd").toURI()), dir.resolve("out"),
+                resource("schemas/split/ade/split.xsd"), dir.resolve("out"),
                 "org.example.split", "Split", null, null, null, jar)).run();
         assertFalse(result.report().hasErrors(), () -> result.report().getEntries().toString());
 
@@ -349,7 +351,7 @@ class RoundTripTest {
 
         String adeClass = "org.example.split.Split";
         try (IsolatedRunner runner = new IsolatedRunner(jar)) {
-            String output = (String) runner.run("roundTrip", adeClass, resource("split/split.gml").toString());
+            String output = (String) runner.run("roundTrip", adeClass, resource("schemas/split/split.gml").toString());
             assertTrue(output.contains(">oil<") && output.contains(">north<"), output);
             assertEquals(List.of(), runner.run("validate", adeClass, output));
 

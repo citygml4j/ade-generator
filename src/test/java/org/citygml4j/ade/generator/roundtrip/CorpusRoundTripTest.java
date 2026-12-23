@@ -3,7 +3,7 @@
  * Copyright Claus Nagel <claus.nagel@gmail.com>
  */
 
-package org.citygml4j.ade.generator.codegen;
+package org.citygml4j.ade.generator.roundtrip;
 
 import org.citygml4j.ade.generator.binding.BoundNamespace;
 import org.citygml4j.core.model.CityGMLVersion;
@@ -71,13 +71,13 @@ class CorpusRoundTripTest {
     }
 
     private static final ADE NOISE = new ADE("Noise", corpus("noise/schema/CityGML-NoiseADE.xsd"),
-            "noise-config.json", List.of(corpus("noise/datasets")));
+            "corpus/noise/config.json", List.of(corpus("noise/datasets")));
     private static final ADE ENERGY = new ADE("Energy", corpus("energy/schema/Energy_ADE_3.0_beta7.xsd"), null,
             List.of(corpus("energy/datasets"), corpus("energy/datasets-fme")));
-    private static final ADE IUR = new ADE("IUR", corpus("iur/schema/UrbanRevitalizationADE.xsd"), "iur-config.json",
-            List.of());
+    private static final ADE IUR = new ADE("IUR", corpus("iur/schema/UrbanRevitalizationADE.xsd"),
+            "corpus/iur/config.json", List.of());
     private static final ADE IUR_32 = new ADE("IUR32", CityGMLVersion.v2_0, corpus("iur32/schema/iur-3.2.xsd"),
-            "iur32-config.json",
+            "corpus/iur32/config.json",
             List.of(corpus("iur32/datasets"), corpus("iur32/datasets-fixture")), List.of("RoomAttribute"),
             Set.of("uro/3.2 IfcCoordinateReferenceSystemSelect", "urf/3.2 ItemRecordType",
                     "urf/3.2 NumberOfHouseholds", "urf/3.2 SummaryRecordType",
@@ -87,11 +87,11 @@ class CorpusRoundTripTest {
     private static final ADE CIM = new ADE("CIM", corpus("3cim/schema/CityGML-3CIM.xsd"), null, List.of());
 
     // the constructs of the corpus in one schema
-    private static final ADE CONSTRUCTS = new ADE("Constructs", resource("constructs_v2.xsd"),
-            "constructs_v2-config.json", List.of(resource("constructs_v2.gml")));
+    private static final ADE CONSTRUCTS = new ADE("Constructs", resource("schemas/constructs_v2.xsd"),
+            "schemas/constructs_v2-config.json", List.of(resource("schemas/constructs_v2.gml")));
 
     private static final ADE IUR_40 = new ADE("IUR40", CityGMLVersion.v3_0, corpus("iur40/schema/iur-4.0.xsd"),
-            "iur40-config.json", List.of(corpus("iur40/datasets")), List.of("RoomAttribute"),
+            "corpus/iur40/config.json", List.of(corpus("iur40/datasets")), List.of("RoomAttribute"),
             Set.of("urf/4.0 AccessControlledSpace", "urf/4.0 DisasterPreventionBlockImprovementZonePlan",
                     "urf/4.0 DistrictPlan", "urf/4.0 HistoricSceneryMaintenanceAndImprovementDistrictPlan",
                     "urf/4.0 NumberOfHouseholds", "urf/4.0 RoadsideDistrictPlan", "urf/4.0 RuralDistrictPlan",
@@ -112,8 +112,8 @@ class CorpusRoundTripTest {
             List.of(), Set.of());
 
     // CityGML 3.0 hooks with subtypes, over two namespaces
-    private static final ADE HOOKS = new ADE("Hooks", CityGMLVersion.v3_0, resource("hooks/hooks.xsd"), null,
-            List.of(resource("hooks/hooks.gml")), List.of(), Set.of());
+    private static final ADE HOOKS = new ADE("Hooks", CityGMLVersion.v3_0, resource("schemas/hooks/hooks.xsd"), null,
+            List.of(resource("schemas/hooks/hooks.gml")), List.of(), Set.of());
 
     static Stream<ADE> ades() {
         return Stream.of(CONSTRUCTS, HOOKS, NOISE, ENERGY, IUR, IUR_32, IUR_40, CIM, UTILITY, UTILITY_20);
@@ -212,12 +212,12 @@ class CorpusRoundTripTest {
     }
 
     private static Path corpus(String name) {
-        return resource("/org/citygml4j/ade/generator/corpus/" + name);
+        return resource("corpus/" + name);
     }
 
     private static Path resource(String name) {
         try {
-            return Path.of(CorpusRoundTripTest.class.getResource(name).toURI());
+            return Path.of(CorpusRoundTripTest.class.getResource("/org/citygml4j/ade/generator/" + name).toURI());
         } catch (Exception e) {
             throw new IllegalStateException("Missing test resource " + name, e);
         }

@@ -24,7 +24,7 @@ class CorpusTest {
                 Arguments.of("TestADE 3.0", Path.of(System.getProperty("citygml4j.samples.dir"),
                         "src/main/resources/org/citygml4j/ade/testade/schemas/testADE.xsd"), 1, List.of()),
                 Arguments.of("TestADE 2.0",
-                        resource("codegen/testADE_v2.xsd"), 1,
+                        resource("corpus/testade/schema/CityGML-TestADE.xsd"), 1,
                         List.of()),
                 Arguments.of("Energy ADE 3.0", resource("corpus/energy/schema/Energy_ADE_3.0_beta7.xsd"), 1,
                         List.of()),

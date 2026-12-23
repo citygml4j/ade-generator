@@ -141,7 +141,8 @@ class XSDFrontEndTest {
     void readsChoicesAndEnumerations() throws Exception {
         Report report = new Report();
         ADEModel model = new XSDFrontEnd(RESOLVER, report)
-                .read(Path.of(getClass().getResource("constructs.xsd").toURI()), "Constructs");
+                .read(Path.of(getClass().getResource("/org/citygml4j/ade/generator/schemas/constructs.xsd").toURI()),
+                        "Constructs");
 
         assertEquals("0.1", model.version());
         ADENamespace namespace = model.namespaces().get(0);
@@ -180,7 +181,7 @@ class XSDFrontEndTest {
     void readsHooksWithSubtypes() throws Exception {
         Report report = new Report();
         ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report)
-                .read(Path.of(getClass().getResource("/org/citygml4j/ade/generator/codegen/hooks/hooks.xsd").toURI()),
+                .read(Path.of(getClass().getResource("/org/citygml4j/ade/generator/schemas/hooks/hooks.xsd").toURI()),
                         "Hooks");
         assertEquals(List.of(), report.getEntries());
 
@@ -209,7 +210,7 @@ class XSDFrontEndTest {
     void readsTheConstructsOfTheCityGML2Corpus() throws Exception {
         Report report = new Report();
         ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report)
-                .read(Path.of(getClass().getResource("/org/citygml4j/ade/generator/codegen/constructs_v2.xsd").toURI()),
+                .read(Path.of(getClass().getResource("/org/citygml4j/ade/generator/schemas/constructs_v2.xsd").toURI()),
                         "Constructs");
         assertEquals(List.of(), report.getEntries());
 
@@ -245,7 +246,8 @@ class XSDFrontEndTest {
     void readsReferencesAndRejectsArrays() throws Exception {
         Report report = new Report();
         ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report)
-                .read(Path.of(getClass().getResource("references.xsd").toURI()), "References");
+                .read(Path.of(getClass().getResource("/org/citygml4j/ade/generator/schemas/references.xsd").toURI()),
+                        "References");
 
         String references = "http://example.org/ade/references";
         ADENamespace namespace = model.namespaces().get(0);

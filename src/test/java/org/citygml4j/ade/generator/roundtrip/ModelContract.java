@@ -3,7 +3,7 @@
  * Copyright Claus Nagel <claus.nagel@gmail.com>
  */
 
-package org.citygml4j.ade.generator.codegen;
+package org.citygml4j.ade.generator.roundtrip;
 
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.ParameterizedTypeName;

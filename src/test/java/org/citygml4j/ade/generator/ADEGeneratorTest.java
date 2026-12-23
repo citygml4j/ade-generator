@@ -183,7 +183,7 @@ class ADEGeneratorTest {
 
     @Test
     void missingVersionIsAWarning(@TempDir Path dir) throws Exception {
-        Path values = Path.of(getClass().getResource("codegen/values.xsd").toURI());
+        Path values = Path.of(getClass().getResource("schemas/values.xsd").toURI());
         String schema = Files.readString(values);
         Path withoutVersion = Files.writeString(dir.resolve("values.xsd"),
                 schema.replaceFirst("(targetNamespace=\"[^\"]*\") version=\"1.0\"", "$1"));

@@ -3,7 +3,7 @@
  * Copyright Claus Nagel <claus.nagel@gmail.com>
  */
 
-package org.citygml4j.ade.generator.codegen;
+package org.citygml4j.ade.generator.roundtrip;
 
 import org.citygml4j.ade.generator.binding.Binding;
 import org.junit.jupiter.api.Test;
@@ -32,14 +32,13 @@ class ModelContractTest {
 
     @Test
     void generatedValuesKeepTheContract(@TempDir Path tmp) throws Exception {
-        assertContract(GeneratedModule.generate(Path.of(getClass().getResource("values.xsd").toURI()), "Values",
-                BASE_PACKAGE, tmp));
+        assertContract(GeneratedModule.generate(resource("schemas/values.xsd"), "Values", BASE_PACKAGE, tmp));
     }
 
     @Test
     void generatedTestADE2KeepsTheContract(@TempDir Path tmp) throws Exception {
-        assertContract(GeneratedModule.generate(Path.of(getClass().getResource("testADE_v2.xsd").toURI()),
-                Path.of(getClass().getResource("testADE_v2-config.json").toURI()), "TestADE", BASE_PACKAGE, tmp));
+        assertContract(GeneratedModule.generate(resource("corpus/testade/schema/CityGML-TestADE.xsd"),
+                resource("corpus/testade/config.json"), "TestADE", BASE_PACKAGE, tmp));
     }
 
     @Test
@@ -65,6 +64,10 @@ class ModelContractTest {
                     "BuildingUnderground.consistsOf: isSet is false after adding"),
                     new ModelContract(module.binding(), loader).check());
         }
+    }
+
+    private static Path resource(String name) throws Exception {
+        return Path.of(ModelContractTest.class.getResource("/org/citygml4j/ade/generator/" + name).toURI());
     }
 
     private void assertContract(GeneratedModule module) throws Exception {
