@@ -1,0 +1,15 @@
+# Changelog
+
+## [Unreleased]
+
+This will be the initial release of ade-generator.
+
+### Added
+- Generate citygml4j modules from the XML Schemas of CityGML 3.0 and 2.0 ADEs, with model classes, XML adapters, the ADE
+  class, an ADE walker, and the schema files of the ADE.
+- Command-line tool `ade-generator` with the command `generate`.
+- Option `--jar` to compile the generated module into a ready-to-use JAR file.
+- JSON configuration file for settings that cannot be derived from the schema.
+- Java API to run the generator from Java code.
+
+[Unreleased]: https://github.com/citygml4j/ade-generator/commits/main
