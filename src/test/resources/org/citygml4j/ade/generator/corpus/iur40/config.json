@@ -1,0 +1,51 @@
+{
+  "mapping": {
+    "properties": {
+      "urf:DIDType/id": {
+        "name": "dIDId"
+      },
+      "urf:DisasterDamageType/id": {
+        "name": "disasterDamageId"
+      },
+      "urf:DisasterPreventionBaseType/id": {
+        "name": "disasterPreventionBaseId"
+      },
+      "urf:LandPriceType/location": {
+        "name": "landPriceLocation"
+      },
+      "urf:NewHousingType/id": {
+        "name": "newHousingId"
+      },
+      "urf:PollutionType/id": {
+        "name": "pollutionId"
+      },
+      "urf:PublicTransitFacilityType/id": {
+        "name": "publicTransitFacilityId"
+      },
+      "urf:RecreationsType/id": {
+        "name": "recreationsId"
+      },
+      "urf:ScenicResourceType/id": {
+        "name": "scenicResourceId"
+      },
+      "urf:UrbanFacilityStatusType/id": {
+        "name": "urbanFacilityStatusId"
+      },
+      "urf:UrbanFunctionAreaType/validFrom": {
+        "name": "urbanFunctionValidFrom"
+      },
+      "urf:UrbanFunctionAreaType/validTo": {
+        "name": "urbanFunctionValidTo"
+      },
+      "urf:ZoneType/location": {
+        "name": "zoneLocation"
+      },
+      "uro:PublicLandType/id": {
+        "name": "publicLandId"
+      },
+      "urt:RouteType/description": {
+        "name": "routeDescription"
+      }
+    }
+  }
+}

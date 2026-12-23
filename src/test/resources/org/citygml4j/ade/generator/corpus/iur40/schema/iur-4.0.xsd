@@ -1,0 +1,7 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="https://www.geospatial.jp/iur/4.0" version="4.0">
+<xs:import namespace="https://www.geospatial.jp/iur/urc/4.0" schemaLocation="iur/urc/4.0/urbanCore.xsd"/>
+<xs:import namespace="https://www.geospatial.jp/iur/urg/4.0" schemaLocation="iur/urg/4.0/statisticalGrid.xsd"/>
+<xs:import namespace="https://www.geospatial.jp/iur/uro/4.0" schemaLocation="iur/uro/4.0/urbanObject.xsd"/>
+<xs:import namespace="https://www.geospatial.jp/iur/urf/4.0" schemaLocation="iur/urf/4.0/urbanFunction.xsd"/>
+<xs:import namespace="https://www.geospatial.jp/iur/urt/4.0" schemaLocation="iur/urt/4.0/publicTransit.xsd"/>
+</xs:schema>

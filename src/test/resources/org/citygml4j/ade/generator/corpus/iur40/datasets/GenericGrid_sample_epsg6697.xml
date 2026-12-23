@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Sample data edited by i-Urban Revitalization Promotion Committee Specification WG -->
+<core:CityModel xmlns:urg="https://www.geospatial.jp/iur/urg/4.0" xmlns:core="http://www.opengis.net/citygml/3.0"  xmlns:grp="http://www.opengis.net/citygml/cityobjectgroup/3.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:xlink="http://www.w3.org/1999/xlink" xsi:schemaLocation="https://www.geospatial.jp/iur/urg/4.0 iur/schemas/urg/4.0/StatisticalGrid.xsd http://www.opengis.net/citygml/3.0 http://schemas.opengis.net/citygml/3.0/core.xsd http://www.opengis.net/gml/3.2 http://schemas.opengis.net/gml/3.2.1/gml.xsd">
+	<gml:boundedBy>
+		<gml:Envelope srsName="http://www.opengis.net/def/crs/EPSG/0/6697" srsDimension="3">
+			<gml:lowerCorner>33.8 130.54 0</gml:lowerCorner>
+			<gml:upperCorner>33.9 130.56 0</gml:upperCorner>
+		</gml:Envelope>
+	</gml:boundedBy>
+	<core:cityObjectMember>
+	<urg:GenericGridCell>
+					<gml:description>サンプル地区1</gml:description>
+					<gml:name>503064032</gml:name>
+					<urg:lod-1MultiSurface>
+						<gml:MultiSurface gml:id="grid1">
+							<gml:surfaceMember>
+								<gml:Polygon>
+									<gml:exterior>
+										<gml:LinearRing>
+											<gml:posList>33.83333333 130.55 0 33.8375 130.55 0 33.8375 130.54375 0 33.83333333 130.54375 0 33.83333333 130.55 0</gml:posList>
+										</gml:LinearRing>
+									</gml:exterior>
+								</gml:Polygon>
+							</gml:surfaceMember>
+						</gml:MultiSurface>
+					</urg:lod-1MultiSurface>
+					<urg:genericValue>
+						<urg:KeyValuePair>
+							<urg:key codeSpace="https://www.geospatial.jp/iur/codelists/3.2/GenericGrid_key.xml">1010</urg:key>
+							<urg:codeValue codeSpace="https://www.geospatial.jp/iur/codelists/3.2/GenericGrid_value.xml">1010</urg:codeValue>
+						</urg:KeyValuePair>
+					</urg:genericValue>
+					<urg:genericValue>
+						<urg:KeyValuePair>
+							<urg:key codeSpace="https://www.geospatial.jp/iur/codelists/3.2/GenericGrid_key.xml">1020</urg:key>
+							<urg:intValue>1</urg:intValue>
+						</urg:KeyValuePair>
+					</urg:genericValue>
+				</urg:GenericGridCell>
+	</core:cityObjectMember>
+</core:CityModel>

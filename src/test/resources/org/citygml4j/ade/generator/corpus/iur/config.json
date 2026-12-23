@@ -1,0 +1,14 @@
+{
+  "mapping": {
+    "namespaces": {
+      "http://www.kantei.go.jp/jp/singi/tiiki/toshisaisei/itoshisaisei/iur/uro/1.4": {
+        "package": "generated.objects"
+      }
+    },
+    "properties": {
+      "urt:RouteType/description": {
+        "name": "routeDescription"
+      }
+    }
+  }
+}

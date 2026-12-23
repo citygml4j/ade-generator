@@ -1,0 +1,9 @@
+{
+  "mapping": {
+    "properties": {
+      "TestADE:OtherConstructionType/boundedBy": {
+        "name": "boundedBySurface"
+      }
+    }
+  }
+}

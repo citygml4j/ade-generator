@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- hooks with subtypes: abstract and concrete ones, over two namespaces, and hooks held by properties -->
+<schema xmlns="http://www.w3.org/2001/XMLSchema" xmlns:core="http://www.opengis.net/citygml/3.0"
+        xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:hb="http://example.org/ade/hooks/base"
+        xmlns:bldg="http://www.opengis.net/citygml/building/3.0" xmlns:hk="http://example.org/ade/hooks"
+        elementFormDefault="qualified" targetNamespace="http://example.org/ade/hooks" version="1.0">
+  <import namespace="http://www.opengis.net/citygml/3.0" schemaLocation="http://schemas.opengis.net/citygml/3.0/core.xsd"/>
+  <import namespace="http://www.opengis.net/citygml/building/3.0" schemaLocation="http://schemas.opengis.net/citygml/building/3.0/building.xsd"/>
+  <import namespace="http://www.opengis.net/gml/3.2" schemaLocation="http://schemas.opengis.net/gml/3.2.1/gml.xsd"/>
+  <import namespace="http://example.org/ade/hooks/base" schemaLocation="base.xsd"/>
+  <element name="TsunamiRisk" substitutionGroup="hb:FloodRisk" type="hk:TsunamiRiskType"/>
+  <complexType name="TsunamiRiskType">
+    <complexContent>
+      <extension base="hb:FloodRiskType">
+        <sequence>
+          <element minOccurs="0" name="arrivalTime" type="integer"/>
+        </sequence>
+      </extension>
+    </complexContent>
+  </complexType>
+  <!-- only the element is abstract -->
+  <element abstract="true" name="DamageRisk" substitutionGroup="hb:Risk" type="hk:DamageRiskType"/>
+  <complexType name="DamageRiskType">
+    <complexContent>
+      <extension base="hb:RiskType">
+        <sequence/>
+      </extension>
+    </complexContent>
+  </complexType>
+  <element name="FireRisk" substitutionGroup="hk:DamageRisk" type="hk:FireRiskType"/>
+  <complexType name="FireRiskType">
+    <complexContent>
+      <extension base="hk:DamageRiskType">
+        <sequence>
+          <element minOccurs="0" name="level" type="integer"/>
+          <element minOccurs="0" name="cause" type="hb:FloodRiskPropertyType"/>
+        </sequence>
+      </extension>
+    </complexContent>
+  </complexType>
+  <element name="InstallationRisk" substitutionGroup="bldg:ADEOfBuildingInstallation" type="hk:InstallationRiskType"/>
+  <complexType name="InstallationRiskType">
+    <complexContent>
+      <extension base="bldg:ADEOfBuildingInstallationType">
+        <sequence>
+          <element minOccurs="0" name="note" type="string"/>
+        </sequence>
+      </extension>
+    </complexContent>
+  </complexType>
+  <element name="Shelter" substitutionGroup="core:AbstractCityObject" type="hk:ShelterType"/>
+  <complexType name="ShelterType">
+    <complexContent>
+      <extension base="core:AbstractCityObjectType">
+        <sequence>
+          <element minOccurs="0" name="floodRisk" type="hb:FloodRiskPropertyType"/>
+          <element minOccurs="0" name="capacity" type="integer"/>
+        </sequence>
+      </extension>
+    </complexContent>
+  </complexType>
+</schema>

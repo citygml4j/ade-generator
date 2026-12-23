@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- CityGML 2.0 constructs of milestone 3: no prefix for the target namespace (as the Noise ADE), hooks of the
+     namespace on an ADE feature (as the Energy ADE), gml:UnitOfMeasureType (Energy ADE), anyType (i-UR), hooks on
+     the boundary surfaces of two modules (3CIM) and a list-valued hook without tagged values (Noise ADE). From
+     i-UR 2.0 to 3.2: further GML 3.1.1 types, negative LoDs, an enumeration with a repeated value and a type named
+     Abstract that is not abstract. Plant has subtypes and shares its name with the abstract _Plant. Only the
+     element of Hazard is abstract, not its type -->
+<xs:schema xmlns="http://example.org/ade/constructs/2.0" xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:core="http://www.opengis.net/citygml/2.0" xmlns:bldg="http://www.opengis.net/citygml/building/2.0"
+           xmlns:brid="http://www.opengis.net/citygml/bridge/2.0" xmlns:tun="http://www.opengis.net/citygml/tunnel/2.0"
+           xmlns:gml="http://www.opengis.net/gml" targetNamespace="http://example.org/ade/constructs/2.0"
+           elementFormDefault="qualified" version="2.0">
+  <xs:import namespace="http://www.opengis.net/citygml/2.0" schemaLocation="http://schemas.opengis.net/citygml/2.0/cityGMLBase.xsd"/>
+  <xs:import namespace="http://www.opengis.net/citygml/building/2.0" schemaLocation="http://schemas.opengis.net/citygml/building/2.0/building.xsd"/>
+  <xs:import namespace="http://www.opengis.net/citygml/bridge/2.0" schemaLocation="http://schemas.opengis.net/citygml/bridge/2.0/bridge.xsd"/>
+  <xs:import namespace="http://www.opengis.net/citygml/tunnel/2.0" schemaLocation="http://schemas.opengis.net/citygml/tunnel/2.0/tunnel.xsd"/>
+  <xs:import namespace="http://www.opengis.net/gml" schemaLocation="http://schemas.opengis.net/gml/3.1.1/base/gml.xsd"/>
+  <xs:element name="Facility" type="FacilityType" substitutionGroup="core:_CityObject"/>
+  <xs:complexType name="FacilityType">
+    <xs:complexContent>
+      <xs:extension base="core:AbstractCityObjectType">
+        <xs:sequence>
+          <xs:element name="unit" type="gml:UnitOfMeasureType" minOccurs="0"/>
+          <xs:element name="anything" type="xs:anyType" minOccurs="0" maxOccurs="unbounded"/>
+          <xs:element name="height" type="gml:LengthType" minOccurs="0"/>
+          <xs:element name="note" type="gml:StringOrRefType" minOccurs="0"/>
+          <xs:element name="position" type="gml:DirectPositionType" minOccurs="0"/>
+          <xs:element name="network" type="gml:GeometricComplexPropertyType" minOccurs="0"/>
+          <xs:element name="kind" type="KindType" minOccurs="0"/>
+          <xs:element name="lod-1MultiSurface" type="gml:MultiSurfacePropertyType" minOccurs="0"/>
+          <xs:element name="lod1MultiSurface" type="gml:MultiSurfacePropertyType" minOccurs="0"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:simpleType name="KindType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="NOTDEFINED"/>
+      <xs:enumeration value="USERDEFINED"/>
+      <xs:enumeration value="NOTDEFINED"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:element name="AbstractConstruction" type="AbstractConstructionType" substitutionGroup="core:_CityObject"/>
+  <xs:complexType name="AbstractConstructionType">
+    <xs:complexContent>
+      <xs:extension base="core:AbstractCityObjectType">
+        <xs:sequence>
+          <xs:element name="owner" type="xs:string" minOccurs="0"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:element name="Tower" type="TowerType" substitutionGroup="AbstractConstruction"/>
+  <xs:complexType name="TowerType">
+    <xs:complexContent>
+      <xs:extension base="AbstractConstructionType">
+        <xs:sequence>
+          <xs:element name="antennas" type="xs:integer" minOccurs="0"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:element name="_Plant" type="AbstractPlantType" abstract="true" substitutionGroup="core:_CityObject"/>
+  <xs:complexType name="AbstractPlantType" abstract="true">
+    <xs:complexContent>
+      <xs:extension base="core:AbstractCityObjectType">
+        <xs:sequence>
+          <xs:element name="operator" type="xs:string" minOccurs="0"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:element name="Plant" type="PlantType" substitutionGroup="_Plant"/>
+  <xs:complexType name="PlantType">
+    <xs:complexContent>
+      <xs:extension base="AbstractPlantType">
+        <xs:sequence>
+          <xs:element name="capacity" type="xs:double" minOccurs="0"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:element name="PowerPlant" type="PowerPlantType" substitutionGroup="Plant"/>
+  <xs:complexType name="PowerPlantType">
+    <xs:complexContent>
+      <xs:extension base="PlantType">
+        <xs:sequence>
+          <xs:element name="fuel" type="xs:string" minOccurs="0"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:element name="Hazard" type="HazardType" abstract="true" substitutionGroup="core:_CityObject"/>
+  <xs:complexType name="HazardType">
+    <xs:complexContent>
+      <xs:extension base="core:AbstractCityObjectType">
+        <xs:sequence>
+          <xs:element name="rank" type="xs:integer" minOccurs="0"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:element name="FloodHazard" type="FloodHazardType" substitutionGroup="Hazard"/>
+  <xs:complexType name="FloodHazardType">
+    <xs:complexContent>
+      <xs:extension base="HazardType">
+        <xs:sequence>
+          <xs:element name="depth" type="gml:LengthType" minOccurs="0"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:element name="remark" type="xs:string" substitutionGroup="core:_GenericApplicationPropertyOfCityObject"/>
+  <xs:element name="immissionPoints" type="gml:integerList" substitutionGroup="bldg:_GenericApplicationPropertyOfAbstractBuilding"/>
+  <xs:element name="bridgeMaterial" type="gml:CodeType" substitutionGroup="brid:_GenericApplicationPropertyOfBoundarySurface"/>
+  <xs:element name="tunnelMaterial" type="gml:CodeType" substitutionGroup="tun:_GenericApplicationPropertyOfBoundarySurface"/>
+</xs:schema>

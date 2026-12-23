@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema xmlns="http://www.w3.org/2001/XMLSchema" xmlns:app="http://www.opengis.net/citygml/appearance/3.0"
+        xmlns:bldg="http://www.opengis.net/citygml/building/3.0" xmlns:core="http://www.opengis.net/citygml/3.0"
+        xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:val="http://example.org/ade/values"
+        elementFormDefault="qualified" targetNamespace="http://example.org/ade/values" version="1.0">
+  <import namespace="http://www.opengis.net/citygml/3.0" schemaLocation="http://schemas.opengis.net/citygml/3.0/core.xsd"/>
+  <import namespace="http://www.opengis.net/citygml/appearance/3.0" schemaLocation="http://schemas.opengis.net/citygml/3.0/appearance.xsd"/>
+  <import namespace="http://www.opengis.net/citygml/building/3.0" schemaLocation="http://schemas.opengis.net/citygml/building/3.0/building.xsd"/>
+  <import namespace="http://www.opengis.net/gml/3.2" schemaLocation="http://schemas.opengis.net/gml/3.2.1/gml.xsd"/>
+  <!-- every kind of value -->
+  <element name="Values" substitutionGroup="core:AbstractCityObject" type="val:ValuesType"/>
+  <complexType name="ValuesType">
+    <complexContent>
+      <extension base="core:AbstractCityObjectType">
+        <sequence>
+          <element minOccurs="0" name="text" type="string"/>
+          <element minOccurs="0" name="flag" type="boolean"/>
+          <element minOccurs="0" name="count" type="integer"/>
+          <element minOccurs="0" name="ratio" type="double"/>
+          <element minOccurs="0" name="day" type="date"/>
+          <element minOccurs="0" name="timestamp" type="dateTime"/>
+          <element minOccurs="0" name="clock" type="time"/>
+          <element minOccurs="0" name="period" type="duration"/>
+          <element minOccurs="0" name="year" type="gYear"/>
+          <element minOccurs="0" name="link" type="anyURI"/>
+          <element maxOccurs="unbounded" minOccurs="0" name="note" type="string"/>
+          <element maxOccurs="unbounded" minOccurs="0" name="reading" type="double"/>
+          <element maxOccurs="unbounded" minOccurs="0" name="holiday" type="date"/>
+          <element minOccurs="0" name="numbers" type="gml:integerList"/>
+          <element minOccurs="0" name="days" type="val:DateListType"/>
+          <element minOccurs="0" name="status" type="val:StatusType"/>
+          <element maxOccurs="unbounded" minOccurs="0" name="history" type="val:StatusType"/>
+          <element minOccurs="0" name="color" type="app:ColorType"/>
+          <element minOccurs="0" name="kind" type="gml:CodeType"/>
+          <element minOccurs="0" name="height" type="gml:LengthType"/>
+          <element minOccurs="0" name="lod1Solid" type="gml:SolidPropertyType"/>
+          <element minOccurs="0" name="building" type="gml:ReferenceType">
+            <annotation>
+              <appinfo>
+                <gml:targetElement>bldg:Building</gml:targetElement>
+              </appinfo>
+            </annotation>
+          </element>
+          <element maxOccurs="unbounded" minOccurs="0" name="sibling" type="gml:ReferenceType">
+            <annotation>
+              <appinfo>
+                <gml:targetElement>val:Values</gml:targetElement>
+              </appinfo>
+            </annotation>
+          </element>
+          <element minOccurs="0" name="detail" type="val:DetailType"/>
+          <element maxOccurs="unbounded" minOccurs="0" name="part" type="val:PartPropertyType"/>
+          <choice minOccurs="0">
+            <element name="codeValue" type="gml:CodeType"/>
+            <element name="stringValue" type="string"/>
+          </choice>
+        </sequence>
+      </extension>
+    </complexContent>
+  </complexType>
+  <simpleType name="DateListType">
+    <list itemType="date"/>
+  </simpleType>
+  <simpleType name="StatusType">
+    <restriction base="string">
+      <enumeration value="isOnlyHeated"/>
+      <enumeration value="unknown"/>
+    </restriction>
+  </simpleType>
+  <!-- an object type without element, held directly -->
+  <complexType name="DetailType">
+    <sequence>
+      <element name="label" type="string"/>
+    </sequence>
+  </complexType>
+  <!-- a concrete type with a subtype and no core adapter: generic adapter implementing the interfaces -->
+  <element name="Part" substitutionGroup="gml:AbstractObject" type="val:PartType"/>
+  <complexType name="PartType">
+    <sequence>
+      <element name="label" type="string"/>
+      <element minOccurs="0" name="weight" type="gml:MeasureType"/>
+    </sequence>
+  </complexType>
+  <complexType name="PartPropertyType">
+    <sequence>
+      <element ref="val:Part"/>
+    </sequence>
+  </complexType>
+  <element name="SpecialPart" substitutionGroup="val:Part" type="val:SpecialPartType"/>
+  <complexType name="SpecialPartType">
+    <complexContent>
+      <extension base="val:PartType">
+        <sequence>
+          <element minOccurs="0" name="remark" type="string"/>
+          <element minOccurs="0" name="rank" type="integer"/>
+        </sequence>
+      </extension>
+    </complexContent>
+  </complexType>
+  <!-- an abstract type extending a concrete core type: generic adapter on top of CompositeObjectAdapter -->
+  <element abstract="true" name="AbstractSpecialBuilding" substitutionGroup="bldg:Building" type="val:AbstractSpecialBuildingType"/>
+  <complexType abstract="true" name="AbstractSpecialBuildingType">
+    <complexContent>
+      <extension base="bldg:BuildingType">
+        <sequence>
+          <element minOccurs="0" name="remark" type="string"/>
+        </sequence>
+      </extension>
+    </complexContent>
+  </complexType>
+  <element name="SpecialBuilding" substitutionGroup="val:AbstractSpecialBuilding" type="val:SpecialBuildingType"/>
+  <complexType name="SpecialBuildingType">
+    <complexContent>
+      <extension base="val:AbstractSpecialBuildingType">
+        <sequence/>
+      </extension>
+    </complexContent>
+  </complexType>
+</schema>

@@ -1,0 +1,13 @@
+{
+  "mapping": {
+    "types": {
+      "test:AbstractBuildingUndergroundType": {
+        "boundaries": [
+          "con:AbstractConstructionSurfaceType",
+          "core:ClosureSurfaceType",
+          "gen:GenericThematicSurfaceType"
+        ]
+      }
+    }
+  }
+}
