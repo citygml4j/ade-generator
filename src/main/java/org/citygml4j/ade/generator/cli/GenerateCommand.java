@@ -51,6 +51,10 @@ public class GenerateCommand implements Callable<Integer> {
                     "of the schema.")
     private String version;
 
+    @Option(names = "--jar", paramLabel = "<file>",
+            description = "Also compile the module into this JAR file, replacing an existing one. Requires a JDK.")
+    private Path jarFile;
+
     @Option(names = "--preview",
             description = "Run in preview mode. No files are written.")
     private boolean preview;
@@ -66,9 +70,12 @@ public class GenerateCommand implements Callable<Integer> {
         Path outputDir = output.toAbsolutePath().normalize();
         logger.info("Output folder for Java sources: {}", outputDir.resolve(ADEGenerator.JAVA_FOLDER));
         logger.info("Output folder for schema files: {}", outputDir.resolve(ADEGenerator.RESOURCES_FOLDER));
+        if (jarFile != null) {
+            logger.info("Output JAR file: {}", jarFile.toAbsolutePath().normalize());
+        }
 
         ADEGenerator generator = new ADEGenerator(new GeneratorConfig(schema, output, basePackage, adeName,
-                className, version, configFile));
+                className, version, configFile, jarFile));
         Report report;
         ADEGenerator.Statistics statistics;
         int files;

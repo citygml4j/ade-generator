@@ -76,6 +76,12 @@ public class RoundTripRunner {
         return write(context, cityModel, version);
     }
 
+    // the classes of the ADEs that citygml4j finds by itself
+    public static List<String> loadADEs() throws Exception {
+        ADERegistry.getInstance().loadADEs();
+        return ADERegistry.getInstance().getADEs().stream().map(ade -> ade.getClass().getName()).toList();
+    }
+
     private static String write(CityGMLContext context, AbstractFeature feature, CityGMLVersion version)
             throws Exception {
         ByteArrayOutputStream output = new ByteArrayOutputStream();

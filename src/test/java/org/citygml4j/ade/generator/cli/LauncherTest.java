@@ -98,8 +98,20 @@ class LauncherTest {
     }
 
     @Test
+    void writesAJarFile() throws Exception {
+        Path jar = dir.resolve("testade.jar");
+        assertEquals(CommandLine.ExitCode.OK, generate(TESTADE, "--jar", jar.toString()));
+        assertTrue(Files.isRegularFile(jar));
+        assertTrue(Files.exists(dir.resolve("out/java")));
+        assertTrue(log().contains("INFO] Output JAR file: " + jar.toAbsolutePath().normalize()), log());
+        assertTrue(log().contains("INFO] Using citygml4j version "), log());
+    }
+
+    @Test
     void previewWritesNoFiles() throws Exception {
-        assertEquals(CommandLine.ExitCode.OK, generate(TESTADE, "--preview"));
+        Path jar = dir.resolve("testade.jar");
+        assertEquals(CommandLine.ExitCode.OK, generate(TESTADE, "--preview", "--jar", jar.toString()));
+        assertFalse(Files.exists(jar));
         assertFalse(Files.exists(dir.resolve("out")));
         assertTrue(log().contains("INFO] Files to be written: "), log());
         assertTrue(log().contains("INFO] Output folder for Java sources: " + dir.resolve("out").resolve("java")

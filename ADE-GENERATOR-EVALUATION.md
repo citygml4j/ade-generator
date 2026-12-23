@@ -1084,9 +1084,30 @@ citygml4j-ade-generator generate --schema noise.xsd --output out --config-file n
   was renamed. Differences in line endings do not count, and nothing is deleted. Packages that a run no longer
   generates are not checked.
 - **`ADEGenerator.Statistics`** in `Result` and `Output` has the figures of the summary.
+- **citygml4j version:** logged at the start, because the generated code is tied to it.
 - **Dependencies:** the published library must not force Log4j on its users. picocli and Log4j are in the Gradle
   configuration `cli`, which `compileOnly` and `runtimeClasspath` extend: they are used for compiling, running and
   the distribution, but are not in the published metadata. The library itself only adds `slf4j-api`.
+
+## JAR file
+
+`--jar <file>` (`GeneratorConfig.jarFile`) also compiles the module and packs it into a JAR, in addition to the
+sources, which stay the main output. It is meant for ADEs that need no hand edits, and for trying an ADE on data
+without setting up a project.
+
+- **Compiling:** `JarBuilder` uses the compiler of the running JDK, against the citygml4j libraries the generator
+  itself uses, for the Java version citygml4j is compiled for. A Java runtime without compiler is reported as an error
+  before the schema is read. If the generated classes do not compile, nothing is written, as for any other error.
+- **Registration:** the JAR has the index files in `META-INF/services` that `ADERegistry.loadADEs()` finds the ADE by
+  and xml-objects its adapters. They are not generated but written by the annotation processor of classindex, since
+  the interfaces `ADE`, `ObjectBuilder` and `ObjectSerializer` are annotated for it. A project that compiles the
+  generated sources itself gets them the same way, but from JDK 23 on only with annotation processing enabled
+  (`-proc:full`, or classindex as annotation processor in the build).
+- **Contents:** classes, index files, schema files and a manifest with the name and version of the ADE and the
+  citygml4j version, but no dependencies. The same input gives the same JAR.
+- **`--preview`** does not compile.
+- **Stubs are warnings now:** a method left open by the superclass gets a stub to be edited by hand (see "Binding").
+  This was a note, but in a JAR the stub cannot be edited.
 
 ## One model for both versions
 

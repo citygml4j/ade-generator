@@ -63,9 +63,11 @@ import java.util.Objects;
  *                    the name
  * @param version     the version of the ADE, or {@code null} to take it from the configuration file or the schema
  * @param configFile  the configuration file, or {@code null} if there is none
+ * @param jarFile     the JAR file {@link org.citygml4j.ade.generator.ADEGenerator#run()} writes the compiled module to
+ *                    in addition to the sources, or {@code null} for no JAR file; compiling needs a JDK
  */
 public record GeneratorConfig(Path schema, Path outputDir, String basePackage, String adeName, String className,
-                              String version, Path configFile) {
+                              String version, Path configFile, Path jarFile) {
 
     /**
      * Creates a configuration and checks that the schema is given.
@@ -75,7 +77,7 @@ public record GeneratorConfig(Path schema, Path outputDir, String basePackage, S
     }
 
     /**
-     * Creates a configuration without class name and version, which are then derived.
+     * Creates a configuration without class name and version, which are then derived, and without JAR file.
      *
      * @param schema      the XML schema file of the ADE
      * @param outputDir   the output directory, or {@code null}
@@ -84,6 +86,6 @@ public record GeneratorConfig(Path schema, Path outputDir, String basePackage, S
      * @param configFile  the configuration file, or {@code null}
      */
     public GeneratorConfig(Path schema, Path outputDir, String basePackage, String adeName, Path configFile) {
-        this(schema, outputDir, basePackage, adeName, null, null, configFile);
+        this(schema, outputDir, basePackage, adeName, null, null, configFile, null);
     }
 }

@@ -7,6 +7,7 @@ package org.citygml4j.ade.generator;
 
 import com.palantir.javapoet.JavaFile;
 import org.citygml4j.ade.generator.binding.*;
+import org.citygml4j.ade.generator.codegen.JarBuilder;
 import org.citygml4j.ade.generator.codegen.SourceFormatter;
 import org.citygml4j.ade.generator.codegen.model.ModelGenerator;
 import org.citygml4j.ade.generator.codegen.xml.XMLGenerator;
@@ -16,6 +17,7 @@ import org.citygml4j.ade.generator.model.*;
 import org.citygml4j.ade.generator.report.Report;
 import org.citygml4j.ade.generator.resolve.XMLObjectsSupertypeResolver;
 import org.citygml4j.ade.generator.xsd.XSDFrontEnd;
+import org.citygml4j.xml.CityGMLContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -26,6 +28,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.*;
+import java.util.jar.Attributes;
+import java.util.jar.Manifest;
 import java.util.stream.Stream;
 
 /**
@@ -62,6 +66,7 @@ public class ADEGenerator {
     public static final String RESOURCES_FOLDER = "resources";
 
     private static final String OUTPUT = "output";
+    private static final String JAR = "jar";
 
     private final Logger logger = LoggerFactory.getLogger(ADEGenerator.class);
     private final GeneratorConfig config;
@@ -89,7 +94,8 @@ public class ADEGenerator {
      * @param report     the notes, warnings and errors found while reading the schema and the configuration and
      *                   while generating the code
      * @param statistics the figures of the run
-     * @param files      the written files, Java sources and schema files; empty if the report has errors
+     * @param files      the written files: Java sources, schema files and the JAR file if there is one; empty if the
+     *                   report has errors
      */
     public record Result(Report report, Statistics statistics, List<Path> files) {
     }
@@ -140,7 +146,9 @@ public class ADEGenerator {
 
     /**
      * Reads the schema and the configuration file, generates the module and writes its files to the output
-     * directory.
+     * directory. If the configuration has a JAR file, the module is also compiled and packed into it, together with
+     * the schema files and the index files that {@code ADERegistry.loadADEs()} finds the ADE by. This needs the
+     * compiler of a JDK; a Java runtime without it is reported as an error.
      *
      * <p>Problems in the schema or the configuration do not throw an exception but are reported in
      * {@link Result#report()}. If the report contains an error, no file is written.
@@ -155,9 +163,24 @@ public class ADEGenerator {
             throw new IllegalStateException("The configuration has no output directory.");
         }
 
-        Output output = generate();
+        Module module = generateModule();
+        Output output = module.output();
         if (output.report().hasErrors()) {
             return new Result(output.report(), output.statistics(), List.of());
+        }
+
+        byte[] jar = null;
+        if (config.jarFile() != null) {
+            logger.info("Compiling the generated classes...");
+            try {
+                jar = new JarBuilder().build(output.sources(), output.schemaFiles(), manifest(module.model()));
+            } catch (JarBuilder.CompilationException e) {
+                String message = "The generated classes do not compile. Generate without JAR file to get the " +
+                        "sources. " + e.getMessage();
+                output.report().error(JAR, message);
+                logger.error("{}: {}", JAR, message);
+                return new Result(output.report(), output.statistics(), List.of());
+            }
         }
 
         logger.info("Writing files to {}...", path(config.outputDir()));
@@ -179,7 +202,36 @@ public class ADEGenerator {
             files.add(Files.copy(entry.getValue(), target, StandardCopyOption.REPLACE_EXISTING));
         }
 
+        if (jar != null) {
+            Path target = path(config.jarFile());
+            Files.createDirectories(target.getParent());
+            logger.info("Writing JAR file {}...", target);
+            files.add(Files.write(target, jar));
+        }
+
         return new Result(output.report(), output.statistics(), files);
+    }
+
+    private static Manifest manifest(ADEModel model) {
+        Manifest manifest = new Manifest();
+        Attributes attributes = manifest.getMainAttributes();
+        attributes.put(Attributes.Name.MANIFEST_VERSION, "1.0");
+        attributes.put(Attributes.Name.IMPLEMENTATION_TITLE, model.name().replaceAll("\\R", " "));
+        if (model.version() != null) {
+            attributes.put(Attributes.Name.IMPLEMENTATION_VERSION, model.version().replaceAll("\\R", " "));
+        }
+
+        String cityGML4jVersion = cityGML4jVersion();
+        if (cityGML4jVersion != null) {
+            attributes.putValue("Citygml4j-Version", cityGML4jVersion);
+        }
+
+        return manifest;
+    }
+
+    // null if citygml4j is not run from its JAR
+    private static String cityGML4jVersion() {
+        return CityGMLContext.class.getPackage().getImplementationVersion();
     }
 
     /**
@@ -193,6 +245,14 @@ public class ADEGenerator {
      * @throws Exception if the schema or the configuration file cannot be read
      */
     public Output generate() throws Exception {
+        return generateModule().output();
+    }
+
+    // the model is null if the report has errors
+    private record Module(Output output, ADEModel model) {
+    }
+
+    private Module generateModule() throws Exception {
         Report report = new Report();
         ReportLogger reportLogger = new ReportLogger(report);
         try {
@@ -202,7 +262,9 @@ public class ADEGenerator {
         }
     }
 
-    private Output generate(Report report, ReportLogger reportLogger) throws Exception {
+    private Module generate(Report report, ReportLogger reportLogger) throws Exception {
+        logger.info("Using citygml4j version {}.", Objects.requireNonNullElse(cityGML4jVersion(),
+                "(development build)"));
         ClassLoader classLoader = ADEGenerator.class.getClassLoader();
         if (config.configFile() != null) {
             logger.info("Loading configuration from file {}...", path(config.configFile()));
@@ -221,6 +283,11 @@ public class ADEGenerator {
             className = JavaNames.className(name);
         }
 
+        if (config.jarFile() != null && !JarBuilder.isCompilerAvailable()) {
+            report.error(JAR, "The JAR file needs a Java compiler, but this Java runtime has none. Run the generator " +
+                    "with a JDK, or without JAR file.");
+        }
+
         if (basePackage == null) {
             report.error("ade.package", "No base package is given. Set it with --package or \"package\" in the " +
                     "\"ade\" object of the configuration file.");
@@ -233,7 +300,8 @@ public class ADEGenerator {
         }
 
         if (report.hasErrors()) {
-            return new Output(report, new Statistics(0, 0, 0, 0, 0, 0, 0, 0, 0), Map.of(), Map.of());
+            return new Module(new Output(report, new Statistics(0, 0, 0, 0, 0, 0, 0, 0, 0), Map.of(), Map.of()),
+                    null);
         }
 
         logger.info("Reading ADE schema {}...", path(config.schema()));
@@ -257,7 +325,7 @@ public class ADEGenerator {
         binding.namespaces().forEach(namespace -> namespace.types().forEach(this::log));
         reportLogger.logNewEntries();
         if (report.hasErrors()) {
-            return new Output(report, statistics, Map.of(), Map.of());
+            return new Module(new Output(report, statistics, Map.of(), Map.of()), null);
         }
 
         logger.info("Generating model classes and XML adapters...");
@@ -266,7 +334,7 @@ public class ADEGenerator {
         List<JavaFile> modelFiles = new ModelGenerator().generate(binding);
         List<JavaFile> xmlFiles = xmlGenerator.generate(binding);
         if (report.hasErrors()) {
-            return new Output(report, statistics, Map.of(), Map.of());
+            return new Module(new Output(report, statistics, Map.of(), Map.of()), null);
         }
 
         List<JavaFile> javaFiles = new ArrayList<>(modelFiles);
@@ -291,7 +359,7 @@ public class ADEGenerator {
             checkOutputDir(sources, schemaFiles, report);
         }
 
-        return new Output(report, statistics, sources, schemaFiles);
+        return new Module(new Output(report, statistics, sources, schemaFiles), model);
     }
 
     private void checkOutputDir(Map<String, String> sources, Map<String, Path> schemaFiles, Report report)

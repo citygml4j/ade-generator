@@ -738,7 +738,7 @@ public class Binder {
             // isValidBoundary is generated, see boundaries
             if (!implemented.contains(signature) && !isValidBoundaryMethod(method)) {
                 stubs.add(method);
-                report.note(subject, "The method " + method.getName() + " inherited from " +
+                report.warning(subject, "The method " + method.getName() + " inherited from " +
                         method.getDeclaringClass().getName() + " gets a stub; edit it by hand.");
             }
         });

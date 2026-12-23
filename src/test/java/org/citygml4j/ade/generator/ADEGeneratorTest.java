@@ -140,7 +140,7 @@ class ADEGeneratorTest {
     @Test
     void configOverridesTheConfigFile(@TempDir Path dir) throws Exception {
         ADEGenerator.Output generated = new ADEGenerator(new GeneratorConfig(testADESchema(), null,
-                "org.example.cli", "Test ADE from the command line", "CommandLineADE", "1.1", configFile(dir)))
+                "org.example.cli", "Test ADE from the command line", "CommandLineADE", "1.1", configFile(dir), null))
                 .generate();
         assertEquals(List.of(), problems(generated.report()));
 
@@ -173,7 +173,7 @@ class ADEGeneratorTest {
         assertEquals(Map.of(), missing.sources());
 
         ADEGenerator.Output invalid = new ADEGenerator(new GeneratorConfig(testADESchema(), null, "org.1example",
-                "Test ADE", "class", null, null)).generate();
+                "Test ADE", "class", null, null, null)).generate();
         assertEquals(List.of(
                 new Report.Entry(Report.Level.ERROR, "ade.package", "The base package org.1example is not a valid " +
                         "Java package name."),
@@ -197,7 +197,7 @@ class ADEGeneratorTest {
         assertTrue(generated.sources().get("org/example/values/Values.java").contains("return null;"));
 
         ADEGenerator.Output given = new ADEGenerator(new GeneratorConfig(withoutVersion, null, "org.example.values",
-                "Values", null, "3.1", null)).generate();
+                "Values", null, "3.1", null, null)).generate();
         assertTrue(given.report().getEntries().stream().noneMatch(entry -> entry.subject().equals("ade.version")));
     }
 

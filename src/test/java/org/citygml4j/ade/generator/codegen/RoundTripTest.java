@@ -5,6 +5,8 @@
 
 package org.citygml4j.ade.generator.codegen;
 
+import org.citygml4j.ade.generator.ADEGenerator;
+import org.citygml4j.ade.generator.config.GeneratorConfig;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -21,6 +23,7 @@ import java.io.File;
 import java.io.StringReader;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.net.URLConnection;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -31,6 +34,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.jar.JarFile;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -285,6 +289,35 @@ class RoundTripTest {
     private Map<String, Object> checkParents(Path classes, String adeClassName, Path input, String adePackage)
             throws Exception {
         return (Map<String, Object>) run(classes, "checkParents", adeClassName, input.toString(), adePackage);
+    }
+
+    @Test
+    void jarFileWorksOnTheClasspath(@TempDir Path dir) throws Exception {
+        // a cached connection would keep the JAR file open
+        URLConnection.setDefaultUseCaches("jar", false);
+        Path jar = dir.resolve("lib/testade.jar");
+        ADEGenerator generator = new ADEGenerator(new GeneratorConfig(testADESchema(), dir.resolve("out"),
+                "org.example.testade", "Test ADE", null, "1.2", null, jar));
+        ADEGenerator.Result result = generator.run();
+        assertFalse(result.report().hasErrors(), () -> result.report().getEntries().toString());
+        assertTrue(result.files().contains(jar.toAbsolutePath()));
+        assertTrue(Files.exists(dir.resolve("out/java/org/example/testade/TestADE.java")));
+
+        try (JarFile file = new JarFile(jar.toFile())) {
+            assertEquals("Test ADE", file.getManifest().getMainAttributes().getValue("Implementation-Title"));
+            assertEquals("1.2", file.getManifest().getMainAttributes().getValue("Implementation-Version"));
+            assertNotNull(file.getEntry("org/example/testade/schema/testADE.xsd"));
+        }
+
+        assertEquals(List.of("org.example.testade.TestADE"), run(jar, "loadADEs"));
+        String adeClass = "org.example.testade.TestADE";
+        String output = (String) run(jar, "roundTrip", adeClass, allElementsDataset().toString());
+        assertTrue(output.contains("http://www.citygml.org/ade/TestADE/2.0"), output);
+        assertEquals(List.of(), run(jar, "validate", adeClass, output));
+
+        byte[] first = Files.readAllBytes(jar);
+        generator.run();
+        assertArrayEquals(first, Files.readAllBytes(jar));
     }
 
     // the generated classes replace the samples, each run gets a class loader of its own
