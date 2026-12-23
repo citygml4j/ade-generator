@@ -14,11 +14,17 @@ origin.
 | `testade` | https://github.com/3dcitydb/extension-test-ade (`resources/datasets`) | 9844e65 | Apache License 2.0 |
 | `utility` | https://github.com/tum-gis/citygml3-utility-network-ade (`XSD`) | 602fa5f | Apache License 2.0 |
 | `utility20` | https://github.com/TatjanaKutzner/CityGML-UtilityNetwork-ADE (`XSD`) | b8179f2 | Apache License 2.0 |
+| `utility20/datasets` | https://github.com/vp717/CityGML-UtilityNetwork-ADE-Nanaimo-Water-Network-Sample (`data_out`), changed, see below | dd5f582 | source data: Open Government Licence – Nanaimo |
 | `3cim` | https://github.com/3CIM/3CIM2.0 (`CityGML-3CIM.xsd`) | 053b255 | CC0 1.0 |
 
 `iur32/schema/iur-3.2.xsd` and `iur40/schema/iur-4.0.xsd` are written for the tests: they only import the i-UR schemas
-of their version. i-UR 4.0 and `utility` are CityGML 3.0 ADEs, the others are CityGML 2.0 ADEs. The Utility Network ADEs
-have no sample data.
+of their version. i-UR 4.0 and `utility` are CityGML 3.0 ADEs, the others are CityGML 2.0 ADEs. `utility`
+has no sample data.
 
 Change: `3cim/schema/CityGML-3CIM.xsd` lacks the import of the ShapeChange schema from shapechange.net, because the
 tests must not use the network. The schema only describes the tagged values in the annotations.
+
+Change: `utility20/datasets/nanaimo_water_pipes.gml` is an excerpt of the Nanaimo sample with 24 of 4579 pipes, upgraded
+from version 0.9.2 of the Utility Network ADE to 0.9.9. Street addresses and parcel numbers are left out. Contains
+information licenced under the Open Government Licence – Nanaimo
+(https://www.nanaimo.ca/your-government/maps-data/open-data-catalogue/open-data-catalogue-licence).

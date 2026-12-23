@@ -1286,8 +1286,19 @@ object element inside, so nothing led to a Java class. `ValueTypes` now maps the
 CityGML versions.
 
 The ADE needs no configuration file, is generated without errors and warnings, and compiles: 123 model classes and
-126 adapters. It has no sample data either; its schemas are part of the test corpus, and the synthetic dataset
-round-trips and is valid.
+126 adapters. Its schemas are part of the test corpus, and the synthetic dataset round-trips and is valid.
+
+**Sample data:** a water network of Nanaimo exists for version 0.9.2
+(https://github.com/vp717/CityGML-UtilityNetwork-ADE-Nanaimo-Water-Network-Sample).
+
+- The sample was upgraded to 0.9.9: elements renamed and reordered, each `ExteriorMaterial` turned into a
+  `Construction` with one layer, `distribution` replaced by `supply`, empty `locationQuality` elements dropped,
+  `lod1Geometry` changed to `lod0Curve`, and `#` added to the references.
+- The whole upgraded file (4579 pipes, 15.6 MB) is valid and round-trips with the same ADE content in the same order.
+  An excerpt with 24 pipes is part of the test corpus.
+- Version 0.9.2 of the ADE can be generated too, with three names in the configuration file. Reading the original
+  sample loses its 7 `ExteriorMaterial` objects: they are members of the city model but not city objects, and
+  citygml4j reads only city objects from `cityObjectMember`. This is not a generator issue.
 
 ## One model for both versions
 
