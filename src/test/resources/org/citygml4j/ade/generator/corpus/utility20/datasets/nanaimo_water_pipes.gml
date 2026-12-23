@@ -1387,4 +1387,17 @@
       </utility:medium>
     </utility:Network>
   </core:cityObjectMember>
+  <core:cityObjectMember>
+    <utility:Construction gml:id="ConstructionID_cabc2b5d-e4a2-11e7-9dfd-40e230b7519d">
+      <utility:materialLayer>
+        <utility:MaterialLayer gml:id="MaterialLayerID_cabc2b5d-e4a2-11e7-9dfd-40e230b7519d">
+          <utility:material>
+            <utility:Material gml:id="MaterialID_cabc2b5d-e4a2-11e7-9dfd-40e230b7519d">
+              <utility:type>PVC</utility:type>
+            </utility:Material>
+          </utility:material>
+        </utility:MaterialLayer>
+      </utility:materialLayer>
+    </utility:Construction>
+  </core:cityObjectMember>
 </core:CityModel>

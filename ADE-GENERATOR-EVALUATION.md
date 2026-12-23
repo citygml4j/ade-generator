@@ -1295,10 +1295,12 @@ The ADE needs no configuration file, is generated without errors and warnings, a
   `Construction` with one layer, `distribution` replaced by `supply`, empty `locationQuality` elements dropped,
   `lod1Geometry` changed to `lod0Curve`, and `#` added to the references.
 - The whole upgraded file (4579 pipes, 15.6 MB) is valid and round-trips with the same ADE content in the same order.
-  An excerpt with 24 pipes is part of the test corpus.
-- Version 0.9.2 of the ADE can be generated too, with three names in the configuration file. Reading the original
-  sample loses its 7 `ExteriorMaterial` objects: they are members of the city model but not city objects, and
-  citygml4j reads only city objects from `cityObjectMember`. This is not a generator issue.
+  An excerpt with 24 pipes is part of the test corpus. It also has a `Construction` as a direct member of the city
+  model, like the `ExteriorMaterial` objects of the original.
+- Version 0.9.2 of the ADE can be generated too, with three names in the configuration file. The 7
+  `ExteriorMaterial` objects of the original sample are members of the city model but not city objects. citygml4j
+  used to lose such objects when reading `cityObjectMember`. This is fixed: they are now in
+  `CityModel.getFeatureMembers()` and are written as `gml:featureMember`.
 
 ## One model for both versions
 
