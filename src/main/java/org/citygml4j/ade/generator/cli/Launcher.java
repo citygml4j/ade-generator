@@ -37,7 +37,7 @@ import java.util.stream.Collectors;
                 GenerateCommand.class
         })
 public class Launcher implements Callable<Integer>, CommandLine.IVersionProvider {
-    static final String APP_COMMAND = "citygml4j-ade-generator";
+    static final String APP_COMMAND = "ade-generator";
 
     @Option(names = {"-L", "--log-level"}, scope = ScopeType.INHERIT, paramLabel = "<level>",
             description = "Log level: ${COMPLETION-CANDIDATES} (default: ${DEFAULT-VALUE}).")

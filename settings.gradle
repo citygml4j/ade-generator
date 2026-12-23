@@ -2,4 +2,4 @@ plugins {
     id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
 }
 
-rootProject.name = 'citygml4j-ade-generator'
+rootProject.name = 'ade-generator'

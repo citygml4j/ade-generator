@@ -17,7 +17,7 @@ import java.nio.file.Path;
 
 // a reduced version of the logging of citydb-tool: same pattern, console and file output
 public class LoggerManager {
-    public static final String DEFAULT_LOG_FILE = "citygml4j-ade-generator.log";
+    public static final String DEFAULT_LOG_FILE = "ade-generator.log";
 
     private static final String LOG_PATTERN = "[%d{HH:mm:ss} %p] %m%n";
     private static final String CONSOLE_APPENDER_NAME = "LOG_CONSOLE";

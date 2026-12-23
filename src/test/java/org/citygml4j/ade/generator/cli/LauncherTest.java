@@ -67,7 +67,7 @@ class LauncherTest {
         assertEquals(CommandLine.ExitCode.SOFTWARE, generate(Path.of("no-such-schema.xsd")));
         assertTrue(log().contains("ERROR] Failed to generate the ADE module."), log());
         assertTrue(log().contains("no-such-schema.xsd"), log());
-        assertTrue(log().contains("WARN] citygml4j-ade-generator execution failed."), log());
+        assertTrue(log().contains("WARN] ade-generator execution failed."), log());
     }
 
     @Test
@@ -86,7 +86,7 @@ class LauncherTest {
         assertTrue(log().contains("INFO] Reading ADE schema " + TESTADE.toAbsolutePath().normalize()), log());
         assertTrue(log().contains("INFO] Found CityGML 3.0 ADE with 1 namespace(s)."), log());
         assertTrue(log().contains("INFO] Generation summary:"), log());
-        assertTrue(log().contains("INFO] citygml4j-ade-generator successfully completed."), log());
+        assertTrue(log().contains("INFO] ade-generator successfully completed."), log());
         assertFalse(log().contains("DEBUG]"), log());
     }
 
