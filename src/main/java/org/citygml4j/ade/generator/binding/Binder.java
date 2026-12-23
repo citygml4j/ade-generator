@@ -48,7 +48,7 @@ public class Binder {
 
     private final Map<ADERef, TypeDef> typeDefs = new HashMap<>();
     private final Map<ADERef, ClassName> classNames = new HashMap<>();
-    private final Map<ADERef, String> packages = new HashMap<>();
+    private final Map<String, String> packages = new HashMap<>();
     private final Map<String, String> prefixes = new HashMap<>();
     private final Map<ADERef, Map<Association, ClassName>> propertyClasses = new HashMap<>();
     private final Set<String> usedMappings = new HashSet<>();
@@ -72,17 +72,12 @@ public class Binder {
         version = model.cityGMLVersion();
 
         model = applyMapping(model);
-        boolean single = model.namespaces().size() == 1;
+        assignPackages(model);
         for (ADENamespace namespace : model.namespaces()) {
-            if (namespace.types().isEmpty()) {
-                continue;
-            }
-
-            String packageName = single ? basePackage : basePackage + "." + packageSegment(namespace);
+            String packageName = packages.get(namespace.uri());
             for (TypeDef typeDef : namespace.types()) {
                 ADERef ref = new ADERef(namespace.uri(), typeDef.name());
                 typeDefs.put(ref, typeDef);
-                packages.put(ref, packageName);
                 classNames.put(ref, ClassName.get(packageName + ".model", JavaNames.className(typeDef.name())));
             }
         }
@@ -91,9 +86,6 @@ public class Binder {
 
         List<BoundNamespace> namespaces = new ArrayList<>();
         for (ADENamespace namespace : model.namespaces()) {
-            String packageName = single || namespace.types().isEmpty() ?
-                    basePackage :
-                    packages.get(new ADERef(namespace.uri(), namespace.types().getFirst().name()));
             List<BoundType> types = new ArrayList<>();
             for (TypeDef typeDef : namespace.types()) {
                 BoundType type = bind(namespace, typeDef);
@@ -110,7 +102,8 @@ public class Binder {
             }
 
             checkClassNames(namespace, types, properties);
-            namespaces.add(new BoundNamespace(namespace, packageName, types, properties));
+            namespaces.add(new BoundNamespace(namespace, packages.get(namespace.uri()), types,
+                    properties));
         }
 
         mapping.properties().keySet().stream()
@@ -123,6 +116,43 @@ public class Binder {
                 .forEach(key -> report.error(key, "The configuration file entry matches no type of the schema."));
 
         return new Binding(model, namespaces);
+    }
+
+    private void assignPackages(ADEModel model) {
+        boolean single = model.namespaces().size() == 1;
+        Map<String, String> owners = new HashMap<>();
+        for (ADENamespace namespace : model.namespaces()) {
+            Mapping.NamespaceMapping namespaceMapping = mapping.namespaces().get(namespace.uri());
+            String packageName = namespaceMapping != null ? namespaceMapping.packageName() : null;
+            if (namespace.types().isEmpty()) {
+                if (packageName != null) {
+                    report.warning(namespace.uri(), "The package " + packageName + " from the configuration file is " +
+                            "not used, because the namespace has no content.");
+                }
+
+                packages.put(namespace.uri(), basePackage);
+                continue;
+            }
+
+            if (packageName != null && !SourceVersion.isName(packageName)) {
+                report.error(namespace.uri(), "The package " + packageName + " from the configuration file is not a " +
+                        "valid Java package name.");
+                packageName = null;
+            }
+
+            if (packageName == null) {
+                packageName = single ? basePackage : basePackage + "." + packageSegment(namespace);
+            }
+
+            // packages that only differ in case are the same folder on some file systems
+            String owner = owners.putIfAbsent(packageName.toLowerCase(Locale.ROOT), namespace.uri());
+            if (owner != null) {
+                report.error(namespace.uri(), "The Java package " + packageName + " is already used for the namespace " +
+                        owner + ". Set another one with \"package\" in the configuration file.");
+            }
+
+            packages.put(namespace.uri(), packageName);
+        }
     }
 
     private String packageSegment(ADENamespace namespace) {

@@ -186,10 +186,11 @@ class CorpusRoundTripTest {
         return module;
     }
 
+    // the package covers namespaces with a package of their own outside the base package
     @SuppressWarnings("unchecked")
     private Map<String, Object> check(GeneratedModule module, ADE ade, Path input) throws Exception {
         return (Map<String, Object>) run(module, "check", ade.adeClass(), input.toString(), "v2_0",
-                ade.basePackage());
+                "generated");
     }
 
     // the global and local elements the schema declares in the namespace, except abstract ones

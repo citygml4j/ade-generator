@@ -5,6 +5,8 @@
 
 package org.citygml4j.ade.generator.config;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import java.util.List;
 import java.util.Map;
 
@@ -23,7 +25,8 @@ public record Mapping(Map<String, NamespaceMapping> namespaces, Map<String, Type
         this(namespaces, Map.of(), properties);
     }
 
-    public record NamespaceMapping(String prefix) {
+    // packageName: the full name of the package that holds the model, adapter and module packages of the namespace
+    public record NamespaceMapping(String prefix, @JsonProperty("package") String packageName) {
     }
 
     // boundaries: the boundary types a space accepts as <prefix>:<TypeName>, besides those of any ADE

@@ -235,10 +235,79 @@ class BinderTest {
         assertFalse(mapped.hasErrors(), () -> mapped.getEntries().toString());
 
         Report unknown = new Report();
-        new Binder("org.example", new Mapping(Map.of("urn:none", new Mapping.NamespaceMapping("n")), Map.of()),
+        new Binder("org.example", new Mapping(Map.of("urn:none", new Mapping.NamespaceMapping("n", null)), Map.of()),
                 getClass().getClassLoader(), unknown).bind(constructs);
         assertTrue(unknown.getEntries().contains(new Report.Entry(Report.Level.ERROR, "urn:none",
                 "The configuration file entry matches no namespace of the schema.")));
+    }
+
+    private static Binding bindNamespaces(Map<String, String> prefixes, Map<String, String> packages, Report report) {
+        List<ADENamespace> namespaces = new ArrayList<>();
+        namespaces.add(new ADENamespace("urn:empty", null, null, List.of()));
+        new TreeMap<>(prefixes).forEach((uri, prefix) -> namespaces.add(new ADENamespace(uri, prefix, null,
+                List.of(new EnumType("Kind", List.of("a"), List.of())))));
+        Map<String, Mapping.NamespaceMapping> mappings = new HashMap<>();
+        packages.forEach((uri, name) -> mappings.put(uri, new Mapping.NamespaceMapping(null, name)));
+        return new Binder("org.example", new Mapping(mappings, Map.of()), BinderTest.class.getClassLoader(), report)
+                .bind(new ADEModel("Test", "Test", "1.0", model.cityGMLVersion(), namespaces));
+    }
+
+    private static List<String> modelPackages(Binding binding) {
+        return binding.namespaces().stream()
+                .flatMap(namespace -> namespace.types().stream())
+                .map(type -> type.className().packageName())
+                .toList();
+    }
+
+    @Test
+    void mappingFileSetsThePackageOfANamespace() {
+        Map<String, String> prefixes = Map.of("urn:a", "a", "urn:b", "b");
+        Report report = new Report();
+        assertEquals(List.of("org.example.a.model", "org.example.b.model"),
+                modelPackages(bindNamespaces(prefixes, Map.of(), report)));
+        Binding binding = bindNamespaces(prefixes, Map.of("urn:b", "com.other"), report);
+        assertEquals(List.of("org.example.a.model", "com.other.model"), modelPackages(binding));
+        assertEquals("com.other", binding.namespaces().get(2).basePackage());
+        assertEquals("b", binding.namespaces().get(2).namespace().prefix());
+
+        // the base package is allowed for one namespace
+        assertEquals(List.of("org.example.model", "org.example.b.model"),
+                modelPackages(bindNamespaces(prefixes, Map.of("urn:a", "org.example"), report)));
+        assertEquals(List.of(), report.getEntries());
+    }
+
+    @Test
+    void mappingFileSetsThePackageOfASingleNamespace() throws Exception {
+        Report report = new Report();
+        Binding binding = new Binder("org.example", new Mapping(Map.of("http://example.org/ade/constructs/2.0",
+                new Mapping.NamespaceMapping("constructs", "com.other")), constructsMapping(null).properties()),
+                getClass().getClassLoader(), report).bind(constructs());
+        assertFalse(report.hasErrors(), () -> report.getEntries().toString());
+        assertEquals(Set.of("com.other.model"), Set.copyOf(modelPackages(binding)));
+    }
+
+    @Test
+    void reportsUnusablePackagesOfNamespaces() {
+        Map<String, String> prefixes = Map.of("urn:a", "a", "urn:b", "b");
+        Report invalid = new Report();
+        bindNamespaces(prefixes, Map.of("urn:a", "org.new.a"), invalid);
+        assertEquals(List.of(new Report.Entry(Report.Level.ERROR, "urn:a", "The package org.new.a from the " +
+                "configuration file is not a valid Java package name.")), invalid.getEntries());
+
+        Report duplicate = new Report();
+        bindNamespaces(prefixes, Map.of("urn:b", "org.example.A"), duplicate);
+        assertEquals(List.of(new Report.Entry(Report.Level.ERROR, "urn:b", "The Java package org.example.A is already " +
+                "used for the namespace urn:a. Set another one with \"package\" in the configuration file.")),
+                duplicate.getEntries());
+
+        Report defaults = new Report();
+        bindNamespaces(Map.of("urn:a", "a-b", "urn:b", "aB"), Map.of(), defaults);
+        assertEquals(1, errors(defaults).size());
+
+        Report empty = new Report();
+        bindNamespaces(prefixes, Map.of("urn:empty", "com.other"), empty);
+        assertEquals(List.of(new Report.Entry(Report.Level.WARNING, "urn:empty", "The package com.other from the " +
+                "configuration file is not used, because the namespace has no content.")), empty.getEntries());
     }
 
     @Test
@@ -280,7 +349,7 @@ class BinderTest {
 
     private static Mapping constructsMapping(String prefix) {
         return new Mapping(prefix != null ?
-                Map.of("http://example.org/ade/constructs/2.0", new Mapping.NamespaceMapping(prefix)) :
+                Map.of("http://example.org/ade/constructs/2.0", new Mapping.NamespaceMapping(prefix, null)) :
                 Map.of(),
                 Map.of((prefix != null ? prefix : "constructs") + ":immissionPoints",
                         new Mapping.PropertyMapping(null, null, 1)));

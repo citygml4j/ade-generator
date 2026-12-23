@@ -1033,15 +1033,32 @@ with two objects:
 - The old mapping file format is dropped without transition (nothing was released). The test mapping files are now
   `*-config.json` with a `mapping` object.
 
-### Next: package per namespace (proposed, not implemented)
+### Package per namespace
 
-The package of a namespace is `<base package>.<prefix>` and can only be changed through the prefix, which also
-goes into the written XML. Proposal: `package` (a full package name) next to `prefix` in
-`mapping.namespaces.<uri>`. The namespace's `model`, `adapter` and `module` packages go below it; the main ADE
-class and the walker stay in the base package. With a single namespace it overrides the base package for the
-namespace's classes. Keyed by namespace rather than schema file, because the generator makes one package and one
-`ADEModule` per namespace, and a namespace split over files with `xs:include` stays one namespace. Errors: an
-invalid package name, two namespaces with the same package. Warning: `package` on a namespace without content.
+`package` next to `prefix` in `mapping.namespaces.<uri>` sets the package of a namespace as a full package name.
+Before, it could only be changed through the prefix, which also goes into the written XML.
+
+```json
+"namespaces": {
+  "http://example.org/ade/noise": { "prefix": "noise", "package": "org.example.noise.objects" }
+}
+```
+
+- **What moves:** the `model`, `adapter` and `module` packages of the namespace go below its package. The main ADE
+  class, the walker and the schema files stay in the base package.
+- **Default:** unchanged, `<base package>.<prefix>`, or the base package if the ADE has a single namespace.
+- **The prefix is still needed** for the written XML, the module class name and the keys of the configuration file.
+- **Keyed by namespace** rather than schema file, because the generator makes one package and one `ADEModule` per
+  namespace, and a namespace split over files with `xs:include` stays one namespace.
+- **Errors:** an invalid package name, and two namespaces with the same package. The second check ignores case,
+  because such packages are the same folder on some file systems, and it includes the default packages: the prefixes
+  `a-b` and `aB` give the same package, where classes with the same name overwrote each other without notice before.
+  One namespace may use the base package itself.
+- **Warning:** `package` on a namespace without content, which is not used.
+- **Implementation:** `Mapping.NamespaceMapping.packageName` and `Binder.assignPackages`; the code generators
+  already took the package from `BoundNamespace`.
+- **Tests:** `BinderTest` for the default, the override and the reports; the i-UR round trip generates `uro` into a
+  package outside the base package.
 
 ## One model for both versions
 
@@ -1139,7 +1156,8 @@ apart needs a structural comparison.
 
 1. **One Java package per namespace.** Needed anyway, because the duplicate names would clash in one package.
    The default package is a configured base package plus the namespace's prefix from the schema (`…uro`), not a
-   name derived from the namespace URI.
+   name derived from the namespace URI. The configuration file can set another one (see
+   "Package per namespace").
 2. **One `CityGMLADE` per run, one `ADEModule` per namespace that declares components.** A namespace without
    content, like the `iur/1.4` entry schema, gets no module. citygml4j 4 supports this already:
    `getADEModules()` returns a list, and `CityGMLADELoader` registers modules by CityGML version and

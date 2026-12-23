@@ -27,7 +27,9 @@ import java.util.Objects;
  *     "package": "org.example.noise"
  *   },
  *   "mapping": {
- *     "namespaces": { "http://example.org/ade/noise": { "prefix": "noise" } },
+ *     "namespaces": {
+ *       "http://example.org/ade/noise": { "prefix": "noise", "package": "org.example.noise.objects" }
+ *     },
  *     "types": {
  *       "noise:FacilityType": { "boundaries": ["con:AbstractConstructionSurfaceType"] }
  *     },
@@ -40,6 +42,10 @@ import java.util.Objects;
  *   }
  * }
  * }</pre>
+ *
+ * <p>The classes of a namespace are generated below its {@code package}. It defaults to the base package if the ADE
+ * has a single namespace, and to the base package followed by the namespace prefix otherwise. The main ADE class, the
+ * walker and the schema files always belong to the base package.
  *
  * <p>The name and the base package must be given, here or in the configuration file. The class name defaults to the
  * name turned into a Java class name, and the version to the {@code version} attribute of the schema.
