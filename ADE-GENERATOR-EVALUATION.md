@@ -1146,8 +1146,8 @@ without setting up a project.
   Round trips need a class loader of their own per ADE, but not per dataset: `IsolatedRunner` keeps the class loader
   and the context for all tests of a generated module. The test classes run in up to three processes.
 - **Parallel ADEs:** `CorpusRoundTripTest` works on up to four ADEs at the same time, with one lock per ADE. Only
-  tests marked with `@Execution(CONCURRENT)` run in parallel threads. The full suite takes about 1.5 instead of
-  2.5 minutes.
+  tests marked with `@Execution(CONCURRENT)` run in parallel threads. In one comparison, `CorpusRoundTripTest` alone
+  took 1:21 instead of 2:37 minutes; the time of the full suite depends much on the load of the machine.
 - **Few files:** the tests load each generated module from one JAR, and `JarBuilder` keeps the compiler output in
   memory. Opening thousands of small source and class files took most of the time on Windows: the two i-UR 3.2 tests of
   `CorpusRoundTripTest` need 43 to 49 instead of 175 seconds on the same loaded machine.
