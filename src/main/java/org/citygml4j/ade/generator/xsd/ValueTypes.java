@@ -24,6 +24,7 @@ public final class ValueTypes {
 
     enum Encoding {
         ADAPTER,
+        ENUM,
         DOUBLE_LIST
     }
 
@@ -72,6 +73,8 @@ public final class ValueTypes {
         gml("StringOrRefType", "deprecated.StringOrRef");
         gml("DirectPositionType", "geometry.DirectPosition");
         gml("GeometricComplexPropertyType", "geometry.complexes.GeometricComplexProperty");
+        gml("QuantityExtentType", "valueobjects.QuantityExtent");
+        gml("SignType", "basictypes.Sign", Encoding.ENUM);
 
         doubleList("http://www.opengis.net/citygml/appearance/2.0", "Color", "Color");
         doubleList("http://www.opengis.net/citygml/appearance/2.0", "ColorPlusOpacity", "ColorPlusOpacity");
@@ -104,7 +107,11 @@ public final class ValueTypes {
     }
 
     private static void gml(String type, String className) {
-        LibraryType libraryType = new LibraryType(GML_MODEL + className, Encoding.ADAPTER);
+        gml(type, className, Encoding.ADAPTER);
+    }
+
+    private static void gml(String type, String className, Encoding encoding) {
+        LibraryType libraryType = new LibraryType(GML_MODEL + className, encoding);
         LIBRARY_TYPES.put(new QName(GML, type), libraryType);
         LIBRARY_TYPES.put(new QName(GML_3_1, type), libraryType);
     }

@@ -1145,7 +1145,7 @@ without setting up a project.
 - **Speed:** setting up citygml4j (finding the adapters, parsing the CityGML and GML schemas) takes 1 to 2 seconds.
   Round trips need a class loader of their own per ADE, but not per dataset: `IsolatedRunner` keeps the class loader
   and the context for all tests of a generated module. The test classes run in up to three processes.
-- **Corpus:** the schemas and datasets of the Noise, Energy, i-UR, 3CIM and 2.0 TestADE are copied to
+- **Corpus:** the schemas and datasets of the Noise, Energy, i-UR, Utility Network, 3CIM and 2.0 TestADE are copied to
   `src/test/resources/org/citygml4j/ade/generator/corpus`, so no test is skipped on other machines. The README there
   has the origins and licences.
 
@@ -1237,6 +1237,39 @@ i-UR 4.0 is part of the test corpus (user decision, no licence is stated for it)
   and the parent check finds no violation.
 - The synthetic dataset covers all 98 concrete hook types. 22 elements are left out: they belong to types that no
   property holds; of `uro:IfcCoordinateReferenceSystemSelect` only the type is used, never the element.
+
+## Library types without support: Utility Network ADE
+
+Agreed and implemented 2026-12-23. The Utility Network ADE (https://github.com/tum-gis/citygml3-utility-network-ade,
+version 0.9.9) is a CityGML 3.0 ADE with one namespace in two schema files: 81 object types, 1 hook and
+9 enumerations. The generator reported 13 errors with three causes:
+
+| Cause | Errors | Solution |
+|---|---|---|
+| `gml:QuantityExtentType` was not supported | 11 | `ValueTypes` maps it to `QuantityExtent` of gml-objects |
+| `gml:SignType` is an enumeration of GML (`AbstractLinkType/direction`) | 1 | `ValueTypes` maps it to the enum `Sign`, with the new encoding `ENUM`; the adapters use `fromValue` and `toValue`, as for enumerations of the ADE |
+| gml-objects has no property class for `gml:PolygonPatch` (`SweepGeometryType/polygon`) | 1 | The ADE gets a `PolygonPatchProperty` |
+
+### Property classes for library classes
+
+- If neither the core or GML class nor one of its superclasses has a property class, the generator writes a
+  `<Class>Property` with its adapter into the package of the ADE namespace that uses it. The walker visits it like a
+  property class of an ADE type.
+- If a namespace needs the same name for another class or another kind of property (for example inline and by
+  reference), the generator reports an error. No ADE tested so far needs this.
+- The alternative, adding `PolygonPatchProperty` to gml-objects, would only solve this one case.
+
+### Tests
+
+- The ADE has no sample data. It is part of the test corpus with its schemas, and is tested with the synthetic
+  dataset, which has every element of both schema files that is not abstract.
+- `BinderTest` checks the generated property class and the error, `ValueTypesTest` the enumeration.
+
+### Result
+
+The ADE needs no configuration file. It is generated without errors and compiles: 123 model classes and 126 adapters.
+The 3 warnings say that `Node`, `Network` and `FeatureGraph` are used with several kinds of property. The synthetic
+dataset round-trips with the same ADE content, input and output are valid, and the parent check finds no violation.
 
 ## One model for both versions
 

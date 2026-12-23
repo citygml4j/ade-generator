@@ -22,6 +22,7 @@ import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.File;
 import java.io.StringReader;
+import java.net.URI;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
@@ -98,12 +99,15 @@ class CorpusRoundTripTest {
                     "uro/4.0 IfcCoordinateReferenceSystemSelect", "uro/4.0 TrafficObjectUsecaseAttribute",
                     "uro/4.0 minWidth"));
 
+    private static final ADE UTILITY = new ADE("Utility", CityGMLVersion.v3_0,
+            corpus("utility/schema/CityGML3.0_UtilityNetworkADE.xsd"), null, List.of(), List.of(), Set.of());
+
     // CityGML 3.0 hooks with subtypes, over two namespaces
     private static final ADE HOOKS = new ADE("Hooks", CityGMLVersion.v3_0, resource("hooks/hooks.xsd"), null,
             List.of(resource("hooks/hooks.gml")), List.of(), Set.of());
 
     static Stream<ADE> ades() {
-        return Stream.of(CONSTRUCTS, HOOKS, NOISE, ENERGY, IUR, IUR_32, IUR_40, CIM);
+        return Stream.of(CONSTRUCTS, HOOKS, NOISE, ENERGY, IUR, IUR_32, IUR_40, CIM, UTILITY);
     }
 
     static Stream<Arguments> datasets() throws Exception {
@@ -229,17 +233,31 @@ class CorpusRoundTripTest {
                 ade.version().name(), "generated");
     }
 
-    // the global and local elements the schema declares in the namespace, except abstract ones
+    // the global and local elements the schema and its included files declare in the namespace, except abstract ones
     private Set<String> schemaElements(BoundNamespace namespace) throws Exception {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         factory.setNamespaceAware(true);
-        Document schema = factory.newDocumentBuilder().parse(new File(namespace.namespace().source()));
         Set<String> elements = new TreeSet<>();
-        NodeList nodes = schema.getElementsByTagNameNS(XMLConstants.W3C_XML_SCHEMA_NS_URI, "element");
-        for (int i = 0; i < nodes.getLength(); i++) {
-            org.w3c.dom.Element element = (org.w3c.dom.Element) nodes.item(i);
-            if (element.hasAttribute("name") && !"true".equals(element.getAttribute("abstract"))) {
-                elements.add(namespace.namespace().uri() + " " + element.getAttribute("name"));
+        Set<URI> visited = new HashSet<>();
+        Deque<URI> pending = new ArrayDeque<>(List.of(namespace.namespace().source()));
+        while (!pending.isEmpty()) {
+            URI file = pending.pop();
+            if (!visited.add(file)) {
+                continue;
+            }
+
+            Document schema = factory.newDocumentBuilder().parse(new File(file));
+            NodeList includes = schema.getElementsByTagNameNS(XMLConstants.W3C_XML_SCHEMA_NS_URI, "include");
+            for (int i = 0; i < includes.getLength(); i++) {
+                pending.add(file.resolve(((org.w3c.dom.Element) includes.item(i)).getAttribute("schemaLocation")));
+            }
+
+            NodeList nodes = schema.getElementsByTagNameNS(XMLConstants.W3C_XML_SCHEMA_NS_URI, "element");
+            for (int i = 0; i < nodes.getLength(); i++) {
+                org.w3c.dom.Element element = (org.w3c.dom.Element) nodes.item(i);
+                if (element.hasAttribute("name") && !"true".equals(element.getAttribute("abstract"))) {
+                    elements.add(namespace.namespace().uri() + " " + element.getAttribute("name"));
+                }
             }
         }
 

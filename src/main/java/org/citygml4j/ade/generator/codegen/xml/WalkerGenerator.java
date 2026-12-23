@@ -120,7 +120,8 @@ class WalkerGenerator {
         TypeName cast;
         String variable;
         Association association = field.def().association();
-        if (field.def().value() instanceof ValueRef.ADE) {
+        boolean generated = field.type() instanceof ClassName type && names.isPropertyClass(type);
+        if (generated || field.def().value() instanceof ValueRef.ADE) {
             if (association != Association.NONE) {
                 cast = wildcard(switch (association) {
                     case FEATURE -> FeatureProperty.class;

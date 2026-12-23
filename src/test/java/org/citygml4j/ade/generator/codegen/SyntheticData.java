@@ -13,6 +13,7 @@ import org.citygml4j.core.model.core.AbstractCityObjectProperty;
 import org.citygml4j.core.model.core.AbstractFeature;
 import org.citygml4j.core.model.core.AbstractFeatureProperty;
 import org.citygml4j.core.model.core.CityModel;
+import org.citygml4j.core.model.core.ExternalReference;
 import org.citygml4j.core.model.generics.GenericUnoccupiedSpace;
 import org.citygml4j.core.model.tunnel.Tunnel;
 import org.citygml4j.xml.CityGMLContext;
@@ -23,6 +24,7 @@ import org.xmlobjects.gml.model.base.AbstractGML;
 import org.xmlobjects.gml.model.base.AbstractReference;
 import org.xmlobjects.gml.model.base.Reference;
 import org.xmlobjects.gml.model.basictypes.Code;
+import org.xmlobjects.gml.model.basictypes.DoubleOrNilReason;
 import org.xmlobjects.gml.model.common.GenericElement;
 import org.xmlobjects.gml.model.geometry.AbstractGeometry;
 import org.xmlobjects.gml.model.geometry.DirectPosition;
@@ -39,6 +41,7 @@ import org.xmlobjects.gml.model.geometry.primitives.*;
 import org.xmlobjects.gml.model.temporal.TimeIntervalLength;
 import org.xmlobjects.gml.model.temporal.TimePeriod;
 import org.xmlobjects.gml.model.temporal.TimePosition;
+import org.xmlobjects.gml.model.valueobjects.QuantityExtent;
 import tools.jackson.databind.json.JsonMapper;
 
 import javax.xml.datatype.DatatypeFactory;
@@ -161,6 +164,9 @@ class SyntheticData {
             SyntheticData::lineString,
             () -> new MultiPoint(List.of(new PointProperty(new Point(new DirectPosition(1, 2, 3))))),
             () -> new Point(new DirectPosition(1, 2, 3)),
+            () -> new PolygonPatch(new AbstractRingProperty(new LinearRing(new DirectPositionList(0, 0, 0, 1, 0, 0,
+                    1, 1, 0, 0, 0, 0)))),
+            () -> new ExternalReference(STRING),
             () -> new TimePeriod(new TimePosition("2020-01-01"), new TimePosition("2020-12-31")));
 
     private final CityGMLContext context;
@@ -341,7 +347,7 @@ class SyntheticData {
 
     private Object create(Class<?> type) throws Exception {
         type = concrete(type);
-        if (path.size() > 30) {
+        if (path.size() > 100) {
             throw new IllegalStateException("The required properties of " + type.getName() + " nest too deeply: " +
                     path);
         }
@@ -464,6 +470,8 @@ class SyntheticData {
             return new DirectPosition(1, 2, 3);
         } else if (type == GeometricComplexProperty.class) {
             return new GeometricComplexProperty(new CompositeCurve(List.of(new CurveProperty(lineString()))));
+        } else if (type == QuantityExtent.class) {
+            return new QuantityExtent(List.of(new DoubleOrNilReason(0.5), new DoubleOrNilReason(1.5)), "m");
         } else if (type == TimeIntervalLength.class) {
             return new TimeIntervalLength(1.0, "day");
         } else if (AbstractGeometry.class.isAssignableFrom(type)) {

@@ -30,6 +30,13 @@ class ValueTypesTest {
                     assertTrue(ObjectBuilder.class.isAssignableFrom(adapterClass), entry.getKey() + " builder");
                     assertTrue(ObjectSerializer.class.isAssignableFrom(adapterClass), entry.getKey() + " serializer");
                 }
+                case ENUM -> {
+                    assertTrue(modelClass.isEnum(), entry.getKey() + " enum");
+                    assertEquals(modelClass, modelClass.getMethod("fromValue", String.class).getReturnType(),
+                            entry.getKey() + " fromValue");
+                    assertEquals(String.class, modelClass.getMethod("toValue").getReturnType(),
+                            entry.getKey() + " toValue");
+                }
                 case DOUBLE_LIST -> {
                     Method fromList = modelClass.getMethod("fromList", List.class);
                     assertTrue(Modifier.isStatic(fromList.getModifiers()), entry.getKey() + " fromList");

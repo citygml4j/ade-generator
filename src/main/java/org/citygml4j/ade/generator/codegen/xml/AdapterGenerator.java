@@ -550,6 +550,11 @@ class AdapterGenerator {
                 return libraryCodec(field, subject);
             }
             case ValueRef.Core ignored -> {
+                // a property class generated for a library class
+                if (field.type() instanceof ClassName type && names.isPropertyClass(type)) {
+                    return new UsingAdapter(names.propertyAdapter(type));
+                }
+
                 return libraryCodec(field, subject);
             }
         }
@@ -567,6 +572,8 @@ class AdapterGenerator {
 
         if (type == GenericElement.class) {
             return new DomElement();
+        } else if (type.isEnum()) {
+            return new EnumValue(className);
         }
 
         Optional<Class<?>> adapter = resolver.resolveConcrete(propertyType(field.def()), type);

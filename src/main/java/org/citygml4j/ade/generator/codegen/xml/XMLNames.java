@@ -15,6 +15,7 @@ class XMLNames {
     private final ClassName walkerClass;
     private final Map<String, Module> modules = new LinkedHashMap<>();
     private final Map<ClassName, BoundClass> classes = new HashMap<>();
+    private final Set<ClassName> propertyClasses = new HashSet<>();
     private final Set<ClassName> withSubtypes = new HashSet<>();
 
     record Module(BoundNamespace namespace, ClassName className, String constant) {
@@ -33,6 +34,7 @@ class XMLNames {
                     ClassName.get(namespace.basePackage() + ".module", name + "Module"),
                     constant(name) + "_NAMESPACE"));
 
+            namespace.propertyClasses().forEach(property -> propertyClasses.add(property.className()));
             for (BoundType type : namespace.types()) {
                 if (type instanceof BoundClass boundClass) {
                     classes.put(boundClass.className(), boundClass);
@@ -96,6 +98,10 @@ class XMLNames {
     // the concrete adapter, null for abstract classes
     ClassName adapter(BoundClass boundClass) {
         return boundClass.isAbstract() ? null : adapterClass(boundClass.className(), boundClass.className().simpleName());
+    }
+
+    boolean isPropertyClass(ClassName className) {
+        return propertyClasses.contains(className);
     }
 
     ClassName propertyAdapter(ClassName propertyClass) {

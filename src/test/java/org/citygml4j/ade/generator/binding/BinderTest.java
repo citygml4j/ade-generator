@@ -16,6 +16,7 @@ import org.citygml4j.core.model.common.LevelOfDetail;
 import org.citygml4j.core.visitor.ObjectVisitor;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.xmlobjects.gml.model.geometry.primitives.PolygonPatch;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -477,6 +478,65 @@ class BinderTest {
         assertFalse(frontEnd.hasErrors(), () -> frontEnd.getEntries().toString());
         return new Binder("org.example", new Mapping(Map.of(), properties), BinderTest.class.getClassLoader(),
                 report).bind(values);
+    }
+
+    private static Binding bindPatches(Path dir, String secondAttributes, Report report) throws Exception {
+        Path schema = dir.resolve("patches.xsd");
+        Files.writeString(schema, """
+                <schema xmlns="http://www.w3.org/2001/XMLSchema" xmlns:p="http://example.org/patches"
+                        xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:core="http://www.opengis.net/citygml/3.0"
+                        targetNamespace="http://example.org/patches" elementFormDefault="qualified">
+                  <import namespace="http://www.opengis.net/gml/3.2"
+                          schemaLocation="http://schemas.opengis.net/gml/3.2.1/gml.xsd"/>
+                  <import namespace="http://www.opengis.net/citygml/3.0"
+                          schemaLocation="http://schemas.opengis.net/citygml/3.0/core.xsd"/>
+                  <element name="Patches" type="p:PatchesType" substitutionGroup="gml:AbstractObject"/>
+                  <complexType name="PatchesType">
+                    <sequence>
+                      <element name="first">
+                        <complexType>
+                          <sequence><element ref="gml:PolygonPatch"/></sequence>
+                        </complexType>
+                      </element>
+                      <element name="second">
+                        <complexType>
+                          <sequence minOccurs="0"><element ref="gml:PolygonPatch"/></sequence>
+                          %s
+                        </complexType>
+                      </element>
+                    </sequence>
+                  </complexType>
+                </schema>
+                """.formatted(secondAttributes));
+        Report frontEnd = new Report();
+        ADEModel patches = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), frontEnd).read(schema, "Patches");
+        assertFalse(frontEnd.hasErrors(), () -> frontEnd.getEntries().toString());
+        return new Binder("org.example", new Mapping(Map.of(), Map.of()), BinderTest.class.getClassLoader(), report)
+                .bind(patches);
+    }
+
+    @Test
+    void libraryClassWithoutPropertyClassGetsOne(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        Report report = new Report();
+        Binding binding = bindPatches(dir, "", report);
+        assertEquals(List.of(), errors(report));
+        ClassName property = ClassName.get("org.example.model", "PolygonPatchProperty");
+        assertEquals(List.of(new PropertyClass(property, ClassName.get(PolygonPatch.class), Association.INLINE)),
+                binding.namespaces().get(0).propertyClasses());
+        assertEquals(List.of(property, property), boundClass(binding, "Patches").fields().stream()
+                .map(BoundField::type)
+                .toList());
+    }
+
+    @Test
+    void reportsLibraryClassUsedWithSeveralKindsOfProperty(@org.junit.jupiter.api.io.TempDir Path dir)
+            throws Exception {
+        Report report = new Report();
+        bindPatches(dir, "<attributeGroup ref=\"gml:AssociationAttributeGroup\"/>", report);
+        assertEquals(List.of(new Report.Entry(Report.Level.ERROR, "p:PatchesType/second", "The property class " +
+                "PolygonPatchProperty is already generated for " + PolygonPatch.class.getName() + " with the " +
+                "association INLINE. It cannot be used for " + PolygonPatch.class.getName() + " with the association " +
+                "BY_VALUE_OR_REFERENCE.")), errors(report));
     }
 
     private static List<Report.Entry> errors(Report report) {

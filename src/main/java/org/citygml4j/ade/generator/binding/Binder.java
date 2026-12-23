@@ -47,6 +47,7 @@ public class Binder {
     private final Report report;
 
     private final Map<ADERef, TypeDef> typeDefs = new HashMap<>();
+    private final Map<String, Map<ClassName, PropertyClass>> libraryPropertyClasses = new HashMap<>();
     private final Map<ADERef, ClassName> classNames = new HashMap<>();
     private final Map<String, String> packages = new HashMap<>();
     private final Map<String, String> prefixes = new HashMap<>();
@@ -68,6 +69,7 @@ public class Binder {
         packages.clear();
         prefixes.clear();
         propertyClasses.clear();
+        libraryPropertyClasses.clear();
         usedMappings.clear();
         version = model.cityGMLVersion();
 
@@ -101,6 +103,7 @@ public class Binder {
                         properties.add(new PropertyClass(className, classNames.get(ref), association)));
             }
 
+            properties.addAll(libraryPropertyClasses.getOrDefault(namespace.uri(), Map.of()).values());
             checkClassNames(namespace, types, properties);
             namespaces.add(new BoundNamespace(namespace, packages.get(namespace.uri()), types,
                     properties));
@@ -485,15 +488,16 @@ public class Binder {
                     default -> propertyClass(target.className());
                 };
 
-                if (javaClass == null) {
-                    report.error(subject, property.association() == Association.NONE ?
-                            "The class " + target.className() + " is not available." :
-                            "No property class found for " + target.className() + ".");
+                if (javaClass != null) {
+                    type = typeName(javaClass);
+                    child = Child.class.isAssignableFrom(javaClass);
+                } else if (property.association() != Association.NONE && load(target.className()) != null) {
+                    type = libraryPropertyClass(namespace, load(target.className()), property.association(), subject);
+                    child = true;
+                } else {
+                    report.error(subject, "The class " + target.className() + " is not available.");
                     return null;
                 }
-
-                type = typeName(javaClass);
-                child = Child.class.isAssignableFrom(javaClass);
             }
         }
 
@@ -941,6 +945,23 @@ public class Binder {
         }
 
         return type;
+    }
+
+    // the ADE gets a property class for a library class that has none
+    private ClassName libraryPropertyClass(ADENamespace namespace, Class<?> target, Association association,
+                                           String subject) {
+        ClassName className = ClassName.get(packages.get(namespace.uri()) + ".model",
+                target.getSimpleName() + "Property");
+        PropertyClass propertyClass = new PropertyClass(className, ClassName.get(target), association);
+        PropertyClass existing = libraryPropertyClasses.computeIfAbsent(namespace.uri(), k -> new LinkedHashMap<>())
+                .putIfAbsent(className, propertyClass);
+        if (existing != null && !existing.equals(propertyClass)) {
+            report.error(subject, "The property class " + className.simpleName() + " is already generated for " +
+                    existing.target() + " with the association " + existing.association() + ". It cannot be used for " +
+                    target.getName() + " with the association " + association + ".");
+        }
+
+        return className;
     }
 
     // the property class of the target or of its nearest superclass that has one
