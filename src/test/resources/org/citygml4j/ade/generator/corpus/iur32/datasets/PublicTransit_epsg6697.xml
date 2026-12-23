@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--XMLSpy バージョン 2020 sp1 (x64) により生成されたサンプル XML ファイル (http://www.altova.com)-->
+<core:CityModel xmlns:urt="https://www.geospatial.jp/iur/urt/3.2" xmlns:grp="http://www.opengis.net/citygml/cityobjectgroup/2.0" xmlns:core="http://www.opengis.net/citygml/2.0"  xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:gml="http://www.opengis.net/gml"  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="https://www.geospatial.jp/iur/urt/3.2 iur/schemas/urt/3.2/publicTransit.xsd http://www.opengis.net/citygml/cityobjectgroup/2.0 http://schemas.opengis.net/citygml/cityobjectgroup/2.0/cityObjectGroup.xsd
+   http://www.opengis.net/citygml/2.0 http://schemas.opengis.net/citygml/2.0/cityGMLBase.xsd http://www.opengis.net/gml http://schemas.opengis.net/gml/3.1.1/base/gml.xsd">
+
+<gml:boundedBy>
+		<gml:Envelope srsName="http://www.opengis.net/def/crs/EPSG/0/6697" srsDimension="3">
+			<gml:lowerCorner>36 137 0</gml:lowerCorner>
+			<gml:upperCorner>37 137.3 0</gml:upperCorner>
+		</gml:Envelope>
+</gml:boundedBy>
+	<core:cityObjectMember>
+		<grp:CityObjectGroup>
+			<grp:groupMember>
+				<urt:Route gml:id="route1">
+					<urt:orgId>1</urt:orgId>
+					<urt:longName>中央ルート</urt:longName>
+					<urt:type>3</urt:type>
+					<urt:color>92D050</urt:color>
+					<urt:updateDate>2017-12-01</urt:updateDate>
+					<urt:agency xlink:href="agency7230001002032"/>
+					<urt:parentRoute xlink:href="route1"/>
+				</urt:Route>
+			</grp:groupMember>
+			<grp:groupMember>
+				<urt:Route gml:id="route2">
+					<urt:orgId>2</urt:orgId>
+					<urt:longName>清水町ルート</urt:longName>
+					<urt:type>3</urt:type>
+					<urt:color>FFC000</urt:color>
+					<urt:updateDate>2017-12-01</urt:updateDate>
+					<urt:agency xlink:href="agency7230001002032"/>
+					<urt:parentRoute xlink:href="route2"/>
+				</urt:Route>
+			</grp:groupMember>
+			<grp:groupMember>
+				<urt:Agency gml:id="agency7230001002032">
+					<urt:orgId>7230001002032</urt:orgId>
+					<urt:name>まいどはやバス</urt:name>
+					<urt:url>http://mdtoyama.com/?tid=100324,Asia/Tokyo,ja</urt:url>
+					<urt:timeZone>Asia/Tokyo</urt:timeZone>
+					<urt:language>ja</urt:language>
+					<urt:officialName>株式会社富山市民プラザ　まちづくり事業部</urt:officialName>
+					<urt:zipNumber>9300083</urt:zipNumber>
+					<urt:address>富山県富山市総曲輪３丁目３番１６号ウィズビル３階</urt:address>
+				</urt:Agency>
+			</grp:groupMember>
+			<grp:groupMember>
+				<urt:Calendar gml:id="calendar1">
+					<urt:orgId>毎日</urt:orgId>
+					<urt:monday>true</urt:monday>
+					<urt:tuesday>true</urt:tuesday>
+					<urt:wednesday>true</urt:wednesday>
+					<urt:thursday>true</urt:thursday>
+					<urt:friday>true</urt:friday>
+					<urt:saturday>true</urt:saturday>
+					<urt:sunday>true</urt:sunday>
+					<urt:startDate>2020-01-31</urt:startDate>
+					<urt:endDate>2021-03-31</urt:endDate>
+				</urt:Calendar>
+			</grp:groupMember>
+			<grp:groupMember>
+				<urt:CalendarDate>
+					<urt:orgId>毎日</urt:orgId>
+					<urt:date>2020-02-11</urt:date>
+					<urt:exceptionType>1</urt:exceptionType>
+					<urt:calendar xlink:href="calendar1"/>
+				</urt:CalendarDate>
+			</grp:groupMember>
+			<grp:groupMember>
+				<urt:Stop gml:id="stop1_1">
+					<gml:name>西田地方小学校東</gml:name>
+					<urt:orgId>1_1</urt:orgId>
+					<urt:latitude>36.68549</urt:latitude>
+					<urt:longitude>137.206998</urt:longitude>
+					<urt:zoneId>1_1</urt:zoneId>
+					<urt:locationType>0</urt:locationType>
+					<urt:point>
+						<gml:Point>
+							<gml:pos>36.68549 137.206998 0</gml:pos>
+						</gml:Point>
+					</urt:point>
+				</urt:Stop>
+			</grp:groupMember>
+			<grp:groupMember>
+				<urt:Shape gml:id="shape1">
+					<urt:orgId>1</urt:orgId>
+					<urt:point>
+						<urt:Point>
+							<urt:latitude>36.6993267946332</urt:latitude>
+							<urt:longitude>137.213000565343</urt:longitude>
+							<urt:point>
+								<gml:Point>
+									<gml:pos>36.6993267946332 137.213000565343 0</gml:pos>
+								</gml:Point>
+							</urt:point>
+							<urt:pointSequence>1</urt:pointSequence>
+						</urt:Point>
+					</urt:point>
+					<urt:point>
+						<urt:Point>
+							<urt:latitude>36.699333944</urt:latitude>
+							<urt:longitude>137.2131175</urt:longitude>
+							<urt:point>
+								<gml:Point>
+									<gml:pos>36.699333944 137.2131175 0</gml:pos>
+								</gml:Point>
+							</urt:point>
+							<urt:pointSequence>2</urt:pointSequence>
+						</urt:Point>
+					</urt:point>
+					<urt:point>
+						<urt:Point>
+							<urt:latitude>36.699393258</urt:latitude>
+							<urt:longitude>137.213110883</urt:longitude>
+							<urt:point>
+								<gml:Point>
+									<gml:pos>36.699393258 137.213110883 0</gml:pos>
+								</gml:Point>
+							</urt:point>
+							<urt:pointSequence>3</urt:pointSequence>
+						</urt:Point>
+					</urt:point>
+				</urt:Shape>
+			</grp:groupMember>
+			<grp:groupMember>
+				<urt:Trip gml:id="trip1">
+					<urt:orgId>1+毎日+1</urt:orgId>
+					<urt:headsign>新桜町公園前</urt:headsign>
+					<urt:route xlink:href="route1"/>
+					<urt:calendar xlink:href="calendar1"/>
+					<urt:shape xlink:href="shape1"/>
+					<urt:lod0MultiCurve>
+						<gml:MultiCurve>
+							<gml:curveMembers>
+							<gml:LineString>
+									<gml:pos>36.6993267946332 137.213000565343 0</gml:pos>
+									<gml:pos>36.699333944 137.2131175 0</gml:pos>
+									<gml:pos>36.699393258 137.213110883 0</gml:pos>
+							</gml:LineString>
+							</gml:curveMembers>
+						</gml:MultiCurve>
+					</urt:lod0MultiCurve>
+				</urt:Trip>
+			</grp:groupMember>
+			<grp:groupMember>
+				<urt:FareAttribute gml:id="fare1">
+					<urt:orgId>均一運賃_00</urt:orgId>
+					<urt:price>100</urt:price>
+					<urt:currencyType>JPY</urt:currencyType>
+					<urt:paymentMethod>0</urt:paymentMethod>
+					<urt:transfers>0</urt:transfers>
+				</urt:FareAttribute>
+			</grp:groupMember>
+			<urt:dataType>
+				<urt:StopTime>
+					<urt:arrivalTime>09:20:00</urt:arrivalTime>
+					<urt:departureTime>09:20:00</urt:departureTime>
+					<urt:stopSequence>18</urt:stopSequence>
+					<urt:headsign>グランドプラザ前にいかわ信用金庫</urt:headsign>
+					<urt:pickupType>0</urt:pickupType>
+					<urt:dropoffType>0</urt:dropoffType>
+					<urt:trip xlink:href="trip1"/>
+					<urt:stop xlink:href="stop1_1"/>
+				</urt:StopTime>
+			</urt:dataType>
+			<urt:dataType>
+				<urt:FeedInfo>
+					<urt:publisherName>富山県富山市</urt:publisherName>
+					<urt:publisherUrl>https://www.city.toyama.toyama.jp/</urt:publisherUrl>
+					<urt:language codeSpace="https://www.geospatial.jp/iur/codelists/3.1/Common_language.xml">ja</urt:language>
+					<urt:startDate>2020-01-31</urt:startDate>
+					<urt:endDate>2021-03-31</urt:endDate>
+					<urt:version>2020v1</urt:version>
+				</urt:FeedInfo>
+			</urt:dataType>
+			<urt:dataType>
+				<urt:FareRule>
+					<urt:fare xlink:href="fare1"/>
+					<urt:route xlink:href="route1"/>
+				</urt:FareRule>
+			</urt:dataType>
+		</grp:CityObjectGroup>
+	</core:cityObjectMember>
+</core:CityModel>

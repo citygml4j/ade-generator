@@ -42,7 +42,13 @@ class CorpusRoundTripTest {
     @TempDir
     static Path tmp;
 
-    record ADE(String name, Path schema, String mapping, List<Path> datasets) {
+    // withoutSubclass: abstract classes without a concrete one; unused: elements that no other element can hold
+    record ADE(String name, Path schema, String mapping, List<Path> datasets, List<String> withoutSubclass,
+               Set<String> unused) {
+        ADE(String name, Path schema, String mapping, List<Path> datasets) {
+            this(name, schema, mapping, datasets, List.of(), Set.of());
+        }
+
         String basePackage() {
             return "generated." + name.toLowerCase(Locale.ROOT);
         }
@@ -63,6 +69,13 @@ class CorpusRoundTripTest {
             List.of(corpus("energy/datasets"), corpus("energy/datasets-fme")));
     private static final ADE IUR = new ADE("IUR", corpus("iur/schema/UrbanRevitalizationADE.xsd"), "iur-config.json",
             List.of());
+    private static final ADE IUR_32 = new ADE("IUR32", corpus("iur32/schema/iur-3.2.xsd"), "iur32-config.json",
+            List.of(corpus("iur32/datasets"), corpus("iur32/datasets-fixture")), List.of("RoomAttribute"),
+            Set.of("uro/3.2 IfcCoordinateReferenceSystemSelect", "urf/3.2 ItemRecordType",
+                    "urf/3.2 NumberOfHouseholds", "urf/3.2 SummaryRecordType",
+                    "urf/3.2 UrbanPlanningBasicSurveyTable", "urf/3.2 classCode", "urf/3.2 classLabel",
+                    "urf/3.2 dataItemNumber", "urf/3.2 item", "urf/3.2 record", "urf/3.2 referenceDate",
+                    "urf/3.2 tableName", "urf/3.2 unit"));
     private static final ADE CIM = new ADE("CIM", corpus("3cim/schema/CityGML-3CIM.xsd"), null, List.of());
 
     // the constructs of the corpus in one schema
@@ -70,7 +83,7 @@ class CorpusRoundTripTest {
             "constructs_v2-config.json", List.of(resource("constructs_v2.gml")));
 
     static Stream<ADE> ades() {
-        return Stream.of(CONSTRUCTS, NOISE, ENERGY, IUR, CIM);
+        return Stream.of(CONSTRUCTS, NOISE, ENERGY, IUR, IUR_32, CIM);
     }
 
     static Stream<Arguments> datasets() throws Exception {
@@ -81,7 +94,7 @@ class CorpusRoundTripTest {
                     arguments.add(Arguments.of(ade, dir));
                 } else if (Files.isDirectory(dir)) {
                     try (Stream<Path> files = Files.list(dir)) {
-                        files.filter(file -> file.toString().endsWith(".gml"))
+                        files.filter(file -> file.toString().matches(".*\\.(gml|xml)"))
                                 .sorted()
                                 .forEach(file -> arguments.add(Arguments.of(ade, file)));
                     }
@@ -99,7 +112,9 @@ class CorpusRoundTripTest {
         try (URLClassLoader loader = new URLClassLoader(new URL[]{module.classes().toUri().toURL()},
                 getClass().getClassLoader())) {
             ModelContract contract = new ModelContract(module.binding(), loader);
-            assertEquals(List.of(), contract.check());
+            assertEquals(ade.withoutSubclass().stream()
+                    .map(name -> name + ": no concrete class to check it on")
+                    .toList(), contract.check());
             assertTrue(contract.checks() > 0);
         }
     }
@@ -144,6 +159,7 @@ class CorpusRoundTripTest {
 
         Set<String> missing = new TreeSet<>(schemaElements);
         missing.removeAll(elements);
+        missing.removeIf(element -> ade.unused().stream().anyMatch(element::endsWith));
         Set<String> unknown = new TreeSet<>(elements);
         unknown.removeAll(schemaElements);
         assertEquals(Set.of(), missing, "elements missing from the synthetic dataset");

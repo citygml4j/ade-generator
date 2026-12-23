@@ -885,6 +885,14 @@ each case.
 - An enumeration value listed twice gives one constant.
 - The generic adapter of a concrete class is named `Generic<Name>Adapter` where `Abstract<Name>Adapter` is not free:
   if the class name itself starts with `Abstract`, or if the ADE also has a class `Abstract<Name>`.
+- A type whose element is abstract gives an abstract class, even if the type itself is not abstract.
+- i-UR 3.2 is part of the test corpus: the official samples, a building with every `uro` building attribute and the
+  synthetic dataset. 13 elements are left out of the latter because no other element can hold them. The older
+  versions are not in the corpus. In 3.0, `uro:ControlPoint` requires a `ControlPoint` inside itself, so that no
+  valid instance exists.
+- Open: i-UR 4.0 is a CityGML 3.0 ADE whose hook types have subtypes (`urc:DisasterRiskAttribute` extends
+  `ADEOfAbstractCityObjectType`, `urc:TsunamiRiskAttribute` extends it further down). The generator only takes direct
+  extensions of `ADEOf…` as hooks and reports 70 errors for the others.
 - Name clashes with inherited getters (`id`, `location`, `validFrom`, `boundedBy`) stay errors, to be solved with
   `name` in the configuration file.
 

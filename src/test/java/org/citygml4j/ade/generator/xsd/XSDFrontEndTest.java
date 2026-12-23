@@ -188,8 +188,8 @@ class XSDFrontEndTest {
 
         // hooks on the boundary surfaces of two modules get the module in front
         assertEquals(List.of("Facility", "Kind", "AbstractConstruction", "Tower", "_Plant", "Plant", "PowerPlant",
-                        "CityObjectProperties", "BuildingProperties", "BridgeBoundarySurfaceProperties",
-                        "TunnelBoundarySurfaceProperties"),
+                        "Hazard", "FloodHazard", "CityObjectProperties", "BuildingProperties",
+                        "BridgeBoundarySurfaceProperties", "TunnelBoundarySurfaceProperties"),
                 namespace.types().stream().map(TypeDef::name).toList());
         assertEquals(new CoreRef("org.citygml4j.core.model.core.ADEOfAbstractThematicSurface"),
                 ((HookType) type(namespace, "BridgeBoundarySurfaceProperties")).target());
@@ -202,6 +202,10 @@ class XSDFrontEndTest {
         assertEquals(List.of(gml("deprecated.StringOrRef"), gml("geometry.DirectPosition"),
                         gml("geometry.complexes.GeometricComplexProperty")),
                 facility.properties().subList(3, 6).stream().map(PropertyDef::value).toList());
+
+        // only the element is abstract, not its type
+        assertTrue(objectType(namespace, "Hazard").isAbstract());
+        assertFalse(objectType(namespace, "FloodHazard").isAbstract());
 
         // a value listed twice in the schema
         assertEquals(List.of("NOTDEFINED", "USERDEFINED"), ((EnumType) type(namespace, "Kind")).values());

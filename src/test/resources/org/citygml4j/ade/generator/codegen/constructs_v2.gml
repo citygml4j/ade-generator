@@ -48,6 +48,12 @@
     </c:PowerPlant>
   </core:cityObjectMember>
   <core:cityObjectMember>
+    <c:FloodHazard gml:id="ID_flood_hazard">
+      <c:rank>2</c:rank>
+      <c:depth uom="m">0.5</c:depth>
+    </c:FloodHazard>
+  </core:cityObjectMember>
+  <core:cityObjectMember>
     <bldg:Building gml:id="ID_building">
       <c:remark>a hook of the namespace on a core feature</c:remark>
       <c:immissionPoints>1 2 3</c:immissionPoints>

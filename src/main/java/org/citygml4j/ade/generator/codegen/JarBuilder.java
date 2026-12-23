@@ -33,7 +33,7 @@ import java.util.stream.Stream;
 
 // compiles the generated sources with the compiler of the JDK and packs them with the schema files into a JAR
 public class JarBuilder {
-    private static final String CLASS_INDEX_PROCESSOR = "org.atteo.classindex.processor.ClassIndexProcessor";
+    static final String CLASS_INDEX_PROCESSOR = "org.atteo.classindex.processor.ClassIndexProcessor";
     // a constant time, so that the same input gives the same JAR
     private static final LocalDateTime ENTRY_TIME = LocalDateTime.of(1980, 2, 1, 0, 0);
     // one class of each library the generated code is compiled against

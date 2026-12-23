@@ -100,7 +100,7 @@ record GeneratedModule(Binding binding, Path classes) {
                 StandardCharsets.UTF_8)) {
             // annotation processing writes the classindex entries that xml-objects finds the adapters by
             boolean success = compiler.getTask(output, fileManager, null,
-                    List.of("-proc:full", "-classpath", System.getProperty("java.class.path"),
+                    List.of("-processor", JarBuilder.CLASS_INDEX_PROCESSOR, "-classpath", System.getProperty("java.class.path"),
                             "-d", classes.toString()),
                     null, fileManager.getJavaFileObjectsFromPaths(sources)).call();
             assertTrue(success, output::toString);

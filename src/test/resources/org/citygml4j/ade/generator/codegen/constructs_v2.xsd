@@ -3,7 +3,8 @@
      namespace on an ADE feature (as the Energy ADE), gml:UnitOfMeasureType (Energy ADE), anyType (i-UR), hooks on
      the boundary surfaces of two modules (3CIM) and a list-valued hook without tagged values (Noise ADE). From
      i-UR 2.0 to 3.2: further GML 3.1.1 types, negative LoDs, an enumeration with a repeated value and a type named
-     Abstract that is not abstract. Plant has subtypes and shares its name with the abstract _Plant -->
+     Abstract that is not abstract. Plant has subtypes and shares its name with the abstract _Plant. Only the
+     element of Hazard is abstract, not its type -->
 <xs:schema xmlns="http://example.org/ade/constructs/2.0" xmlns:xs="http://www.w3.org/2001/XMLSchema"
            xmlns:core="http://www.opengis.net/citygml/2.0" xmlns:bldg="http://www.opengis.net/citygml/building/2.0"
            xmlns:brid="http://www.opengis.net/citygml/bridge/2.0" xmlns:tun="http://www.opengis.net/citygml/tunnel/2.0"
@@ -85,6 +86,26 @@
       <xs:extension base="PlantType">
         <xs:sequence>
           <xs:element name="fuel" type="xs:string" minOccurs="0"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:element name="Hazard" type="HazardType" abstract="true" substitutionGroup="core:_CityObject"/>
+  <xs:complexType name="HazardType">
+    <xs:complexContent>
+      <xs:extension base="core:AbstractCityObjectType">
+        <xs:sequence>
+          <xs:element name="rank" type="xs:integer" minOccurs="0"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:element name="FloodHazard" type="FloodHazardType" substitutionGroup="Hazard"/>
+  <xs:complexType name="FloodHazardType">
+    <xs:complexContent>
+      <xs:extension base="HazardType">
+        <xs:sequence>
+          <xs:element name="depth" type="gml:LengthType" minOccurs="0"/>
         </xs:sequence>
       </xs:extension>
     </xs:complexContent>

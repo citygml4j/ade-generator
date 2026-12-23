@@ -302,7 +302,9 @@ public class XSDFrontEnd {
             CoreRef target = resolveCore(element(type.getBaseType()), subject);
             return new HookType(typeDefName(type), target, properties, encodings);
         } else {
-            return new ObjectType(typeDefName(type), type.isAbstract(), supertype(type, subject), properties,
+            // an abstract element cannot be written, even if its type is not abstract
+            boolean isAbstract = type.isAbstract() || (element != null && element.isAbstract());
+            return new ObjectType(typeDefName(type), isAbstract, supertype(type, subject), properties,
                     encodings);
         }
     }

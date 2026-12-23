@@ -8,8 +8,12 @@ origin.
 | `noise` | https://github.com/citygml4j/noise-ade-citygml4j | a8b6bf3 | Apache License 2.0 |
 | `energy` | https://github.com/tudelft3d/Energy_ADE (`xsd`, `test_data`; `datasets-fme` from `FME/input_citygml`) | ef8e25d | Apache License 2.0 |
 | `iur` | https://github.com/citygml4j/iur-ade-citygml4j (`resources/ade-xjc`) | 495817b | Apache License 2.0 |
+| `iur32` | https://www.geospatial.jp/iur/ (`schemas/*/3.2`; `datasets` from `sampledata/sampledata_3_2.zip`) | 2026-12-23 | no licence stated |
+| `iur32/datasets-fixture` | https://github.com/kei-w/iur-ade-generator (`fixtures`) | 208ad68 | Apache License 2.0 |
 | `testade` | https://github.com/3dcitydb/extension-test-ade (`resources/datasets`) | 9844e65 | Apache License 2.0 |
 | `3cim` | https://github.com/3CIM/3CIM2.0 (`CityGML-3CIM.xsd`) | 053b255 | CC0 1.0 |
+
+`iur32/schema/iur-3.2.xsd` is written for the tests: it only imports the four i-UR 3.2 schemas.
 
 Change: `3cim/schema/CityGML-3CIM.xsd` lacks the import of the ShapeChange schema from shapechange.net, because the
 tests must not use the network. The schema only describes the tagged values in the annotations.

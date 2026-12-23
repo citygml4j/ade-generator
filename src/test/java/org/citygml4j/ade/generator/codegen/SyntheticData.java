@@ -73,6 +73,11 @@ class SyntheticData {
             Map.entry("http://www.opengis.net/citygml/generics/2.0", "gen"),
             Map.entry("http://www.opengis.net/citygml/relief/2.0", "dem"));
 
+    private static final String RELIEF_FEATURE = "<dem:ReliefFeature%s><dem:lod>1</dem:lod><dem:reliefComponent>" +
+            "<dem:MassPointRelief%s><dem:lod>1</dem:lod><dem:reliefPoints><gml:MultiPoint><gml:pointMember>" +
+            "<gml:Point><gml:pos>1 2 3</gml:pos></gml:Point></gml:pointMember></gml:MultiPoint></dem:reliefPoints>" +
+            "</dem:MassPointRelief></dem:reliefComponent></dem:ReliefFeature>";
+
     // objects holding hooks, by the hook's head; the object with the id "host" gets the hook
     private static final Map<String, String> HOSTS = Map.ofEntries(
             Map.entry("core:_GenericApplicationPropertyOfCityObject", "<bldg:Building gml:id=\"host\"/>"),
@@ -87,6 +92,14 @@ class SyntheticData {
             Map.entry("bldg:_GenericApplicationPropertyOfBuildingInstallation", "<bldg:Building>" +
                     "<bldg:outerBuildingInstallation><bldg:BuildingInstallation gml:id=\"host\"/>" +
                     "</bldg:outerBuildingInstallation></bldg:Building>"),
+            Map.entry("bldg:_GenericApplicationPropertyOfIntBuildingInstallation", "<bldg:Building>" +
+                    "<bldg:interiorBuildingInstallation><bldg:IntBuildingInstallation gml:id=\"host\"/>" +
+                    "</bldg:interiorBuildingInstallation></bldg:Building>"),
+            Map.entry("bldg:_GenericApplicationPropertyOfRoom", "<bldg:Building><bldg:interiorRoom>" +
+                    "<bldg:Room gml:id=\"host\"/></bldg:interiorRoom></bldg:Building>"),
+            Map.entry("bldg:_GenericApplicationPropertyOfBuildingFurniture", "<bldg:Building><bldg:interiorRoom>" +
+                    "<bldg:Room><bldg:interiorFurniture><bldg:BuildingFurniture gml:id=\"host\"/>" +
+                    "</bldg:interiorFurniture></bldg:Room></bldg:interiorRoom></bldg:Building>"),
             Map.entry("brid:_GenericApplicationPropertyOfAbstractBridge", "<brid:Bridge gml:id=\"host\"/>"),
             Map.entry("brid:_GenericApplicationPropertyOfBoundarySurface", "<brid:Bridge><brid:boundedBy>" +
                     "<brid:WallSurface gml:id=\"host\"/></brid:boundedBy></brid:Bridge>"),
@@ -96,6 +109,13 @@ class SyntheticData {
             Map.entry("tun:_GenericApplicationPropertyOfInteriorWallSurface", "<tun:Tunnel><tun:interiorHollowSpace>" +
                     "<tun:HollowSpace><tun:boundedBy><tun:InteriorWallSurface gml:id=\"host\"/></tun:boundedBy>" +
                     "</tun:HollowSpace></tun:interiorHollowSpace></tun:Tunnel>"),
+            Map.entry("veg:_GenericApplicationPropertyOfVegetationObject",
+                    "<veg:SolitaryVegetationObject gml:id=\"host\"/>"),
+            Map.entry("dem:_GenericApplicationPropertyOfReliefFeature",
+                    RELIEF_FEATURE.formatted(" gml:id=\"host\"", "")),
+            Map.entry("dem:_GenericApplicationPropertyOfReliefComponent",
+                    RELIEF_FEATURE.formatted("", " gml:id=\"host\"")),
+            Map.entry("tran:_GenericApplicationPropertyOfTransportationObject", "<tran:Road gml:id=\"host\"/>"),
             Map.entry("tran:_GenericApplicationPropertyOfTrafficArea", "<tran:Road><tran:trafficArea>" +
                     "<tran:TrafficArea gml:id=\"host\"/></tran:trafficArea></tran:Road>"));
 
@@ -135,7 +155,9 @@ class SyntheticData {
     private final Map<Class<?>, ClassPlan> byClass = new LinkedHashMap<>();
     private final Map<Class<?>, Integer> fullFills = new HashMap<>();
     private final Deque<Class<?>> path = new ArrayDeque<>();
+    private final Map<Class<?>, Set<Class<?>>> reachable = new HashMap<>();
     private final CityModel cityModel = new CityModel();
+    private Set<Class<?>> unfilled = Set.of();
 
     // listContent: a list of simple values in one element, for example gml:integerList
     record FieldPlan(String name, String getter, String setter, boolean list, boolean listContent, int min,
@@ -165,23 +187,87 @@ class SyntheticData {
             }
 
             while (fullFills.getOrDefault(type, 0) < needed(type)) {
-                if (classPlan.hookHead() != null) {
-                    Object hook = create(type);
-                    AbstractFeature host = host(classPlan.hookHead());
-                    host.addADEProperty((ADEProperty) hook);
-                } else if (AbstractCityObject.class.isAssignableFrom(type)) {
-                    cityModel.getCityObjectMembers().add(new AbstractCityObjectProperty(
-                            (AbstractCityObject) create(type)));
-                } else if (AbstractFeature.class.isAssignableFrom(type)) {
-                    cityModel.getFeatureMembers().add(new AbstractFeatureProperty((AbstractFeature) create(type)));
-                } else {
+                if (!add(classPlan, type)) {
                     // only reachable through properties of other classes
                     break;
                 }
             }
         }
 
+        // a property with one value holds one subclass or branch at a time, so its owners are created again
+        for (ClassPlan classPlan : plans) {
+            Class<?> type = SyntheticData.class.getClassLoader().loadClass(classPlan.className());
+            for (int i = 0; i < 20 && !Modifier.isAbstract(type.getModifiers()); i++) {
+                unfilled = unfilled();
+                if (!reachesUnfilled(type) || !add(classPlan, type)) {
+                    break;
+                }
+            }
+        }
+
         return cityModel;
+    }
+
+    private boolean add(ClassPlan classPlan, Class<?> type) throws Exception {
+        if (classPlan.hookHead() != null) {
+            Object hook = create(type);
+            AbstractFeature host = host(classPlan.hookHead());
+            host.addADEProperty((ADEProperty) hook);
+        } else if (AbstractCityObject.class.isAssignableFrom(type)) {
+            cityModel.getCityObjectMembers().add(new AbstractCityObjectProperty((AbstractCityObject) create(type)));
+        } else if (AbstractFeature.class.isAssignableFrom(type)) {
+            cityModel.getFeatureMembers().add(new AbstractFeatureProperty((AbstractFeature) create(type)));
+        } else {
+            return false;
+        }
+
+        return true;
+    }
+
+    private Set<Class<?>> unfilled() {
+        Set<Class<?>> result = new HashSet<>();
+        for (Class<?> type : byClass.keySet()) {
+            if (!Modifier.isAbstract(type.getModifiers()) && fullFills.getOrDefault(type, 0) < needed(type)) {
+                result.add(type);
+            }
+        }
+
+        return result;
+    }
+
+    private boolean reachesUnfilled(Class<?> type) throws Exception {
+        return !unfilled.isEmpty() && !Collections.disjoint(reachable(type), unfilled);
+    }
+
+    // the concrete classes an object can hold, directly or through other objects
+    private Set<Class<?>> reachable(Class<?> type) throws Exception {
+        Set<Class<?>> result = reachable.get(type);
+        if (result == null) {
+            result = new HashSet<>();
+            Deque<Class<?>> queue = new ArrayDeque<>(List.of(type));
+            while (!queue.isEmpty()) {
+                for (Class<?> current = queue.pop(); byClass.containsKey(current); current = current.getSuperclass()) {
+                    for (FieldPlan field : byClass.get(current).fields()) {
+                        Class<?> target = adeTarget(valueType(current.getMethod(field.getter()), field));
+                        for (Class<?> subclass : target != null ? subclasses(target) : List.<Class<?>>of()) {
+                            if (result.add(subclass)) {
+                                queue.push(subclass);
+                            }
+                        }
+                    }
+                }
+            }
+
+            reachable.put(type, result);
+        }
+
+        return result;
+    }
+
+    private Type valueType(Method getter, FieldPlan field) {
+        return field.list() ?
+                ((ParameterizedType) getter.getGenericReturnType()).getActualTypeArguments()[0] :
+                getter.getGenericReturnType();
     }
 
     // a hook is held by its host, which is added to the city model as the snippet's top-level object
@@ -232,7 +318,7 @@ class SyntheticData {
 
         Object object = type.getConstructor().newInstance();
         int fill = fullFills.getOrDefault(type, 0);
-        boolean full = fill < needed(type);
+        boolean full = fill < needed(type) || reachesUnfilled(type);
         if (full) {
             fullFills.put(type, fill + 1);
         }
@@ -279,9 +365,7 @@ class SyntheticData {
             }
 
             Method getter = type.getMethod(field.getter());
-            Type valueType = field.list() ?
-                    ((ParameterizedType) getter.getGenericReturnType()).getActualTypeArguments()[0] :
-                    getter.getGenericReturnType();
+            Type valueType = valueType(getter, field);
             Class<?> target = adeTarget(valueType);
             boolean byReference = false;
             if (!required && target != null && path.contains(concrete(target))) {
@@ -533,9 +617,11 @@ class SyntheticData {
                 .toList();
     }
 
-    // the concrete class to create: one that still needs a full fill, else the first
-    private Class<?> concrete(Class<?> type) {
-        if (!Modifier.isAbstract(type.getModifiers())) {
+    // the concrete class to create: one that still needs a full fill, else one that holds such a class, else the type
+    // itself or its first subclass; subclasses of a concrete type are only used once the other classes are filled
+    private Class<?> concrete(Class<?> type) throws Exception {
+        boolean isAbstract = Modifier.isAbstract(type.getModifiers());
+        if (!isAbstract && unfilled.isEmpty()) {
             return type;
         }
 
@@ -544,11 +630,19 @@ class SyntheticData {
             throw new IllegalStateException("No concrete subclass of " + type.getName());
         }
 
-        return subclasses.stream()
-                .filter(subclass -> fullFills.getOrDefault(subclass, 0) < needed(subclass)
-                        && !path.contains(subclass))
-                .findFirst()
-                .orElse(subclasses.getFirst());
+        for (Class<?> subclass : subclasses) {
+            if (fullFills.getOrDefault(subclass, 0) < needed(subclass) && !path.contains(subclass)) {
+                return subclass;
+            }
+        }
+
+        for (Class<?> subclass : subclasses) {
+            if (reachesUnfilled(subclass) && !path.contains(subclass)) {
+                return subclass;
+            }
+        }
+
+        return isAbstract ? subclasses.getFirst() : type;
     }
 
     private static Class<?> raw(Type type) {

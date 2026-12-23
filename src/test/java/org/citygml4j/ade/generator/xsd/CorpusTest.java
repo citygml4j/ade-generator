@@ -34,6 +34,8 @@ class CorpusTest {
                         List.of()),
                 Arguments.of("i-UR 1.4",
                         resource("corpus/iur/schema/UrbanRevitalizationADE.xsd"), 5,
+                        List.of()),
+                Arguments.of("i-UR 3.2", resource("corpus/iur32/schema/iur-3.2.xsd"), 5,
                         List.of()));
     }
 
