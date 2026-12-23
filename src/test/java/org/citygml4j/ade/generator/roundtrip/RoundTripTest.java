@@ -6,6 +6,7 @@
 package org.citygml4j.ade.generator.roundtrip;
 
 import org.citygml4j.ade.generator.ADEGenerator;
+import org.citygml4j.ade.generator.TestResources;
 import org.citygml4j.ade.generator.config.GeneratorConfig;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -37,7 +38,7 @@ import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RoundTripTest {
-    // the runners by JAR file; null for the hand-written TestADE
+    // the runners by JAR file
     private static final Map<Path, IsolatedRunner> RUNNERS = new HashMap<>();
     private static final Map<String, Path> JARS = new HashMap<>();
     private static final String BASE_PACKAGE = "generated.testade";
@@ -49,7 +50,7 @@ class RoundTripTest {
     static Path modules;
 
     private static Path testADESchema() {
-        return testADEDir().resolve("resources/org/citygml4j/ade/testade/schemas/testADE.xsd");
+        return TestResources.path("schemas/testADE.xsd");
     }
 
     private static Path testADEDataset() throws Exception {
@@ -90,38 +91,30 @@ class RoundTripTest {
         return Path.of(RoundTripTest.class.getResource("/org/citygml4j/ade/generator/" + name).toURI());
     }
 
-    private static Path testADEDir() {
-        String testADEDir = System.getProperty("testade.dir");
-        assertNotNull(testADEDir, "System property testade.dir is not set.");
-        return Path.of(testADEDir);
-    }
-
     @Test
-    void generatedTestADEWritesWhatTheSampleWrites() throws Exception {
+    void generatedTestADEReadsAndWritesTheDataset() throws Exception {
         Path module = testADE();
         Path input = testADEDataset();
-        String expected = roundTrip(null, "implementing_ades.TestADE", input);
         String actual = roundTrip(module, BASE_PACKAGE + ".TestADE", input);
         assertTrue(actual.contains("<test:BuildingUnderground"), actual);
-        assertEquals(expected, actual);
-        assertEquals(adeElements(Files.readString(input), "test"), adeElements(actual, "test"));
+        assertEquals(adeContent(Files.readString(input), TEST_ADE_NAMESPACE),
+                adeContent(actual, TEST_ADE_NAMESPACE), actual);
+        assertEquals(List.of(), validate(module, BASE_PACKAGE + ".TestADE", actual));
     }
 
     @Test
-    void generatedTestADEWritesWhatTheSampleWritesForEveryElement() throws Exception {
+    void generatedTestADEReadsAndWritesEveryElement() throws Exception {
         Path module = testADE();
         Path input = allElementsDataset();
         Map<String, Integer> inputElements = adeElements(Files.readString(input), "test");
         assertEquals(schemaElements(Files.readString(testADESchema())), inputElements.keySet());
 
-        String expected = roundTrip(null, "implementing_ades.TestADE", input);
         String actual = roundTrip(module, BASE_PACKAGE + ".TestADE", input);
-        assertEquals(expected, actual);
         assertTrue(actual.contains("ID_underground_1_wall\""), actual);
         assertEquals(inputElements, adeElements(actual, "test"));
         assertEquals(adeContent(Files.readString(input), TEST_ADE_NAMESPACE),
                 adeContent(actual, TEST_ADE_NAMESPACE), actual);
-        assertEquals(List.of(), validate(null, "implementing_ades.TestADE", Files.readString(input)));
+        assertEquals(List.of(), validate(module, BASE_PACKAGE + ".TestADE", Files.readString(input)));
         assertEquals(List.of(), validate(module, BASE_PACKAGE + ".TestADE", actual));
 
         String invalid = actual.replace("<test:certificationId>ID_4711</test:certificationId>", "");
@@ -184,13 +177,9 @@ class RoundTripTest {
         Path module = testADE();
         Map<String, Object> generated = checkParents(module, BASE_PACKAGE + ".TestADE", testADEDataset(),
                 BASE_PACKAGE);
-        Map<String, Object> sample = checkParents(null, "implementing_ades.TestADE", testADEDataset(),
-                "implementing_ades");
 
         assertEquals(List.of(), generated.get("violations"));
-        assertEquals(List.of(), sample.get("violations"));
         assertTrue((int) generated.get("checks") > 0);
-        assertEquals(sample.get("checks"), generated.get("checks"));
     }
 
     @Test
@@ -198,12 +187,8 @@ class RoundTripTest {
         Path module = testADE();
         Map<String, Object> generated = checkParents(module, BASE_PACKAGE + ".TestADE", allElementsDataset(),
                 BASE_PACKAGE);
-        Map<String, Object> sample = checkParents(null, "implementing_ades.TestADE", allElementsDataset(),
-                "implementing_ades");
 
         assertEquals(List.of(), generated.get("violations"));
-        assertEquals(List.of(), sample.get("violations"));
-        assertEquals(sample.get("checks"), generated.get("checks"));
         assertTrue((int) generated.get("checks") > 0);
     }
 

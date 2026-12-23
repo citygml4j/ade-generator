@@ -9,6 +9,7 @@ import com.sun.xml.xsom.XSComplexType;
 import com.sun.xml.xsom.XSElementDecl;
 import com.sun.xml.xsom.XSSchema;
 import com.sun.xml.xsom.XSSchemaSet;
+import org.citygml4j.ade.generator.TestResources;
 import org.citygml4j.xml.schema.CityGMLSchemaHandler;
 import org.junit.jupiter.api.Test;
 
@@ -20,9 +21,7 @@ class TestADESchemaTest {
     static final String TESTADE_NAMESPACE = "http://www.citygml.org/ade/TestADE/2.0";
 
     static Path testADESchema() {
-        String testADEDir = System.getProperty("testade.dir");
-        assertNotNull(testADEDir, "System property testade.dir is not set.");
-        return Path.of(testADEDir, "resources/org/citygml4j/ade/testade/schemas/testADE.xsd");
+        return TestResources.path("schemas/testADE.xsd");
     }
 
     @Test

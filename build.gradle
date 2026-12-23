@@ -29,11 +29,6 @@ repositories {
     mavenCentral()
 }
 
-// the hand-written TestADE module of the citygml4j samples, which the tests compare the generated code with
-sourceSets {
-    testADE
-}
-
 // the command line tool in the cli package needs these at runtime, but not the users of the published library:
 // runtimeClasspath is used for running and the distribution, but not published
 configurations {
@@ -54,9 +49,6 @@ dependencies {
     cli 'info.picocli:picocli:4.7.7'
     cli 'org.apache.logging.log4j:log4j-core:2.26.1'
     cli 'org.apache.logging.log4j:log4j-slf4j2-impl:2.26.1'
-    testADEImplementation "org.citygml4j:citygml4j-xml:$citygml4jVersion"
-    testADEAnnotationProcessor "org.citygml4j:citygml4j-xml:$citygml4jVersion"
-    testImplementation sourceSets.testADE.output
     testImplementation platform('org.junit:junit-bom:5.13.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -95,7 +87,6 @@ distributions.main.contents {
 
 tasks.named('test') {
     useJUnitPlatform()
-    systemProperty 'testade.dir', file('src/testADE').absolutePath
     // registers NetworkGuard for all tests
     systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
     // only tests marked with @Execution(CONCURRENT) run in parallel threads

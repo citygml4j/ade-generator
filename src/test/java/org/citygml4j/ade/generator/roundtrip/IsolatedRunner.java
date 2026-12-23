@@ -24,17 +24,11 @@ class IsolatedRunner implements AutoCloseable {
         URLConnection.setDefaultUseCaches("jar", false);
     }
 
-    // jar: the module that replaces the hand-written TestADE, or null to use the hand-written one
     IsolatedRunner(Path jar) throws Exception {
         List<URL> urls = new ArrayList<>();
-        if (jar != null) {
-            urls.add(jar.toUri().toURL());
-        }
-
+        urls.add(jar.toUri().toURL());
         for (String entry : System.getProperty("java.class.path").split(File.pathSeparator)) {
-            if (jar == null || !Path.of(entry).endsWith("testADE")) {
-                urls.add(Path.of(entry).toUri().toURL());
-            }
+            urls.add(Path.of(entry).toUri().toURL());
         }
 
         loader = new URLClassLoader(urls.toArray(URL[]::new), ClassLoader.getPlatformClassLoader());

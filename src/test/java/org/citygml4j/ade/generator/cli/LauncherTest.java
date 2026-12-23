@@ -5,6 +5,7 @@
 
 package org.citygml4j.ade.generator.cli;
 
+import org.citygml4j.ade.generator.TestResources;
 import org.citygml4j.ade.generator.cli.logging.LoggerManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -20,8 +21,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LauncherTest {
-    private static final Path TESTADE = Path.of(System.getProperty("testade.dir"))
-            .resolve("resources/org/citygml4j/ade/testade/schemas/testADE.xsd");
+    private static final Path TESTADE = TestResources.path("schemas/testADE.xsd");
 
     @TempDir
     Path dir;

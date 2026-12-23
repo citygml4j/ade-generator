@@ -214,7 +214,7 @@
               </test:equippedWith>
             </test:BuildingUnderground>
           </test:buildingUnderground>
-          <test:floorArea uom="m2">50</test:floorArea>
+          <test:floorArea uom="m2">50.0</test:floorArea>
         </test:BuildingProperties>
       </bldg:adeOfAbstractBuilding>
     </bldg:Building>

@@ -6,22 +6,18 @@
 package org.citygml4j.ade.generator.binding;
 
 import com.palantir.javapoet.ClassName;
+import org.citygml4j.ade.generator.TestResources;
 import org.citygml4j.ade.generator.config.ConfigFile;
 import org.citygml4j.ade.generator.config.Mapping;
 import org.citygml4j.ade.generator.model.*;
 import org.citygml4j.ade.generator.report.Report;
 import org.citygml4j.ade.generator.resolve.XMLObjectsSupertypeResolver;
 import org.citygml4j.ade.generator.xsd.XSDFrontEnd;
-import org.citygml4j.core.model.common.LevelOfDetail;
-import org.citygml4j.core.visitor.ObjectVisitor;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.xmlobjects.gml.model.geometry.primitives.PolygonPatch;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.lang.reflect.ParameterizedType;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
@@ -42,13 +38,11 @@ class BinderTest {
     }
 
     static Path testADESchema() {
-        String testADEDir = System.getProperty("testade.dir");
-        assertNotNull(testADEDir, "System property testade.dir is not set.");
-        return Path.of(testADEDir, "resources/org/citygml4j/ade/testade/schemas/testADE.xsd");
+        return TestResources.path("schemas/testADE.xsd");
     }
 
     private static Binding bind(Mapping mapping, Report report) {
-        return new Binder("implementing_ades", mapping, BinderTest.class.getClassLoader(), report).bind(model);
+        return new Binder("org.example.testade", mapping, BinderTest.class.getClassLoader(), report).bind(model);
     }
 
     static Mapping testADEMapping() throws Exception {
@@ -57,89 +51,88 @@ class BinderTest {
     }
 
     @Test
-    void bindsTestADELikeTheSample() throws Exception {
+    void bindsTestADE() throws Exception {
         Report report = new Report();
         Binding binding = bind(testADEMapping(), report);
         assertEquals(List.of(), report.getEntries());
 
         BoundNamespace namespace = binding.namespaces().get(0);
-        assertEquals("implementing_ades", namespace.basePackage());
+        assertEquals("org.example.testade", namespace.basePackage());
 
         Set<String> classes = new TreeSet<>();
+        Map<String, Set<String>> fields = new TreeMap<>();
+        Set<String> accept = new TreeSet<>();
+        Set<String> boundaries = new TreeSet<>();
         for (BoundType type : namespace.types()) {
             BoundClass boundClass = assertInstanceOf(BoundClass.class, type);
-            Class<?> sample = Class.forName(boundClass.className().reflectionName());
-            classes.add(sample.getSimpleName());
-            String subject = sample.getSimpleName();
+            String name = boundClass.className().simpleName();
+            classes.add((boundClass.isAbstract() ? "abstract " : "") + name
+                    + " extends " + boundClass.superclass().simpleName()
+                    + boundClass.interfaces().stream().map(ClassName::simpleName).sorted()
+                    .map(i -> " " + i).collect(Collectors.joining()));
+            assertEquals(List.of(), boundClass.stubs(), name);
 
-            assertEquals(sample.getSuperclass().getName(), boundClass.superclass().reflectionName(), subject);
-            assertEquals(Modifier.isAbstract(sample.getModifiers()), boundClass.isAbstract(), subject);
-            assertEquals(Arrays.stream(sample.getInterfaces()).map(Class::getName).collect(Collectors.toSet()),
-                    boundClass.interfaces().stream().map(ClassName::reflectionName).collect(Collectors.toSet()),
-                    subject);
-
-            Map<String, String> expectedFields = new LinkedHashMap<>();
-            Map<String, Integer> expectedLods = new HashMap<>();
-            for (Field field : sample.getDeclaredFields()) {
-                expectedFields.put(field.getName(), field.getGenericType().getTypeName());
-                if (field.isAnnotationPresent(LevelOfDetail.class)) {
-                    expectedLods.put(field.getName(), field.getAnnotation(LevelOfDetail.class).value());
-                }
-            }
-
-            Map<String, String> fields = new LinkedHashMap<>();
-            Map<String, Integer> lods = new HashMap<>();
             for (BoundField field : boundClass.fields()) {
-                fields.put(field.name(), field.fieldType().toString());
-                if (field.lod() != null) {
-                    lods.put(field.name(), field.lod());
-                }
-
-                // the sample declares the classifier methods with @Override
-                Method getter = sample.getDeclaredMethod(field.getter());
-                assertEquals(field.overrides(), isInterfaceMethod(sample, getter), subject + "." + field.name());
+                fields.computeIfAbsent(name, k -> new TreeSet<>()).add(
+                        field.fieldType().toString().replaceAll("[a-z0-9]+\\.", "") + " " + field.name()
+                                + (field.lod() != null ? " lod" + field.lod() : "")
+                                + (field.overrides() ? " override" : ""));
             }
 
-            // fields are in schema order, the sample sometimes uses interface order
-            assertEquals(new TreeMap<>(expectedFields), new TreeMap<>(fields), subject);
-            assertEquals(expectedLods, lods, subject);
-
-            // expected difference: the sample's MovingConstruction lacks the accept override
-            boolean sampleAccept = declares(sample, "accept", ObjectVisitor.class);
-            assertEquals(sample.getSimpleName().equals("MovingConstruction") || sampleAccept,
-                    boundClass.overridesAccept(), subject);
-
-            for (Method stub : boundClass.stubs()) {
-                assertTrue(declares(sample, stub.getName(), stub.getParameterTypes()), subject + "." + stub.getName());
+            if (boundClass.overridesAccept()) {
+                accept.add(name);
             }
 
-            assertEquals(declares(sample, "isValidBoundary", Class.class), boundClass.boundaries() != null, subject);
+            if (boundClass.boundaries() != null) {
+                boundaries.add(name);
+            }
         }
 
-        assertEquals(new TreeSet<>(List.of("AbstractBuildingUnderground", "BuildingProperties",
-                "BuildingUnderground", "BuildingUndergroundPart", "ElectricalAppliance",
-                "EnergyPerformanceCertification", "Facility", "IndustrialBuilding", "IndustrialBuildingPart",
-                "LightingFacility", "MovingConstruction", "SolarRoofSurface")), classes);
+        assertEquals(new TreeSet<>(Set.of(
+                "abstract AbstractBuildingUnderground extends AbstractOccupiedSpace ADEObject StandardObjectClassifier",
+                "BuildingProperties extends ADEOfAbstractBuilding",
+                "BuildingUnderground extends AbstractBuildingUnderground",
+                "BuildingUndergroundPart extends AbstractBuildingUnderground",
+                "ElectricalAppliance extends Facility",
+                "EnergyPerformanceCertification extends GMLObject ADEObject",
+                "Facility extends AbstractGML ADEObject",
+                "IndustrialBuilding extends Building ADEObject",
+                "IndustrialBuildingPart extends BuildingPart ADEObject",
+                "LightingFacility extends Facility",
+                "MovingConstruction extends OtherConstruction ADEObject",
+                "SolarRoofSurface extends RoofSurface ADEObject")), classes);
 
-        Set<String> properties = new TreeSet<>();
-        for (PropertyClass property : namespace.propertyClasses()) {
-            Class<?> sample = Class.forName(property.className().reflectionName());
-            properties.add(sample.getSimpleName());
-            ParameterizedType superclass = (ParameterizedType) sample.getGenericSuperclass();
-            assertEquals(superclass.getRawType().getTypeName(), switch (property.association()) {
-                case INLINE -> "org.xmlobjects.gml.model.base.AbstractInlineProperty";
-                case BY_VALUE_OR_REFERENCE -> "org.xmlobjects.gml.model.base.AbstractProperty";
-                case FEATURE -> "org.xmlobjects.gml.model.feature.FeatureProperty";
-                case BY_REFERENCE -> "org.xmlobjects.gml.model.base.AbstractReference";
-                case NONE -> fail();
-            }, sample.getSimpleName());
-            assertEquals(superclass.getActualTypeArguments()[0].getTypeName(), property.target().reflectionName());
-        }
+        assertEquals(new TreeMap<>(Map.of(
+                "AbstractBuildingUnderground", Set.of("Code classifier override", "List<Code> functions override",
+                        "List<Code> usages override",
+                        "List<EnergyPerformanceCertificationProperty> energyPerformanceCertifications",
+                        "GeometryProperty<?> lod0GenericGeometry lod0", "List<AddressProperty> addresses",
+                        "List<FacilityProperty> equippedWith"),
+                "BuildingProperties", Set.of("String ownerName", "Area floorArea",
+                        "EnergyPerformanceCertificationProperty energyPerformanceCertification",
+                        "List<BuildingUndergroundProperty> buildingUndergrounds"),
+                "EnergyPerformanceCertification", Set.of("List<String> certificationNames", "String certificationId"),
+                "MovingConstruction", Set.of("String remark", "List<SolarRoofSurfaceProperty> coveredBy"),
+                "BuildingUnderground", Set.of("List<BuildingUndergroundPartProperty> consistsOf"),
+                "Facility", Set.of("Measure electricalPower"),
+                "IndustrialBuilding", Set.of("String remark"),
+                "IndustrialBuildingPart", Set.of("String remark"),
+                "SolarRoofSurface", Set.of("String remark"))), fields);
+
+        assertEquals(Set.of("IndustrialBuilding", "IndustrialBuildingPart", "MovingConstruction", "SolarRoofSurface"),
+                accept);
+        assertEquals(Set.of("AbstractBuildingUnderground"), boundaries);
 
         // unused property types such as IndustrialBuildingPropertyType produce no class
-        assertEquals(new TreeSet<>(List.of("BuildingUndergroundPartProperty", "BuildingUndergroundProperty",
-                "EnergyPerformanceCertificationProperty", "FacilityProperty", "SolarRoofSurfaceProperty")),
-                properties);
+        assertEquals(Set.of(
+                "BuildingUndergroundPartProperty FEATURE BuildingUndergroundPart",
+                "BuildingUndergroundProperty FEATURE BuildingUnderground",
+                "EnergyPerformanceCertificationProperty INLINE EnergyPerformanceCertification",
+                "FacilityProperty BY_VALUE_OR_REFERENCE Facility",
+                "SolarRoofSurfaceProperty FEATURE SolarRoofSurface"),
+                namespace.propertyClasses().stream()
+                        .map(p -> p.className().simpleName() + " " + p.association() + " " + p.target().simpleName())
+                        .collect(Collectors.toSet()));
     }
 
     @Test
@@ -577,24 +570,5 @@ class BinderTest {
             bindValues(entry.getKey(), report);
             assertEquals(List.of(entry.getValue()), errors(report));
         }
-    }
-
-    private static boolean declares(Class<?> type, String name, Class<?>... parameterTypes) {
-        try {
-            type.getDeclaredMethod(name, parameterTypes);
-            return true;
-        } catch (NoSuchMethodException e) {
-            return false;
-        }
-    }
-
-    private static boolean isInterfaceMethod(Class<?> type, Method method) {
-        for (Class<?> iface : type.getInterfaces()) {
-            if (declares(iface, method.getName(), method.getParameterTypes())) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

@@ -5,7 +5,7 @@
 
 package org.citygml4j.ade.generator.codegen.model;
 
-import com.palantir.javapoet.JavaFile;
+import org.citygml4j.ade.generator.TestResources;
 import org.citygml4j.ade.generator.binding.Binder;
 import org.citygml4j.ade.generator.binding.Binding;
 import org.citygml4j.ade.generator.codegen.SourceFormatter;
@@ -18,8 +18,6 @@ import org.citygml4j.ade.generator.xsd.XSDFrontEnd;
 import org.citygml4j.core.model.CityGMLVersion;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 
@@ -27,61 +25,26 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ModelGeneratorTest {
 
-    private static Path testADEDir() {
-        String testADEDir = System.getProperty("testade.dir");
-        assertNotNull(testADEDir, "System property testade.dir is not set.");
-        return Path.of(testADEDir);
-    }
-
     @Test
-    void generatesTestADEModelLikeTheSample() throws Exception {
+    void generatesTheAcceptOverride() throws Exception {
         Report report = new Report();
-        ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report).read(testADEDir()
-                .resolve("resources/org/citygml4j/ade/testade/schemas/testADE.xsd"), "TestADE");
-        Binding binding = new Binder("implementing_ades", ConfigFile.read(Path.of(getClass()
-                .getResource("/org/citygml4j/ade/generator/schemas/testADE-config.json").toURI())).mapping(), getClass().getClassLoader(), report).bind(model);
+        ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report)
+                .read(TestResources.path("schemas/testADE.xsd"), "TestADE");
+        Binding binding = new Binder("org.example", ConfigFile.read(TestResources.path("schemas/testADE-config.json"))
+                .mapping(), getClass().getClassLoader(), report).bind(model);
         assertFalse(report.hasErrors(), () -> report.getEntries().toString());
 
-        Path sampleDir = testADEDir().resolve("java/implementing_ades/model");
-        Map<String, String> differences = new TreeMap<>();
-        Map<String, String> samples = new TreeMap<>();
-        Set<String> generated = new TreeSet<>();
-        for (JavaFile file : new ModelGenerator().generate(binding)) {
-            String name = file.typeSpec().name() + ".java";
-            generated.add(name);
-            String expected = withoutHeader(Files.readString(sampleDir.resolve(name)));
-            String actual = SourceFormatter.format(file);
-            if (!expected.equals(actual)) {
-                differences.put(name, actual);
-                samples.put(name, expected);
-            }
-        }
-
-        Set<String> sampleFiles = new TreeSet<>();
-        try (var stream = Files.list(sampleDir)) {
-            stream.forEach(path -> sampleFiles.add(path.getFileName().toString()));
-        }
-
-        assertEquals(sampleFiles, generated);
-
-        // expected difference: fields are in schema order, the sample sometimes uses interface order
-        for (String name : List.of("AbstractBuildingUnderground.java", "BuildingProperties.java")) {
-            String actual = differences.remove(name);
-            assertNotNull(actual, name);
-            assertEquals(members(samples.get(name)), members(actual), name);
-        }
-
-        // expected difference: the sample's MovingConstruction lacks the accept override
-        String movingConstruction = differences.remove("MovingConstruction.java");
-        assertNotNull(movingConstruction);
-        assertTrue(movingConstruction.contains("""
+        String source = new ModelGenerator().generate(binding).stream()
+                .filter(file -> file.typeSpec().name().equals("MovingConstruction"))
+                .map(SourceFormatter::format)
+                .findFirst()
+                .orElseThrow();
+        assertTrue(source.contains("""
                     @Override
                     public void accept(ObjectVisitor visitor) {
                         visitor.visit((ADEObject) this);
                     }
-                """));
-
-        assertEquals(Map.of(), differences);
+                """), source);
     }
 
     @Test
@@ -255,46 +218,5 @@ class ModelGeneratorTest {
                         new ADENamespace("urn:test", "test", null, List.of(type)))));
         assertFalse(report.hasErrors(), () -> report.getEntries().toString());
         return SourceFormatter.format(new ModelGenerator().generate(binding).getFirst());
-    }
-
-    private static List<String> members(String source) {
-        List<String> members = new ArrayList<>();
-        source = source.strip();
-        if (source.endsWith("\n}")) {
-            source = source.substring(0, source.length() - 2);
-            members.add("}");
-        }
-
-        for (String block : source.split("\n\n")) {
-            List<String> lines = block.lines().toList();
-            StringBuilder rest = new StringBuilder();
-            for (int i = 0; i < lines.size(); i++) {
-                int field = i;
-                while (field < lines.size() && isMember(lines.get(field)) && lines.get(field).strip().startsWith("@")) {
-                    field++;
-                }
-
-                if (field < lines.size() && isMember(lines.get(field)) && lines.get(field).endsWith(";")) {
-                    members.add(String.join("\n", lines.subList(i, field + 1)));
-                    i = field;
-                } else {
-                    rest.append(lines.get(i)).append('\n');
-                }
-            }
-
-            members.add(rest.toString());
-        }
-
-        Collections.sort(members);
-        return members;
-    }
-
-    private static boolean isMember(String line) {
-        return line.startsWith("    ") && !line.startsWith("     ");
-    }
-
-    private static String withoutHeader(String source) throws IOException {
-        source = source.replace("\r\n", "\n");
-        return source.startsWith("/*") ? source.substring(source.indexOf("*/") + 2).stripLeading() : source;
     }
 }

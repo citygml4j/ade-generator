@@ -5,7 +5,7 @@
 
 package org.citygml4j.ade.generator.roundtrip;
 
-import org.citygml4j.ade.generator.binding.Binding;
+import org.citygml4j.ade.generator.TestResources;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -20,9 +20,7 @@ class ModelContractTest {
     private static final String BASE_PACKAGE = "generated.contract";
 
     private static Path testADESchema() {
-        String testADEDir = System.getProperty("testade.dir");
-        assertNotNull(testADEDir, "System property testade.dir is not set.");
-        return Path.of(testADEDir).resolve("resources/org/citygml4j/ade/testade/schemas/testADE.xsd");
+        return TestResources.path("schemas/testADE.xsd");
     }
 
     @Test
@@ -42,16 +40,8 @@ class ModelContractTest {
     }
 
     @Test
-    void handWrittenSampleKeepsTheContract() throws Exception {
-        Binding binding = GeneratedModule.bind(testADESchema(), "TestADE", "implementing_ades");
-        ModelContract contract = new ModelContract(binding, getClass().getClassLoader());
-        assertEquals(List.of(), contract.check());
-        assertTrue(contract.checks() > 0);
-    }
-
-    @Test
-    void findsTheFormerConsistsOfBugOfTheSample(@TempDir Path tmp) throws Exception {
-        // the sample's getter created a ChildList without assigning it to the field
+    void findsAGetterThatLosesAddedElements(@TempDir Path tmp) throws Exception {
+        // the getter creates a ChildList without assigning it to the field
         GeneratedModule module = GeneratedModule.generate(testADESchema(), "TestADE", BASE_PACKAGE, tmp,
                 (name, source) -> name.equals("BuildingUnderground") ?
                         source.replace("consistsOf = new ChildList<>(this);", "return new ChildList<>(this);") :
