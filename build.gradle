@@ -52,5 +52,11 @@ tasks.named('test') {
     systemProperty 'citygml4j.samples.dir', project(':citygml4j-samples').projectDir.absolutePath
     // registers NetworkGuard for all tests
     systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
+    // only tests marked with @Execution(CONCURRENT) run in parallel threads
+    systemProperty 'junit.jupiter.execution.parallel.enabled', 'true'
+    systemProperty 'junit.jupiter.execution.parallel.config.strategy', 'fixed'
+    systemProperty 'junit.jupiter.execution.parallel.config.fixed.parallelism',
+            Math.max(1, Math.min(4, Runtime.runtime.availableProcessors().intdiv(4)))
+    maxHeapSize = '1g'
     maxParallelForks = Math.max(1, Math.min(3, Runtime.runtime.availableProcessors().intdiv(2)))
 }

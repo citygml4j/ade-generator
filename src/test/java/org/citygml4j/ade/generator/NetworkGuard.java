@@ -14,6 +14,7 @@ import java.net.Proxy;
 import java.net.ProxySelector;
 import java.net.SocketAddress;
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
 import java.util.Set;
@@ -53,8 +54,11 @@ public class NetworkGuard implements BeforeAllCallback, AfterEachCallback {
 
     @Override
     public void afterEach(ExtensionContext context) {
-        List<URI> requests = List.copyOf(REQUESTS);
-        REQUESTS.clear();
+        List<URI> requests = new ArrayList<>();
+        for (URI request = REQUESTS.poll(); request != null; request = REQUESTS.poll()) {
+            requests.add(request);
+        }
+
         assertEquals(List.of(), requests, "Tests must not use the network.");
     }
 }

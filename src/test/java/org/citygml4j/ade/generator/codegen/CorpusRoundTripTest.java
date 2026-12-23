@@ -9,6 +9,8 @@ import org.citygml4j.ade.generator.binding.BoundNamespace;
 import org.citygml4j.core.model.CityGMLVersion;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -35,11 +37,14 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.*;
 
 // the CityGML 2.0 ADEs of milestone 3, generated from their schemas, and a schema with their constructs
+@Execution(ExecutionMode.CONCURRENT)
 class CorpusRoundTripTest {
     private static final Pattern NUMBER = Pattern.compile("[-+]?\\d+(\\.\\d+)?([eE][-+]?\\d+)?");
     private static final Pattern TIME_WITH_OFFSET = Pattern.compile("(.*\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?)(Z|\\+00:00)");
     private static final Map<String, GeneratedModule> MODULES = new ConcurrentHashMap<>();
-    private static final Map<GeneratedModule, IsolatedRunner> RUNNERS = new IdentityHashMap<>();
+    private static final Map<GeneratedModule, IsolatedRunner> RUNNERS =
+            Collections.synchronizedMap(new IdentityHashMap<>());
+    private static final Map<String, Object> LOCKS = new ConcurrentHashMap<>();
 
     @TempDir
     static Path tmp;
@@ -218,15 +223,17 @@ class CorpusRoundTripTest {
     }
 
     private static GeneratedModule module(ADE ade) throws Exception {
-        GeneratedModule module = MODULES.get(ade.name());
-        if (module == null) {
-            Path mapping = ade.mapping() != null ? resource(ade.mapping()) : null;
-            module = GeneratedModule.generate(ade.schema(), mapping, ade.name(), ade.basePackage(),
-                    tmp.resolve(ade.name()));
-            MODULES.put(ade.name(), module);
-        }
+        synchronized (LOCKS.computeIfAbsent(ade.name(), k -> new Object())) {
+            GeneratedModule module = MODULES.get(ade.name());
+            if (module == null) {
+                Path mapping = ade.mapping() != null ? resource(ade.mapping()) : null;
+                module = GeneratedModule.generate(ade.schema(), mapping, ade.name(), ade.basePackage(),
+                        tmp.resolve(ade.name()));
+                MODULES.put(ade.name(), module);
+            }
 
-        return module;
+            return module;
+        }
     }
 
     // the package covers namespaces with a package of their own outside the base package
@@ -328,14 +335,17 @@ class CorpusRoundTripTest {
         return String.join(" ", tokens);
     }
 
+    // the ADEs run in parallel, but a runner is used by one thread at a time
     private Object run(GeneratedModule module, String method, String... arguments) throws Exception {
-        IsolatedRunner runner = RUNNERS.get(module);
-        if (runner == null) {
-            runner = new IsolatedRunner(module.jar());
-            RUNNERS.put(module, runner);
-        }
+        synchronized (module) {
+            IsolatedRunner runner = RUNNERS.get(module);
+            if (runner == null) {
+                runner = new IsolatedRunner(module.jar());
+                RUNNERS.put(module, runner);
+            }
 
-        return runner.run(method, arguments);
+            return runner.run(method, arguments);
+        }
     }
 
     @AfterAll

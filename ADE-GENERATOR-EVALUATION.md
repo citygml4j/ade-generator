@@ -1145,6 +1145,9 @@ without setting up a project.
 - **Speed:** setting up citygml4j (finding the adapters, parsing the CityGML and GML schemas) takes 1 to 2 seconds.
   Round trips need a class loader of their own per ADE, but not per dataset: `IsolatedRunner` keeps the class loader
   and the context for all tests of a generated module. The test classes run in up to three processes.
+- **Parallel ADEs:** `CorpusRoundTripTest` works on up to four ADEs at the same time, with one lock per ADE. Only
+  tests marked with `@Execution(CONCURRENT)` run in parallel threads. The full suite takes about 1.5 instead of
+  2.5 minutes.
 - **Few files:** the tests load each generated module from one JAR, and `JarBuilder` keeps the compiler output in
   memory. Opening thousands of small source and class files took most of the time on Windows: the two i-UR 3.2 tests of
   `CorpusRoundTripTest` need 43 to 49 instead of 175 seconds on the same loaded machine.
