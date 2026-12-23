@@ -241,7 +241,8 @@ public class Binder {
             properties.add(property);
         }
 
-        return new HookType(hookType.name(), hookType.target(), properties, hookType.encodings());
+        return new HookType(hookType.name(), hookType.isAbstract(), hookType.supertype(), properties,
+                hookType.encodings());
     }
 
     private void collectPropertyClasses(ADEModel model) {
@@ -382,23 +383,26 @@ public class Binder {
 
     private BoundClass bindHook(ADENamespace namespace, HookType hookType, ClassName className) {
         String subject = typeSubject(hookType);
-        if (hookType.target() == null) {
+        boolean adeSuperclass = hookType.supertype() instanceof ADERef;
+        ClassName superclass = switch (hookType.supertype()) {
+            case ADERef ref -> classNames.get(ref);
+            case CoreRef ref -> className(ref.className(), subject);
             // unresolved hook target, already reported by the front end
+            case null -> null;
+        };
+
+        Class<?> coreClass = superclass != null ? coreClass(hookType) : null;
+        if (coreClass == null) {
             return null;
         }
 
-        ClassName superclass = className(hookType.target().className(), subject);
-        Class<?> coreClass = load(hookType.target().className());
-        if (superclass == null || coreClass == null) {
-            return null;
-        }
+        List<BoundField> fields = bindFields(namespace, hookType, hookType.properties(), coreClass,
+                inheritedFieldNames(hookType), false, subject);
 
-        List<BoundField> fields = bindFields(namespace, hookType, hookType.properties(), coreClass, Set.of(),
-                false, subject);
-
-        return new BoundClass(hookType, className, superclass, false, false, List.of(), fields,
-                overridesAccept(coreClass), stubs(coreClass, subject), groupNames(hookType, fields, coreClass, subject),
-                null);
+        return new BoundClass(hookType, className, superclass, adeSuperclass, hookType.isAbstract(), List.of(),
+                fields, !adeSuperclass && overridesAccept(coreClass),
+                adeSuperclass ? List.of() : stubs(coreClass, subject),
+                groupNames(hookType, fields, coreClass, subject), null);
     }
 
     private List<BoundField> bindFields(ADENamespace namespace, TypeDef typeDef, List<PropertyDef> properties,
@@ -625,12 +629,13 @@ public class Binder {
                 && className.equals(Code.class.getName());
     }
 
-    private Set<String> inheritedFieldNames(ObjectType objectType) {
+    private Set<String> inheritedFieldNames(TypeDef typeDef) {
         Set<String> names = new HashSet<>();
-        SuperRef supertype = objectType.supertype();
-        while (supertype instanceof ADERef ref && typeDefs.get(ref) instanceof ObjectType superType) {
-            superType.properties().forEach(property -> names.add(fieldName(superType, property, null)));
-            supertype = superType.supertype();
+        SuperRef supertype = supertype(typeDef);
+        while (supertype instanceof ADERef ref && typeDefs.get(ref) != null) {
+            TypeDef superType = typeDefs.get(ref);
+            properties(superType).forEach(property -> names.add(fieldName(superType, property, null)));
+            supertype = supertype(superType);
         }
 
         return names;
@@ -651,22 +656,30 @@ public class Binder {
         }
     }
 
-    private Class<?> coreClass(ObjectType objectType) {
-        SuperRef supertype = objectType.supertype();
+    private SuperRef supertype(TypeDef typeDef) {
+        return switch (typeDef) {
+            case ObjectType objectType -> objectType.supertype();
+            case HookType hookType -> hookType.supertype();
+            case EnumType ignored -> null;
+        };
+    }
+
+    private Class<?> coreClass(TypeDef typeDef) {
+        SuperRef supertype = supertype(typeDef);
         Set<ADERef> visited = new HashSet<>();
         while (supertype instanceof ADERef ref) {
-            if (!visited.add(ref) || !(typeDefs.get(ref) instanceof ObjectType superType)) {
-                report.error(typeSubject(objectType), "The ADE supertype chain does not end in a citygml4j class.");
+            if (!visited.add(ref) || typeDefs.get(ref) == null) {
+                report.error(typeSubject(typeDef), "The ADE supertype chain does not end in a citygml4j class.");
                 return null;
             }
 
-            supertype = superType.supertype();
+            supertype = supertype(typeDefs.get(ref));
         }
 
         if (supertype instanceof CoreRef(String className)) {
             Class<?> type = load(className);
             if (type == null) {
-                report.error(typeSubject(objectType), "The class " + className + " is not available.");
+                report.error(typeSubject(typeDef), "The class " + className + " is not available.");
             }
 
             return type;

@@ -7,7 +7,6 @@ package org.citygml4j.ade.generator.codegen.xml;
 
 import com.palantir.javapoet.ClassName;
 import org.citygml4j.ade.generator.binding.*;
-import org.citygml4j.ade.generator.model.ObjectType;
 
 import java.util.*;
 
@@ -73,7 +72,7 @@ class XMLNames {
     }
 
     boolean isGeneric(BoundClass boundClass) {
-        return boundClass.def() instanceof ObjectType && (boundClass.isAbstract() || hasSubtypes(boundClass));
+        return boundClass.isAbstract() || hasSubtypes(boundClass);
     }
 
     // the adapter that subclasses extend: the generic one if there is one

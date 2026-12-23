@@ -88,7 +88,8 @@ class XSDFrontEndTest {
                 underground.encodings());
 
         HookType hook = assertInstanceOf(HookType.class, type(namespace, "BuildingProperties"));
-        assertEquals(core("building.ADEOfAbstractBuilding"), hook.target());
+        assertEquals(core("building.ADEOfAbstractBuilding"), hook.supertype());
+        assertFalse(hook.isAbstract());
         assertEquals(List.of(
                 property("ownerName", 0, 1, new ValueRef.Simple(SimpleType.STRING), Association.NONE,
                         new QName("http://www.w3.org/2001/XMLSchema", "string")),
@@ -176,6 +177,35 @@ class XSDFrontEndTest {
     }
 
     @Test
+    void readsHooksWithSubtypes() throws Exception {
+        Report report = new Report();
+        ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report)
+                .read(Path.of(getClass().getResource("/org/citygml4j/ade/generator/codegen/hooks/hooks.xsd").toURI()),
+                        "Hooks");
+        assertEquals(List.of(), report.getEntries());
+
+        String hooks = "http://example.org/ade/hooks";
+        String base = "http://example.org/ade/hooks/base";
+        assertEquals(List.of(hooks, base), model.namespaces().stream().map(ADENamespace::uri).toList());
+
+        assertHook(model.namespaces().get(1), "Risk", true, core("core.ADEOfAbstractCityObject"));
+        assertHook(model.namespaces().get(1), "FloodRisk", false, new ADERef(base, "Risk"));
+        assertHook(model.namespaces().get(0), "TsunamiRisk", false, new ADERef(base, "FloodRisk"));
+        // only the element is abstract
+        assertHook(model.namespaces().get(0), "DamageRisk", true, new ADERef(base, "Risk"));
+        assertHook(model.namespaces().get(0), "FireRisk", false, new ADERef(hooks, "DamageRisk"));
+        assertHook(model.namespaces().get(0), "InstallationRisk", false, core("building.ADEOfBuildingInstallation"));
+        assertEquals(new ValueRef.ADE(new ADERef(base, "FloodRisk")),
+                objectType(model.namespaces().get(0), "Shelter").properties().getFirst().value());
+    }
+
+    private void assertHook(ADENamespace namespace, String name, boolean isAbstract, SuperRef supertype) {
+        HookType hook = assertInstanceOf(HookType.class, type(namespace, name));
+        assertEquals(isAbstract, hook.isAbstract(), name);
+        assertEquals(supertype, hook.supertype(), name);
+    }
+
+    @Test
     void readsTheConstructsOfTheCityGML2Corpus() throws Exception {
         Report report = new Report();
         ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report)
@@ -192,7 +222,7 @@ class XSDFrontEndTest {
                         "BridgeBoundarySurfaceProperties", "TunnelBoundarySurfaceProperties"),
                 namespace.types().stream().map(TypeDef::name).toList());
         assertEquals(new CoreRef("org.citygml4j.core.model.core.ADEOfAbstractThematicSurface"),
-                ((HookType) type(namespace, "BridgeBoundarySurfaceProperties")).target());
+                ((HookType) type(namespace, "BridgeBoundarySurfaceProperties")).supertype());
 
         ObjectType facility = objectType(namespace, "Facility");
         assertEquals(new ValueRef.Simple(SimpleType.STRING), facility.properties().get(0).value());

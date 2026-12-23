@@ -7,7 +7,7 @@ package org.citygml4j.ade.generator.model;
 
 import java.util.List;
 
-public record HookType(String name, CoreRef target, List<PropertyDef> properties,
+public record HookType(String name, boolean isAbstract, SuperRef supertype, List<PropertyDef> properties,
                        List<TypeEncoding> encodings) implements TypeDef {
 
     public HookType {

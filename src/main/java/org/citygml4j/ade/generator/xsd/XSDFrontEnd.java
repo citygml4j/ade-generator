@@ -193,7 +193,7 @@ public class XSDFrontEnd {
             }
         }
 
-        return new HookType(name, target.orElse(null), properties,
+        return new HookType(name, false, target.orElse(null), properties,
                 List.of(new TypeEncoding.XML(null, null, qName(head), null)));
     }
 
@@ -298,12 +298,11 @@ public class XSDFrontEnd {
                 baseElement != null ? qName(baseElement) : null));
 
         List<PropertyDef> properties = readProperties(type, subject);
+        // an abstract element cannot be written, even if its type is not abstract
+        boolean isAbstract = type.isAbstract() || (element != null && element.isAbstract());
         if (kind == Kind.HOOK) {
-            CoreRef target = resolveCore(element(type.getBaseType()), subject);
-            return new HookType(typeDefName(type), target, properties, encodings);
+            return new HookType(typeDefName(type), isAbstract, supertype(type, subject), properties, encodings);
         } else {
-            // an abstract element cannot be written, even if its type is not abstract
-            boolean isAbstract = type.isAbstract() || (element != null && element.isAbstract());
             return new ObjectType(typeDefName(type), isAbstract, supertype(type, subject), properties,
                     encodings);
         }
@@ -567,7 +566,11 @@ public class XSDFrontEnd {
     private Kind kind(XSComplexType type) {
         if (elementsByType.containsKey(type)) {
             XSType base = type.getBaseType();
-            return !isADE(base) && base.getName() != null && base.getName().startsWith(HOOK_PREFIX_3) ?
+            while (isADE(base)) {
+                base = base.getBaseType();
+            }
+
+            return base.getName() != null && base.getName().startsWith(HOOK_PREFIX_3) ?
                     Kind.HOOK :
                     Kind.OBJECT;
         } else {

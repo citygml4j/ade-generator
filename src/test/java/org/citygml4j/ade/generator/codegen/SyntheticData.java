@@ -6,11 +6,14 @@
 package org.citygml4j.ade.generator.codegen;
 
 import org.citygml4j.core.model.ade.ADEProperty;
+import org.citygml4j.core.model.bridge.Bridge;
+import org.citygml4j.core.model.building.Building;
 import org.citygml4j.core.model.core.AbstractCityObject;
 import org.citygml4j.core.model.core.AbstractCityObjectProperty;
 import org.citygml4j.core.model.core.AbstractFeature;
 import org.citygml4j.core.model.core.AbstractFeatureProperty;
 import org.citygml4j.core.model.core.CityModel;
+import org.citygml4j.core.model.tunnel.Tunnel;
 import org.citygml4j.xml.CityGMLContext;
 import org.citygml4j.xml.reader.CityGMLReader;
 import org.w3c.dom.Element;
@@ -54,7 +57,8 @@ import java.util.function.Supplier;
 // of the module (see RoundTripRunner). The plan, written by SyntheticPlan, lists the classes with their fields,
 // multiplicities, choices and element names; everything else is found by reflection. A class is filled with all
 // its fields once per branch of its largest choice, later instances get only their required fields. Core objects
-// that hold hooks, or that ADE properties point to, are read from small CityGML 2.0 snippets.
+// that hold hooks, or that ADE properties point to, are read from small CityGML 2.0 snippets. CityGML 3.0 hooks name
+// their target class, so their hosts are created directly.
 class SyntheticData {
     // valid for xs:string, xs:anyURI and the UUID pattern of 3CIM
     static final String STRING = "5f2b8a1e-3c4d-4e5f-8a9b-0c1d2e3f4a5b";
@@ -118,6 +122,10 @@ class SyntheticData {
             Map.entry("tran:_GenericApplicationPropertyOfTransportationObject", "<tran:Road gml:id=\"host\"/>"),
             Map.entry("tran:_GenericApplicationPropertyOfTrafficArea", "<tran:Road><tran:trafficArea>" +
                     "<tran:TrafficArea gml:id=\"host\"/></tran:trafficArea></tran:Road>"));
+
+    // objects holding CityGML 3.0 hooks of abstract classes
+    private static final List<Class<? extends AbstractFeature>> HOSTS_3 = List.of(Building.class, Bridge.class,
+            Tunnel.class);
 
     // core objects for properties of the ADE, tried in this order
     private static final List<String> CORE_SAMPLES = List.of(
@@ -213,6 +221,15 @@ class SyntheticData {
             Object hook = create(type);
             AbstractFeature host = host(classPlan.hookHead());
             host.addADEProperty((ADEProperty) hook);
+        } else if (ADEProperty.class.isAssignableFrom(type)) {
+            ADEProperty hook = (ADEProperty) create(type);
+            AbstractFeature host = host(hook.getTargetType());
+            host.addADEProperty(hook);
+            if (host instanceof AbstractCityObject cityObject) {
+                cityModel.getCityObjectMembers().add(new AbstractCityObjectProperty(cityObject));
+            } else {
+                cityModel.getFeatureMembers().add(new AbstractFeatureProperty(host));
+            }
         } else if (AbstractCityObject.class.isAssignableFrom(type)) {
             cityModel.getCityObjectMembers().add(new AbstractCityObjectProperty((AbstractCityObject) create(type)));
         } else if (AbstractFeature.class.isAssignableFrom(type)) {
@@ -288,6 +305,14 @@ class SyntheticData {
         Object[] read = readSnippet(snippet);
         cityModel.getCityObjectMembers().add(new AbstractCityObjectProperty((AbstractCityObject) read[0]));
         return (AbstractFeature) read[1];
+    }
+
+    private AbstractFeature host(Class<? extends AbstractFeature> target) throws Exception {
+        Class<? extends AbstractFeature> type = !Modifier.isAbstract(target.getModifiers()) ? target : HOSTS_3.stream()
+                .filter(target::isAssignableFrom)
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("No host for hooks of " + target.getName()));
+        return type.getConstructor().newInstance();
     }
 
     private int needed(Class<?> type) {

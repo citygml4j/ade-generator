@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema xmlns="http://www.w3.org/2001/XMLSchema" xmlns:core="http://www.opengis.net/citygml/3.0"
+        xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:hb="http://example.org/ade/hooks/base"
+        elementFormDefault="qualified" targetNamespace="http://example.org/ade/hooks/base" version="1.0">
+  <import namespace="http://www.opengis.net/citygml/3.0" schemaLocation="http://schemas.opengis.net/citygml/3.0/core.xsd"/>
+  <import namespace="http://www.opengis.net/gml/3.2" schemaLocation="http://schemas.opengis.net/gml/3.2.1/gml.xsd"/>
+  <element abstract="true" name="Risk" substitutionGroup="core:ADEOfAbstractCityObject" type="hb:RiskType"/>
+  <complexType abstract="true" name="RiskType">
+    <complexContent>
+      <extension base="core:ADEOfAbstractCityObjectType">
+        <sequence>
+          <element minOccurs="0" name="description" type="string"/>
+        </sequence>
+      </extension>
+    </complexContent>
+  </complexType>
+  <element name="FloodRisk" substitutionGroup="hb:Risk" type="hb:FloodRiskType"/>
+  <complexType name="FloodRiskType">
+    <complexContent>
+      <extension base="hb:RiskType">
+        <sequence>
+          <element minOccurs="0" name="depth" type="gml:LengthType"/>
+          <element minOccurs="0" name="source" type="string"/>
+        </sequence>
+      </extension>
+    </complexContent>
+  </complexType>
+  <complexType name="FloodRiskPropertyType">
+    <sequence>
+      <element ref="hb:FloodRisk"/>
+    </sequence>
+  </complexType>
+</schema>

@@ -890,9 +890,7 @@ each case.
   synthetic dataset. 13 elements are left out of the latter because no other element can hold them. The older
   versions are not in the corpus. In 3.0, `uro:ControlPoint` requires a `ControlPoint` inside itself, so that no
   valid instance exists.
-- Open: i-UR 4.0 is a CityGML 3.0 ADE whose hook types have subtypes (`urc:DisasterRiskAttribute` extends
-  `ADEOfAbstractCityObjectType`, `urc:TsunamiRiskAttribute` extends it further down). The generator only takes direct
-  extensions of `ADEOf…` as hooks and reports 70 errors for the others.
+- i-UR 4.0 is a CityGML 3.0 ADE whose hook types have subtypes, see "Hook types with subtypes: i-UR 4.0".
 - Name clashes with inherited getters (`id`, `location`, `validFrom`, `boundedBy`) stay errors, to be solved with
   `name` in the configuration file.
 
@@ -1150,6 +1148,97 @@ without setting up a project.
 - **Corpus:** the schemas and datasets of the Noise, Energy, i-UR, 3CIM and 2.0 TestADE are copied to
   `src/test/resources/org/citygml4j/ade/generator/corpus`, so no test is skipped on other machines. The README there
   has the origins and licences.
+
+## Hook types with subtypes: i-UR 4.0
+
+Agreed and implemented 2026-12-23. Goal: generate i-UR 4.0, a CityGML 3.0 ADE, compile it and round-trip its data.
+
+### The problem
+
+The generator reported 85 errors for i-UR 4.0.
+
+- **70 errors: hook types with subtypes.** In CityGML 3.0, a hook is a type that extends `ADEOf<X>Type`. i-UR 4.0
+  builds hierarchies on top of that: `uro:IfcWallType` extends `uro:IfcBuildingElementType`, and so on up to
+  `uro:IfcAttributeType`, which extends `core:ADEOfAbstractCityObjectType`. The generator took only direct
+  extensions as hooks, and the others as object types whose supertype is not an object type.
+- **15 errors: getters that clash with inherited ones** (`id`, `location`, `description`, `validFrom`, `validTo`).
+  They are solved with 15 `name` entries in the configuration file, as for i-UR 3.2. No generator change.
+
+| | Hook types | Direct | Indirect |
+|---|---|---|---|
+| `urc` | 15 | 4 | 11 |
+| `uro` | 96 | 37 | 59 |
+| Total | 111 | 41 | 70 |
+
+The longest chain has 9 ADE types. 13 hook types are abstract. No hook type extends one of another namespace, but
+the rules allow it.
+
+### Rules
+
+1. **What is a hook:** a type with a global element whose chain of ADE supertypes ends in a CityGML `ADEOf<X>Type`,
+   however long the chain is.
+2. **Hooks record their supertype and whether they are abstract**, and the model classes follow the schema:
+   `IfcWall extends IfcBuildingElement`, …, `IfcAttribute extends ADEOfAbstractCityObject`. Abstract types or elements
+   give abstract classes, as for object types. So `feature.getADEProperties(IfcElement.class)` returns all IFC elements
+   of a feature without further code.
+3. **Adapters as for object types:** a hook that is abstract or has subtypes gets a generic adapter
+   (`AbstractIfcBuildingElementAdapter<T>`), and a concrete one also gets its own adapter. An abstract hook has no
+   adapter of its own, because its element cannot occur in a document.
+4. **Hook objects in properties stay as they are:** three properties hold a hook through a property type, for example
+   `uro:IfcMapConversionType/targetCRS`. This already works: `targetCRS` becomes an
+   `IfcCoordinateReferenceSystemProperty`, and the same class can also be added to a feature as a hook. An element
+   whose type is a hook type itself, without a property type, stays an error; i-UR 4.0 has none.
+5. **Checks cover the whole chain:** a field name used twice in a hook and its superclasses is an error.
+6. **CityGML 2.0 output does not change.** 2.0 hooks are groups of elements and have no subtypes.
+
+citygml4j needs no change for this: it finds the adapter of a hook by the element name when reading, and by the class
+when writing.
+
+### Changes in the generator
+
+| File | Change |
+|---|---|
+| `model/HookType` | `target` is replaced by `isAbstract` and `supertype` (`SuperRef`), as in `ObjectType` |
+| `xsd/XSDFrontEnd` | `kind` follows the ADE supertypes; hooks get their supertype and whether they are abstract |
+| `binding/Binder` | `bindHook` handles an ADE superclass; `coreClass` and `inheritedFieldNames` also follow hooks |
+| `codegen/xml/XMLNames` | `isGeneric` no longer excludes hooks |
+
+The adapter, walker and model generators need no change. The alternative, making hooks a flag of `ObjectType`, would
+also touch the code that treats the two differently (classifiers, boundaries, 2.0 hooks) and was not chosen.
+
+### Bug found in citygml4j
+
+`BuildingConstructiveElementAdapter` and `BuildingInstallationAdapter` wrote CityGML 3.0 hooks as `bldg:adeOfBuilding`
+and `bldg:adeOfBuildingFurniture`. The output was invalid, and the hooks were lost when the file was read again. Fixed
+on `master` (7c36693ad, `ADEPropertyTest`) and merged. All other adapters write the name they read.
+
+### Left as it is
+
+- **`updateEnvelope` stubs:** `urf:AbstractDistrictPlanType` and `urf:TargetType` extend `gml:AbstractFeatureType`
+  instead of a CityGML type, so `updateEnvelope` is not implemented. The empty stub and its warning stay. A CityGML
+  3.0 city model cannot hold these features, and no property in the schema holds them.
+
+### Tests
+
+- **Hooks schema:** `codegen/hooks/hooks.xsd` and `base.xsd`, with a dataset, have abstract and concrete hooks with
+  subtypes, hooks that extend one of another namespace, a hook that is abstract only by its element, properties that
+  hold hooks, and a hook on `BuildingInstallation`. They run through the same tests as the corpus (model contract,
+  dataset, synthetic dataset), and `XSDFrontEndTest` checks the supertypes.
+- **CityGML version:** each ADE of `CorpusRoundTripTest` has one.
+- **Synthetic dataset for CityGML 3.0:** the host of a hook is an instance of its `getTargetType()`; for abstract
+  classes it is a building, bridge or tunnel.
+- All 128 generator tests pass.
+
+### Result for i-UR 4.0
+
+i-UR 4.0 is not in the test corpus, because no licence is stated for it (open). It was checked with the implemented
+generator in a copy of the repository:
+
+- It is generated without errors, with 2 warnings (the stubs), and compiles: 435 model classes and 446 adapters.
+- The 5 official samples and the synthetic dataset round-trip with the same ADE content. Input and output are valid,
+  and the parent check finds no violation.
+- The synthetic dataset covers all 98 concrete hook types. 22 elements are left out: they belong to types that no
+  property holds; of `uro:IfcCoordinateReferenceSystemSelect` only the type is used, never the element.
 
 ## One model for both versions
 

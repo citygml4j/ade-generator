@@ -6,6 +6,7 @@
 package org.citygml4j.ade.generator.codegen;
 
 import org.citygml4j.ade.generator.binding.BoundNamespace;
+import org.citygml4j.core.model.CityGMLVersion;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -43,10 +44,10 @@ class CorpusRoundTripTest {
     static Path tmp;
 
     // withoutSubclass: abstract classes without a concrete one; unused: elements that no other element can hold
-    record ADE(String name, Path schema, String mapping, List<Path> datasets, List<String> withoutSubclass,
-               Set<String> unused) {
+    record ADE(String name, CityGMLVersion version, Path schema, String mapping, List<Path> datasets,
+               List<String> withoutSubclass, Set<String> unused) {
         ADE(String name, Path schema, String mapping, List<Path> datasets) {
-            this(name, schema, mapping, datasets, List.of(), Set.of());
+            this(name, CityGMLVersion.v2_0, schema, mapping, datasets, List.of(), Set.of());
         }
 
         String basePackage() {
@@ -69,7 +70,8 @@ class CorpusRoundTripTest {
             List.of(corpus("energy/datasets"), corpus("energy/datasets-fme")));
     private static final ADE IUR = new ADE("IUR", corpus("iur/schema/UrbanRevitalizationADE.xsd"), "iur-config.json",
             List.of());
-    private static final ADE IUR_32 = new ADE("IUR32", corpus("iur32/schema/iur-3.2.xsd"), "iur32-config.json",
+    private static final ADE IUR_32 = new ADE("IUR32", CityGMLVersion.v2_0, corpus("iur32/schema/iur-3.2.xsd"),
+            "iur32-config.json",
             List.of(corpus("iur32/datasets"), corpus("iur32/datasets-fixture")), List.of("RoomAttribute"),
             Set.of("uro/3.2 IfcCoordinateReferenceSystemSelect", "urf/3.2 ItemRecordType",
                     "urf/3.2 NumberOfHouseholds", "urf/3.2 SummaryRecordType",
@@ -82,8 +84,12 @@ class CorpusRoundTripTest {
     private static final ADE CONSTRUCTS = new ADE("Constructs", resource("constructs_v2.xsd"),
             "constructs_v2-config.json", List.of(resource("constructs_v2.gml")));
 
+    // CityGML 3.0 hooks with subtypes, over two namespaces
+    private static final ADE HOOKS = new ADE("Hooks", CityGMLVersion.v3_0, resource("hooks/hooks.xsd"), null,
+            List.of(resource("hooks/hooks.gml")), List.of(), Set.of());
+
     static Stream<ADE> ades() {
-        return Stream.of(CONSTRUCTS, NOISE, ENERGY, IUR, IUR_32, CIM);
+        return Stream.of(CONSTRUCTS, HOOKS, NOISE, ENERGY, IUR, IUR_32, CIM);
     }
 
     static Stream<Arguments> datasets() throws Exception {
@@ -145,7 +151,7 @@ class CorpusRoundTripTest {
     void syntheticDatasetUsesEveryElementAndRoundTrips(ADE ade) throws Exception {
         GeneratedModule module = module(ade);
         String synthetic = (String) run(module, "synthesize", ade.adeClass(), SyntheticPlan.of(module.binding()),
-                "v2_0");
+                ade.version().name());
         Path input = tmp.resolve(ade.name() + "-synthetic.gml");
         Files.writeString(input, synthetic);
 
@@ -205,8 +211,8 @@ class CorpusRoundTripTest {
     // the package covers namespaces with a package of their own outside the base package
     @SuppressWarnings("unchecked")
     private Map<String, Object> check(GeneratedModule module, ADE ade, Path input) throws Exception {
-        return (Map<String, Object>) run(module, "check", ade.adeClass(), input.toString(), "v2_0",
-                "generated");
+        return (Map<String, Object>) run(module, "check", ade.adeClass(), input.toString(),
+                ade.version().name(), "generated");
     }
 
     // the global and local elements the schema declares in the namespace, except abstract ones
