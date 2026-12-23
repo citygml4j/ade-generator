@@ -19,7 +19,7 @@ The following command generates a module for the [Energy ADE](https://github.com
 CityGML 2.0 with data for energy simulations. It creates the Java sources in the folder `out` and, with the option
 `--jar`, also a ready-to-use JAR file:
 
-    > ade-generator generate --schema Energy_ADE_3.0_beta7.xsd --name "Energy ADE" --package org.example.energy --output out --jar energy-ade.jar
+    > ade-generator generate --schema Energy_ADE_3.0.xsd --name "Energy ADE" --package org.example.energy --output out --jar energy-ade.jar
 
 The Energy ADE needs no further configuration. The generated module has 109 model classes and 103 XML adapters.
 
