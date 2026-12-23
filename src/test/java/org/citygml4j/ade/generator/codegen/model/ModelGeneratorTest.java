@@ -9,6 +9,7 @@ import com.palantir.javapoet.JavaFile;
 import org.citygml4j.ade.generator.binding.Binder;
 import org.citygml4j.ade.generator.binding.Binding;
 import org.citygml4j.ade.generator.codegen.SourceFormatter;
+import org.citygml4j.ade.generator.config.ConfigFile;
 import org.citygml4j.ade.generator.config.Mapping;
 import org.citygml4j.ade.generator.model.*;
 import org.citygml4j.ade.generator.report.Report;
@@ -37,8 +38,8 @@ class ModelGeneratorTest {
         Report report = new Report();
         ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report).read(samplesDir()
                 .resolve("src/main/resources/org/citygml4j/ade/testade/schemas/testADE.xsd"), "TestADE");
-        Binding binding = new Binder("implementing_ades", Mapping.read(Path.of(getClass()
-                .getResource("/org/citygml4j/ade/generator/codegen/testADE-mapping.json").toURI())), getClass().getClassLoader(), report).bind(model);
+        Binding binding = new Binder("implementing_ades", ConfigFile.read(Path.of(getClass()
+                .getResource("/org/citygml4j/ade/generator/codegen/testADE-config.json").toURI())).mapping(), getClass().getClassLoader(), report).bind(model);
         assertFalse(report.hasErrors(), () -> report.getEntries().toString());
 
         Path sampleDir = samplesDir().resolve("src/main/java/implementing_ades/model");

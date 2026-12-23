@@ -465,7 +465,7 @@ longer a difference.
 
 ### Mapping file
 
-Optional JSON file (`--mapping`) with overrides, read with Jackson into `config`. Entries refer to schema
+Optional JSON file (`--mapping`, since the configuration file its `mapping` object, see "Configuration file") with overrides, read with Jackson into `config`. Entries refer to schema
 components in the form the report uses for its subjects, so a reported problem can be copied into the file:
 `<prefix>:<TypeName>` for a type and `<prefix>:<TypeName>/<element>` for a property, where `<TypeName>` is the
 XSD type name. Only the LoD entry is defined so far; the other overrides named in this document (choice group
@@ -994,11 +994,54 @@ and `Output`), `GeneratorConfig` and `Report`; everything else is internal.
   `JCodeModel`: the report, the Java sources by relative path (`org/example/model/Facility.java`) and the schema
   files by the resource path the module loads them from. The sources are strings, so the API does not depend on
   JavaPoet.
+- `GeneratorConfig` takes the schema, output directory, base package, name, class name, version and configuration
+  file; everything but the schema may be `null` (see "Configuration file").
 - `ADEGenerator.run()` is `generate()` plus writing the files below `java` and `resources` in the output directory.
   The output directory of `GeneratorConfig` may be `null` for `generate()`; `run()` then throws
   `IllegalStateException`.
 - Class names use capitalized acronyms (`ADEGenerator`, `XMLGenerator`, `XSDFrontEnd`, `ADEModel`), as in
   citygml4j.
+
+## Configuration file
+
+Added after the Java API. The mapping file became the configuration file (`--config`, `GeneratorConfig.configFile`)
+with two objects:
+
+```json
+{
+  "ade": { "name": "Energy ADE", "className": "EnergyADE", "version": "1.0", "package": "org.example.energy" },
+  "mapping": { "namespaces": { … }, "types": { … }, "properties": { … } }
+}
+```
+
+- **`ade`** describes the generated module. `name` is the descriptive name returned by `getName()` and may contain
+  spaces; `className` names the main ADE class and starts `<ClassName>Module` and `<ClassName>Walker`; `version` is
+  returned by `getVersion()`; `package` is the base package.
+- **`mapping`** holds the overrides for schema components, unchanged, keyed like the report subjects.
+- **Precedence:** a value of `GeneratorConfig` (from the command line: `--name`, `--class-name`, `--ade-version`,
+  `--package`) overrides the file, the file overrides the defaults. The class name defaults to the name turned into
+  a class name (`Energy ADE` gives `EnergyADE`), the version to the `version` attribute of the schema. The default
+  namespace prefix (one namespace without prefix) is the class name in lower case.
+- **`--ade-version`**, not `--version`, because picocli's standard options already use `--version` for the
+  generator's own version.
+- **Checks:** a missing name or package, an invalid package and an invalid class name are errors with the subjects
+  `ade.name`, `ade.package` and `ade.className`. A missing version is a warning (`ade.version`); the Noise ADE schema
+  has no `version` attribute, so its generated `getVersion()` returned `null` without notice before.
+- **Why one file:** the code is generated once and regenerated after a schema change; the second run needs exactly
+  the same inputs, which the file in the repository records. Schema and output directory stay command-line only, so
+  that no path in the file needs a base.
+- The old mapping file format is dropped without transition (nothing was released). The test mapping files are now
+  `*-config.json` with a `mapping` object.
+
+### Next: package per namespace (proposed, not implemented)
+
+The package of a namespace is `<base package>.<prefix>` and can only be changed through the prefix, which also
+goes into the written XML. Proposal: `package` (a full package name) next to `prefix` in
+`mapping.namespaces.<uri>`. The namespace's `model`, `adapter` and `module` packages go below it; the main ADE
+class and the walker stay in the base package. With a single namespace it overrides the base package for the
+namespace's classes. Keyed by namespace rather than schema file, because the generator makes one package and one
+`ADEModule` per namespace, and a namespace split over files with `xs:include` stays one namespace. Errors: an
+invalid package name, two namespaces with the same package. Warning: `package` on a namespace without content.
 
 ## One model for both versions
 

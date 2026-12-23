@@ -35,17 +35,27 @@ public class ADEGeneratorCommand implements Callable<Integer>, CommandLine.IVers
                     " folder, schema files to its " + ADEGenerator.RESOURCES_FOLDER + " folder.")
     private Path output;
 
-    @Option(names = "--package", required = true, paramLabel = "<package>",
-            description = "Base package of the generated classes.")
+    @Option(names = "--config", paramLabel = "<json>",
+            description = "JSON configuration file with the ADE settings and the mapping overrides.")
+    private Path configFile;
+
+    @Option(names = "--package", paramLabel = "<package>",
+            description = "Base package of the generated classes. Overrides the configuration file.")
     private String basePackage;
 
-    @Option(names = "--name", required = true, paramLabel = "<name>",
-            description = "Name of the ADE.")
+    @Option(names = "--name", paramLabel = "<name>",
+            description = "Name of the ADE, may contain spaces. Overrides the configuration file.")
     private String adeName;
 
-    @Option(names = "--mapping", paramLabel = "<json>",
-            description = "JSON mapping file with overrides.")
-    private Path mapping;
+    @Option(names = "--class-name", paramLabel = "<class>",
+            description = "Simple name of the main ADE class. Overrides the configuration file. Default: derived " +
+                    "from the name.")
+    private String className;
+
+    @Option(names = "--ade-version", paramLabel = "<version>",
+            description = "Version of the ADE. Overrides the configuration file. Default: the version attribute " +
+                    "of the schema.")
+    private String version;
 
     static {
         System.setProperty("picocli.disable.closures", "true");
@@ -76,7 +86,7 @@ public class ADEGeneratorCommand implements Callable<Integer>, CommandLine.IVers
     @Override
     public Integer call() throws Exception {
         ADEGenerator.Result result = new ADEGenerator(new GeneratorConfig(schema, output, basePackage, adeName,
-                mapping)).run();
+                className, version, configFile)).run();
 
         PrintWriter err = spec.commandLine().getErr();
         for (Report.Entry entry : result.report().getEntries()) {

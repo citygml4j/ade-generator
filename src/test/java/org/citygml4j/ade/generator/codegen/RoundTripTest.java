@@ -57,12 +57,12 @@ class RoundTripTest {
     }
 
     private static GeneratedModule testADE(Path tmp) throws Exception {
-        return GeneratedModule.generate(testADESchema(), resource("testADE-mapping.json"), "TestADE", BASE_PACKAGE,
+        return GeneratedModule.generate(testADESchema(), resource("testADE-config.json"), "TestADE", BASE_PACKAGE,
                 tmp);
     }
 
     private static GeneratedModule testADE2(Path tmp) throws Exception {
-        return GeneratedModule.generate(resource("testADE_v2.xsd"), resource("testADE_v2-mapping.json"), "TestADE",
+        return GeneratedModule.generate(resource("testADE_v2.xsd"), resource("testADE_v2-config.json"), "TestADE",
                 BASE_PACKAGE, tmp);
     }
 

@@ -1,0 +1,9 @@
+{
+  "mapping": {
+    "properties": {
+      "urt:RouteType/description": {
+        "name": "routeDescription"
+      }
+    }
+  }
+}

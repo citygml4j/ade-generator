@@ -39,7 +39,7 @@ class ModelContractTest {
     @Test
     void generatedTestADE2KeepsTheContract(@TempDir Path tmp) throws Exception {
         assertContract(GeneratedModule.generate(Path.of(getClass().getResource("testADE_v2.xsd").toURI()),
-                Path.of(getClass().getResource("testADE_v2-mapping.json").toURI()), "TestADE", BASE_PACKAGE, tmp));
+                Path.of(getClass().getResource("testADE_v2-config.json").toURI()), "TestADE", BASE_PACKAGE, tmp));
     }
 
     @Test

@@ -10,6 +10,7 @@ import org.citygml4j.ade.generator.binding.Binder;
 import org.citygml4j.ade.generator.binding.Binding;
 import org.citygml4j.ade.generator.codegen.model.ModelGenerator;
 import org.citygml4j.ade.generator.codegen.xml.XMLGenerator;
+import org.citygml4j.ade.generator.config.ConfigFile;
 import org.citygml4j.ade.generator.config.Mapping;
 import org.citygml4j.ade.generator.model.ADEModel;
 import org.citygml4j.ade.generator.report.Report;
@@ -46,7 +47,7 @@ record GeneratedModule(Binding binding, Path classes) {
 
     static GeneratedModule generate(Path schema, Path mapping, String adeName, String basePackage, Path tmp)
             throws Exception {
-        return generate(schema, mapping != null ? Mapping.read(mapping) : Mapping.empty(), adeName, basePackage, tmp,
+        return generate(schema, mapping != null ? ConfigFile.read(mapping).mapping() : Mapping.empty(), adeName, basePackage, tmp,
                 (name, source) -> source);
     }
 

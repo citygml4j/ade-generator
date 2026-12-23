@@ -53,7 +53,7 @@ public class XMLGenerator {
                 continue;
             } else if (namespace.prefix() == null) {
                 report.error(namespace.uri(), "A namespace prefix is needed for the ADE module. Set one " +
-                        "with \"namespaces\" in the mapping file.");
+                        "with \"namespaces\" in the configuration file.");
             }
 
             modules.add(module);

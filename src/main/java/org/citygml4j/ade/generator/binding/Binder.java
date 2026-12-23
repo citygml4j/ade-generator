@@ -116,11 +116,11 @@ public class Binder {
         mapping.properties().keySet().stream()
                 .filter(key -> !usedMappings.contains(key))
                 .sorted()
-                .forEach(key -> report.error(key, "The mapping file entry matches no property of the schema."));
+                .forEach(key -> report.error(key, "The configuration file entry matches no property of the schema."));
         mapping.types().keySet().stream()
                 .filter(key -> !usedMappings.contains(key))
                 .sorted()
-                .forEach(key -> report.error(key, "The mapping file entry matches no type of the schema."));
+                .forEach(key -> report.error(key, "The configuration file entry matches no type of the schema."));
 
         return new Binding(model, namespaces);
     }
@@ -128,14 +128,14 @@ public class Binder {
     private String packageSegment(ADENamespace namespace) {
         if (namespace.prefix() == null) {
             report.error(namespace.uri(), "A namespace prefix is needed for the Java package name. Set one with " +
-                    "\"namespaces\" in the mapping file.");
+                    "\"namespaces\" in the configuration file.");
             return "ns" + Integer.toHexString(namespace.uri().hashCode());
         }
 
         return JavaNames.identifier(namespace.prefix()).toLowerCase(Locale.ROOT);
     }
 
-    // namespace prefixes and the multiplicities of hook properties from the mapping file
+    // namespace prefixes and the multiplicities of hook properties from the configuration file
     private ADEModel applyMapping(ADEModel model) {
         Set<String> uris = new HashSet<>();
         long withTypes = model.namespaces().stream().filter(namespace -> !namespace.types().isEmpty()).count();
@@ -148,13 +148,13 @@ public class Binder {
                 if (namespaceMapping.prefix().matches("[A-Za-z_][A-Za-z0-9._-]*")) {
                     prefix = namespaceMapping.prefix();
                 } else {
-                    report.error(namespace.uri(), "The prefix " + namespaceMapping.prefix() + " from the mapping " +
+                    report.error(namespace.uri(), "The prefix " + namespaceMapping.prefix() + " from the configuration " +
                             "file is not valid.");
                 }
             } else if (prefix == null && withTypes == 1 && !namespace.types().isEmpty()) {
-                prefix = JavaNames.identifier(model.name()).toLowerCase(Locale.ROOT);
+                prefix = model.className().toLowerCase(Locale.ROOT);
                 report.warning(namespace.uri(), "The schema declares no prefix for its target namespace. Using " +
-                        prefix + "; set another one with \"namespaces\" in the mapping file.");
+                        prefix + "; set another one with \"namespaces\" in the configuration file.");
             }
 
             prefixes.put(namespace.uri(), prefix);
@@ -164,7 +164,7 @@ public class Binder {
         mapping.namespaces().keySet().stream()
                 .filter(uri -> !uris.contains(uri))
                 .sorted()
-                .forEach(uri -> report.error(uri, "The mapping file entry matches no namespace of the schema."));
+                .forEach(uri -> report.error(uri, "The configuration file entry matches no namespace of the schema."));
 
         List<ADENamespace> mapped = new ArrayList<>();
         for (ADENamespace namespace : namespaces) {
@@ -176,7 +176,7 @@ public class Binder {
                         String key = mappingKey(typeDef, property);
                         Mapping.PropertyMapping propertyMapping = key != null ? mapping.properties().get(key) : null;
                         if (propertyMapping != null && propertyMapping.maxOccurs() != null) {
-                            report.error(key, "maxOccurs in the mapping file is only " +
+                            report.error(key, "maxOccurs in the configuration file is only " +
                                     "allowed for hook properties; the schema declares the multiplicity of this " +
                                     "property.");
                         }
@@ -187,7 +187,7 @@ public class Binder {
             mapped.add(new ADENamespace(namespace.uri(), namespace.prefix(), namespace.source(), types));
         }
 
-        return new ADEModel(model.name(), model.version(), model.cityGMLVersion(), mapped);
+        return new ADEModel(model.name(), model.className(), model.version(), model.cityGMLVersion(), mapped);
     }
 
     private HookType applyMaxOccurs(HookType hookType) {
@@ -199,7 +199,7 @@ public class Binder {
             if (maxOccurs != null) {
                 int min = property.multiplicity().min();
                 if (maxOccurs < 1 || maxOccurs < min) {
-                    report.error(key, "The maxOccurs " + maxOccurs + " from the mapping file is not valid for " +
+                    report.error(key, "The maxOccurs " + maxOccurs + " from the configuration file is not valid for " +
                             "minOccurs " + min + ".");
                 } else {
                     property = new PropertyDef(property.name(), new Multiplicity(min, maxOccurs), property.value(),
@@ -275,7 +275,7 @@ public class Binder {
         if (mapping.types().containsKey(key)) {
             usedMappings.add(key);
             if (!(typeDef instanceof ObjectType)) {
-                report.error(key, "boundaries in the mapping file is only allowed for space types.");
+                report.error(key, "boundaries in the configuration file is only allowed for space types.");
             }
         }
 
@@ -376,7 +376,7 @@ public class Binder {
         List<BoundField> fields = new ArrayList<>();
         Set<String> names = new HashSet<>(inherited);
         for (PropertyDef property : properties) {
-            // CityGML 2.0 hook properties are reported by their mapping file key
+            // CityGML 2.0 hook properties are reported by their configuration file key
             String key = typeDef instanceof HookType && type(typeDef) == null ? mappingKey(typeDef, property) : null;
             String propertySubject = key != null ? key : subject + "/" + elementName(property);
             BoundField field = bindField(namespace, typeDef, property, classifier, propertySubject);
@@ -473,7 +473,7 @@ public class Binder {
             if (SourceVersion.isName(propertyMapping.name())) {
                 return propertyMapping.name();
             } else if (subject != null) {
-                report.error(subject, "The field name " + propertyMapping.name() + " from the mapping file is not " +
+                report.error(subject, "The field name " + propertyMapping.name() + " from the configuration file is not " +
                         "a valid Java name.");
             }
         }
@@ -503,7 +503,7 @@ public class Binder {
                     return propertyMapping.lod();
                 }
 
-                report.warning(subject, "The LoD from the mapping file is ignored because the property is not " +
+                report.warning(subject, "The LoD from the configuration file is ignored because the property is not " +
                         "a geometry property.");
             }
         }
@@ -614,7 +614,7 @@ public class Binder {
             if (method.getParameterCount() == 0 && method.getName().equals(field.getter())) {
                 report.error(subject, "The getter " + field.getter() + "() clashes with the method inherited " +
                         "from " + method.getDeclaringClass().getName() + ". Give the field another name with " +
-                        "\"name\" in the mapping file.");
+                        "\"name\" in the configuration file.");
                 return;
             }
         }
@@ -729,14 +729,14 @@ public class Binder {
         }
     }
 
-    // the boundary classes isValidBoundary accepts besides ADEObject: from the mapping file, or ClosureSurface and
+    // the boundary classes isValidBoundary accepts besides ADEObject: from the configuration file, or ClosureSurface and
     // GenericThematicSurface as in the core spaces without surfaces of their own if the core class leaves the
     // method open; null if the class does not generate isValidBoundary
     private List<ClassName> boundaries(Class<?> coreClass, boolean open, String subject) {
         Mapping.TypeMapping typeMapping = mapping.types().get(subject);
         if (typeMapping != null && typeMapping.boundaries() != null) {
             if (!AbstractSpace.class.isAssignableFrom(coreClass)) {
-                report.error(subject, "boundaries in the mapping file is only allowed for space types.");
+                report.error(subject, "boundaries in the configuration file is only allowed for space types.");
                 return null;
             }
 
@@ -751,7 +751,7 @@ public class Binder {
             return boundaries;
         } else if (open) {
             report.note(subject, "isValidBoundary accepts ClosureSurface, GenericThematicSurface and the " +
-                    "boundaries of every ADE. Set the boundaries with \"types\" in the mapping file.");
+                    "boundaries of every ADE. Set the boundaries with \"types\" in the configuration file.");
             return List.of(ClassName.get(ClosureSurface.class), ClassName.get(GenericThematicSurface.class));
         }
 
@@ -762,7 +762,7 @@ public class Binder {
     private ClassName boundaryClass(String name, String subject) {
         int colon = name.indexOf(':');
         if (colon < 1 || !name.endsWith("Type") || name.length() == colon + 1 + "Type".length()) {
-            report.error(subject, "The boundary " + name + " from the mapping file is not a type name of the form " +
+            report.error(subject, "The boundary " + name + " from the configuration file is not a type name of the form " +
                     "<prefix>:<TypeName>.");
             return null;
         }
@@ -771,7 +771,7 @@ public class Binder {
             if (name.equals(typeSubject(entry.getValue()))) {
                 Class<?> root = entry.getValue() instanceof ObjectType objectType ? rootClass(objectType) : null;
                 if (root == null || !AbstractSpaceBoundary.class.isAssignableFrom(root)) {
-                    report.error(subject, "The boundary " + name + " from the mapping file is not a space " +
+                    report.error(subject, "The boundary " + name + " from the configuration file is not a space " +
                             "boundary type.");
                     return null;
                 }
@@ -793,11 +793,11 @@ public class Binder {
                 null;
 
         if (type == null) {
-            report.error(subject, "The boundary " + name + " from the mapping file is not a type of the schema or " +
+            report.error(subject, "The boundary " + name + " from the configuration file is not a type of the schema or " +
                     "of CityGML " + version + ".");
             return null;
         } else if (!AbstractSpaceBoundary.class.isAssignableFrom(type)) {
-            report.error(subject, "The boundary " + name + " from the mapping file is not a space boundary type.");
+            report.error(subject, "The boundary " + name + " from the configuration file is not a space boundary type.");
             return null;
         }
 
@@ -832,7 +832,7 @@ public class Binder {
         return supertype instanceof CoreRef(String className) ? load(className) : null;
     }
 
-    // choice id to the group name from the mapping file
+    // choice id to the group name from the configuration file
     private Map<String, String> groupNames(TypeDef typeDef, List<BoundField> fields, Class<?> coreClass,
                                            String subject) {
         Map<String, String> groups = new LinkedHashMap<>();
@@ -846,14 +846,14 @@ public class Binder {
             String group = JavaNames.capitalize(propertyMapping.group());
             ChoiceGroup choice = field.def().choice();
             if (choice == null) {
-                report.error(key, "group in the mapping file is only allowed for the alternatives of a choice.");
+                report.error(key, "group in the configuration file is only allowed for the alternatives of a choice.");
             } else if (group.isEmpty() || !SourceVersion.isName("isSet" + group)) {
-                report.error(key, "The group name " + propertyMapping.group() + " from the mapping file is not " +
+                report.error(key, "The group name " + propertyMapping.group() + " from the configuration file is not " +
                         "valid in a Java method name.");
             } else {
                 String other = groups.putIfAbsent(choice.id(), group);
                 if (other != null && !other.equals(group)) {
-                    report.error(key, "The mapping file gives the choice the group names " + other + " and " +
+                    report.error(key, "The configuration file gives the choice the group names " + other + " and " +
                             group + ".");
                 }
             }
@@ -873,7 +873,7 @@ public class Binder {
         Set<String> used = new HashSet<>();
         groups.values().removeIf(group -> {
             if (methods.contains("isSet" + group) || methods.contains("unset" + group) || !used.add(group)) {
-                report.error(subject, "The group name " + group + " from the mapping file clashes with another " +
+                report.error(subject, "The group name " + group + " from the configuration file clashes with another " +
                         "method of the class.");
                 return true;
             }

@@ -1,0 +1,14 @@
+{
+  "mapping": {
+    "namespaces": {
+      "http://www.citygml.org/ade/noise_de/2.0": {
+        "prefix": "noise"
+      }
+    },
+    "properties": {
+      "noise:buildingImmissionPoints": {
+        "maxOccurs": 1
+      }
+    }
+  }
+}

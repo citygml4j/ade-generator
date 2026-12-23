@@ -6,6 +6,7 @@
 package org.citygml4j.ade.generator;
 
 import org.citygml4j.ade.generator.config.GeneratorConfig;
+import org.citygml4j.ade.generator.report.Report;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -50,8 +51,8 @@ class ADEGeneratorTest {
 
     @Test
     void generateReturnsNoFilesOnErrors(@TempDir Path dir) throws Exception {
-        Path mapping = Files.writeString(dir.resolve("mapping.json"),
-                "{\"properties\": {\"test:NoSuchType/x\": {\"lod\": 1}}}");
+        Path mapping = Files.writeString(dir.resolve("config.json"),
+                "{\"mapping\": {\"properties\": {\"test:NoSuchType/x\": {\"lod\": 1}}}}");
         ADEGenerator.Output generated = new ADEGenerator(new GeneratorConfig(testADESchema(), null,
                 "org.example.testade", "TestADE", mapping)).generate();
         assertTrue(generated.report().hasErrors());
@@ -64,6 +65,101 @@ class ADEGeneratorTest {
         ADEGenerator generator = new ADEGenerator(new GeneratorConfig(testADESchema(), null, "org.example.testade",
                 "TestADE", null));
         assertThrows(IllegalStateException.class, generator::run);
+    }
+
+    private static Path configFile(Path dir) throws Exception {
+        return Files.writeString(dir.resolve("config.json"), """
+                {
+                  "ade": {
+                    "name": "Test ADE from the file",
+                    "className": "FileADE",
+                    "version": "9.9",
+                    "package": "org.example.file"
+                  }
+                }""");
+    }
+
+    @Test
+    void configFileSetsTheADESettings(@TempDir Path dir) throws Exception {
+        ADEGenerator.Output generated = new ADEGenerator(new GeneratorConfig(testADESchema(), null, null, null,
+                configFile(dir))).generate();
+        assertEquals(List.of(), problems(generated.report()));
+
+        String adeClass = generated.sources().get("org/example/file/FileADE.java");
+        assertNotNull(adeClass, () -> generated.sources().keySet().toString());
+        assertTrue(adeClass.contains("return \"Test ADE from the file\";"), adeClass);
+        assertTrue(adeClass.contains("return \"9.9\";"), adeClass);
+        assertTrue(generated.sources().containsKey("org/example/file/module/FileADEModule.java"));
+        assertTrue(generated.sources().containsKey("org/example/file/walker/FileADEWalker.java"));
+    }
+
+    @Test
+    void configOverridesTheConfigFile(@TempDir Path dir) throws Exception {
+        ADEGenerator.Output generated = new ADEGenerator(new GeneratorConfig(testADESchema(), null,
+                "org.example.cli", "Test ADE from the command line", "CommandLineADE", "1.1", configFile(dir)))
+                .generate();
+        assertEquals(List.of(), problems(generated.report()));
+
+        String adeClass = generated.sources().get("org/example/cli/CommandLineADE.java");
+        assertNotNull(adeClass, () -> generated.sources().keySet().toString());
+        assertTrue(adeClass.contains("return \"Test ADE from the command line\";"), adeClass);
+        assertTrue(adeClass.contains("return \"1.1\";"), adeClass);
+    }
+
+    @Test
+    void classNameAndVersionAreDerived() throws Exception {
+        ADEGenerator.Output generated = new ADEGenerator(new GeneratorConfig(testADESchema(), null,
+                "org.example.testade", "Test ADE", null)).generate();
+        assertEquals(List.of(), problems(generated.report()));
+
+        String adeClass = generated.sources().get("org/example/testade/TestADE.java");
+        assertNotNull(adeClass, () -> generated.sources().keySet().toString());
+        assertTrue(adeClass.contains("return \"Test ADE\";"), adeClass);
+        assertTrue(adeClass.contains("return \"2.0\";"), adeClass);
+    }
+
+    @Test
+    void missingOrInvalidSettingsAreErrors() throws Exception {
+        ADEGenerator.Output missing = new ADEGenerator(new GeneratorConfig(testADESchema(), null, null, null, null))
+                .generate();
+        assertEquals(List.of("ade.name", "ade.package"), missing.report().getEntries().stream()
+                .filter(entry -> entry.level() == Report.Level.ERROR)
+                .map(Report.Entry::subject)
+                .toList());
+        assertEquals(Map.of(), missing.sources());
+
+        ADEGenerator.Output invalid = new ADEGenerator(new GeneratorConfig(testADESchema(), null, "org.1example",
+                "Test ADE", "class", null, null)).generate();
+        assertEquals(List.of(
+                new Report.Entry(Report.Level.ERROR, "ade.package", "The base package org.1example is not a valid " +
+                        "Java package name."),
+                new Report.Entry(Report.Level.ERROR, "ade.className", "The class name class is not a valid Java " +
+                        "class name.")), invalid.report().getEntries());
+    }
+
+    @Test
+    void missingVersionIsAWarning(@TempDir Path dir) throws Exception {
+        Path values = Path.of(getClass().getResource("codegen/values.xsd").toURI());
+        String schema = Files.readString(values);
+        Path withoutVersion = Files.writeString(dir.resolve("values.xsd"),
+                schema.replaceFirst("(targetNamespace=\"[^\"]*\") version=\"1.0\"", "$1"));
+        assertNotEquals(schema, Files.readString(withoutVersion));
+
+        ADEGenerator.Output generated = new ADEGenerator(new GeneratorConfig(withoutVersion, null, "org.example.values",
+                "Values", null)).generate();
+        assertFalse(generated.report().hasErrors(), () -> generated.report().getEntries().toString());
+        assertTrue(generated.report().getEntries().stream().anyMatch(entry -> entry.level() == Report.Level.WARNING
+                && entry.subject().equals("ade.version")), () -> generated.report().getEntries().toString());
+        assertTrue(generated.sources().get("org/example/values/Values.java").contains("return null;"));
+
+        ADEGenerator.Output given = new ADEGenerator(new GeneratorConfig(withoutVersion, null, "org.example.values",
+                "Values", null, "3.1", null)).generate();
+        assertTrue(given.report().getEntries().stream().noneMatch(entry -> entry.subject().equals("ade.version")));
+    }
+
+    // warnings and errors, without the note on the generated isValidBoundary
+    private static List<Report.Entry> problems(Report report) {
+        return report.getEntries().stream().filter(entry -> entry.level() != Report.Level.NOTE).toList();
     }
 
     private static List<Path> listFiles(Path dir) throws Exception {

@@ -130,7 +130,7 @@ public class XSDFrontEnd {
             SchemaHeader schemaHeader = source.equals(schemaFile.toUri()) ? header : SchemaHeader.read(source);
             schemaHeader.prefixes().forEach(prefixes::putIfAbsent);
 
-            // a missing prefix is handled by the binding, which can take one from the mapping file
+            // a missing prefix is handled by the binding, which can take one from the configuration file
             namespaces.add(new ADENamespace(namespace, schemaHeader.prefixes().get(namespace), source,
                     readTypes(schema)));
         }

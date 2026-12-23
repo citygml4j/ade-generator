@@ -8,16 +8,18 @@ package org.citygml4j.ade.generator;
 import com.palantir.javapoet.JavaFile;
 import org.citygml4j.ade.generator.binding.Binder;
 import org.citygml4j.ade.generator.binding.Binding;
+import org.citygml4j.ade.generator.binding.JavaNames;
 import org.citygml4j.ade.generator.codegen.SourceFormatter;
 import org.citygml4j.ade.generator.codegen.model.ModelGenerator;
 import org.citygml4j.ade.generator.codegen.xml.XMLGenerator;
 import org.citygml4j.ade.generator.config.GeneratorConfig;
-import org.citygml4j.ade.generator.config.Mapping;
+import org.citygml4j.ade.generator.config.ConfigFile;
 import org.citygml4j.ade.generator.model.ADEModel;
 import org.citygml4j.ade.generator.report.Report;
 import org.citygml4j.ade.generator.resolve.XMLObjectsSupertypeResolver;
 import org.citygml4j.ade.generator.xsd.XSDFrontEnd;
 
+import javax.lang.model.SourceVersion;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -35,7 +37,7 @@ import java.util.Objects;
  * files in memory instead, for example to compile them directly.
  *
  * <pre>{@code
- * GeneratorConfig config = new GeneratorConfig(schema, outputDir, "org.example.noise", "Noise", null);
+ * GeneratorConfig config = new GeneratorConfig(schema, outputDir, "org.example.noise", "Noise ADE", configFile);
  * ADEGenerator.Result result = new ADEGenerator(config).run();
  * if (result.report().hasErrors()) {
  *     result.report().getEntries().forEach(System.out::println);
@@ -61,7 +63,7 @@ public class ADEGenerator {
     /**
      * The result of a generator run.
      *
-     * @param report the notes, warnings and errors found while reading the schema and the mapping file and while
+     * @param report the notes, warnings and errors found while reading the schema and the configuration and while
      *               generating the code
      * @param files  the written files, Java sources and schema files; empty if the report has errors
      */
@@ -75,7 +77,7 @@ public class ADEGenerator {
      * such as {@code org/example/noise/model/Facility.java} or {@code org/example/noise/schema/noise.xsd}. They keep
      * the order in which the files were generated.
      *
-     * @param report      the notes, warnings and errors found while reading the schema and the mapping file and
+     * @param report      the notes, warnings and errors found while reading the schema and the configuration and
      *                    while generating the code
      * @param sources     the Java source code by relative path; empty if the report has errors
      * @param schemaFiles the schema files of the ADE by the relative resource path the generated module loads them
@@ -111,14 +113,16 @@ public class ADEGenerator {
     }
 
     /**
-     * Reads the schema and the mapping file, generates the module and writes its files to the output directory.
+     * Reads the schema and the configuration file, generates the module and writes its files to the output
+     * directory.
      *
-     * <p>Problems in the schema or the mapping file do not throw an exception but are reported in
+     * <p>Problems in the schema or the configuration do not throw an exception but are reported in
      * {@link Result#report()}. If the report contains an error, no file is written.
      *
      * @return the report and the written files
      * @throws IllegalStateException if the configuration has no output directory
-     * @throws Exception             if the schema or the mapping file cannot be read, or a file cannot be written
+     * @throws Exception             if the schema or the configuration file cannot be read, or a file cannot be
+     *                               written
      */
     public Result run() throws Exception {
         if (config.outputDir() == null) {
@@ -149,27 +153,61 @@ public class ADEGenerator {
     }
 
     /**
-     * Reads the schema and the mapping file and generates the module in memory, without writing any file.
+     * Reads the schema and the configuration file and generates the module in memory, without writing any file.
      *
-     * <p>Problems in the schema or the mapping file do not throw an exception but are reported in
+     * <p>Problems in the schema or the configuration do not throw an exception but are reported in
      * {@link Output#report()}. If the report contains an error, the output has no files.
      *
      * @return the report, the Java sources and the schema files
-     * @throws Exception if the schema or the mapping file cannot be read
+     * @throws Exception if the schema or the configuration file cannot be read
      */
     public Output generate() throws Exception {
         Report report = new Report();
         ClassLoader classLoader = ADEGenerator.class.getClassLoader();
-        Mapping mapping = config.mappingFile() != null ? Mapping.read(config.mappingFile()) : Mapping.empty();
+        ConfigFile configFile = config.configFile() != null ? ConfigFile.read(config.configFile()) : ConfigFile.empty();
 
-        ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report)
-                .read(config.schema(), config.adeName());
-        Binding binding = new Binder(config.basePackage(), mapping, classLoader, report).bind(model);
+        String name = first(config.adeName(), configFile.ade().name());
+        String basePackage = first(config.basePackage(), configFile.ade().packageName());
+        String className = first(config.className(), configFile.ade().className());
+        String version = first(config.version(), configFile.ade().version());
+        if (name == null || name.isBlank()) {
+            report.error("ade.name", "No ADE name is given. Set it with --name or \"name\" in the \"ade\" object " +
+                    "of the configuration file.");
+        } else if (className == null) {
+            className = JavaNames.className(name);
+        }
+
+        if (basePackage == null) {
+            report.error("ade.package", "No base package is given. Set it with --package or \"package\" in the " +
+                    "\"ade\" object of the configuration file.");
+        } else if (!SourceVersion.isName(basePackage)) {
+            report.error("ade.package", "The base package " + basePackage + " is not a valid Java package name.");
+        }
+
+        if (className != null && (!SourceVersion.isIdentifier(className) || SourceVersion.isKeyword(className))) {
+            report.error("ade.className", "The class name " + className + " is not a valid Java class name.");
+        }
+
         if (report.hasErrors()) {
             return new Output(report, Map.of(), Map.of());
         }
 
-        XMLGenerator xmlGenerator = new XMLGenerator(config.basePackage(), classLoader, report);
+        ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report)
+                .read(config.schema(), name);
+        model = new ADEModel(name, className, version != null ? version : model.version(), model.cityGMLVersion(),
+                model.namespaces());
+        if (model.version() == null) {
+            report.warning("ade.version", "The schema declares no version, and none is given. The generated " +
+                    "getVersion() returns null; set the version with --ade-version or \"version\" in the \"ade\" " +
+                    "object of the configuration file.");
+        }
+
+        Binding binding = new Binder(basePackage, configFile.mapping(), classLoader, report).bind(model);
+        if (report.hasErrors()) {
+            return new Output(report, Map.of(), Map.of());
+        }
+
+        XMLGenerator xmlGenerator = new XMLGenerator(basePackage, classLoader, report);
         List<JavaFile> javaFiles = new ArrayList<>(new ModelGenerator().generate(binding));
         javaFiles.addAll(xmlGenerator.generate(binding));
         if (report.hasErrors()) {
@@ -185,5 +223,9 @@ public class ADEGenerator {
         Map<String, Path> schemaFiles = new LinkedHashMap<>();
         xmlGenerator.schemaFiles(binding).forEach((resource, file) -> schemaFiles.put(resource.substring(1), file));
         return new Output(report, sources, schemaFiles);
+    }
+
+    private static String first(String value, String fallback) {
+        return value != null ? value : fallback;
     }
 }

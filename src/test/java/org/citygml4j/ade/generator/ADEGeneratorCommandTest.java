@@ -55,11 +55,11 @@ class ADEGeneratorCommandTest {
     void mappingFileErrorsStopTheGeneration(@TempDir Path output) throws Exception {
         Path schema = Path.of(System.getProperty("citygml4j.samples.dir"))
                 .resolve("src/main/resources/org/citygml4j/ade/testade/schemas/testADE.xsd");
-        Path mapping = Files.writeString(output.resolve("mapping.json"),
-                "{\"properties\": {\"test:NoSuchType/x\": {\"lod\": 1}}}");
+        Path config = Files.writeString(output.resolve("config.json"),
+                "{\"mapping\": {\"properties\": {\"test:NoSuchType/x\": {\"lod\": 1}}}}");
         assertEquals(CommandLine.ExitCode.SOFTWARE, ADEGeneratorCommand.execute(new String[]{
                 "--schema", schema.toString(), "--output", output.toString(), "--package", "org.example.testade",
-                "--name", "TestADE", "--mapping", mapping.toString()}));
+                "--name", "TestADE", "--config", config.toString()}));
         assertFalse(Files.exists(output.resolve("java")));
     }
 }

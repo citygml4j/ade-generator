@@ -22,8 +22,7 @@ class XMLNames {
     }
 
     XMLNames(Binding binding, String basePackage) {
-        String adeName = binding.model().name();
-        adeClass = ClassName.get(basePackage, JavaNames.className(adeName));
+        adeClass = ClassName.get(basePackage, binding.model().className());
         walkerClass = ClassName.get(basePackage + ".walker", adeClass.simpleName() + "Walker");
 
         boolean single = binding.namespaces().size() == 1;

@@ -1,0 +1,9 @@
+{
+  "mapping": {
+    "properties": {
+      "constructs:immissionPoints": {
+        "maxOccurs": 1
+      }
+    }
+  }
+}

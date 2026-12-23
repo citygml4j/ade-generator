@@ -58,19 +58,19 @@ class CorpusRoundTripTest {
     }
 
     private static final ADE NOISE = new ADE("Noise", Path.of("C:/devel/java/noise-ade-citygml4j/src/main/" +
-            "resources/org/citygml/ade/noise/schema/xml/CityGML-NoiseADE.xsd"), "noise-mapping.json",
+            "resources/org/citygml/ade/noise/schema/xml/CityGML-NoiseADE.xsd"), "noise-config.json",
             List.of(Path.of("C:/devel/java/noise-ade-citygml4j/noise-ade-samples/datasets")));
     private static final ADE ENERGY = new ADE("Energy", Path.of("C:/devel/vcs/Energy_ADE/xsd/" +
             "Energy_ADE_3.0_beta7.xsd"), null, List.of(Path.of("C:/devel/vcs/Energy_ADE/test_data"),
             Path.of("C:/devel/vcs/Energy_ADE/FME/input_citygml")));
     private static final ADE IUR = new ADE("IUR", Path.of("C:/devel/java/iur-ade-citygml4j/resources/ade-xjc/" +
-            "UrbanRevitalizationADE.xsd"), "iur-mapping.json", List.of());
+            "UrbanRevitalizationADE.xsd"), "iur-config.json", List.of());
     private static final ADE CIM = new ADE("CIM", Path.of("C:/devel/java/citygml-ade-3cim/resources/schema/" +
             "CityGML-3CIM.xsd"), null, List.of());
 
     // the constructs of the corpus in a schema of the test resources, available everywhere
     private static final ADE CONSTRUCTS = new ADE("Constructs", resource("constructs_v2.xsd"),
-            "constructs_v2-mapping.json", List.of(resource("constructs_v2.gml")));
+            "constructs_v2-config.json", List.of(resource("constructs_v2.gml")));
 
     static Stream<ADE> ades() {
         return Stream.of(CONSTRUCTS, NOISE, ENERGY, IUR, CIM);

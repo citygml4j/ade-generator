@@ -6,6 +6,7 @@
 package org.citygml4j.ade.generator.binding;
 
 import com.palantir.javapoet.ClassName;
+import org.citygml4j.ade.generator.config.ConfigFile;
 import org.citygml4j.ade.generator.config.Mapping;
 import org.citygml4j.ade.generator.model.*;
 import org.citygml4j.ade.generator.report.Report;
@@ -50,8 +51,8 @@ class BinderTest {
     }
 
     static Mapping testADEMapping() throws Exception {
-        return Mapping.read(Path.of(BinderTest.class.getResource(
-                "/org/citygml4j/ade/generator/codegen/testADE-mapping.json").toURI()));
+        return ConfigFile.read(Path.of(BinderTest.class.getResource(
+                "/org/citygml4j/ade/generator/codegen/testADE-config.json").toURI())).mapping();
     }
 
     @Test
@@ -142,18 +143,20 @@ class BinderTest {
 
     @Test
     void mappingFileSetsLod(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
-        Path file = dir.resolve("mapping.json");
+        Path file = dir.resolve("config.json");
         Files.writeString(file, """
                 {
-                  "properties": {
-                    "test:AbstractBuildingUndergroundType/lod0GenericGeometry": { "lod": 2 },
-                    "test:AbstractBuildingUndergroundType/usage": { "lod": 1 },
-                    "test:NoSuchType/foo": { "lod": 1 }
+                  "mapping": {
+                    "properties": {
+                      "test:AbstractBuildingUndergroundType/lod0GenericGeometry": { "lod": 2 },
+                      "test:AbstractBuildingUndergroundType/usage": { "lod": 1 },
+                      "test:NoSuchType/foo": { "lod": 1 }
+                    }
                   }
                 }""");
 
         Report report = new Report();
-        Binding binding = bind(Mapping.read(file), report);
+        Binding binding = bind(ConfigFile.read(file).mapping(), report);
 
         BoundClass type = (BoundClass) binding.namespaces().get(0).types().stream()
                 .filter(t -> t.className().simpleName().equals("AbstractBuildingUnderground"))
@@ -165,17 +168,17 @@ class BinderTest {
 
         assertTrue(report.getEntries().contains(new Report.Entry(Report.Level.WARNING,
                 "test:AbstractBuildingUndergroundType/usage",
-                "The LoD from the mapping file is ignored because the property is not a geometry property.")));
+                "The LoD from the configuration file is ignored because the property is not a geometry property.")));
         assertTrue(report.getEntries().contains(new Report.Entry(Report.Level.ERROR, "test:NoSuchType/foo",
-                "The mapping file entry matches no property of the schema.")));
+                "The configuration file entry matches no property of the schema.")));
     }
 
     @Test
     void mappingFileRejectsUnknownKeys(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
-        Path file = dir.resolve("mapping.json");
+        Path file = dir.resolve("config.json");
         Files.writeString(file, """
-                { "properties": { "test:FacilityType/electricalPower": { "lood": 2 } } }""");
-        assertThrows(java.io.IOException.class, () -> Mapping.read(file));
+                { "mapping": { "properties": { "test:FacilityType/electricalPower": { "lood": 2 } } } }""");
+        assertThrows(java.io.IOException.class, () -> ConfigFile.read(file));
     }
 
     @Test
@@ -223,7 +226,7 @@ class BinderTest {
         assertEquals("constructs", binding.model().namespaces().get(0).prefix());
         assertTrue(report.getEntries().contains(new Report.Entry(Report.Level.WARNING,
                 "http://example.org/ade/constructs/2.0", "The schema declares no prefix for its target namespace. " +
-                "Using constructs; set another one with \"namespaces\" in the mapping file.")));
+                "Using constructs; set another one with \"namespaces\" in the configuration file.")));
 
         Report mapped = new Report();
         binding = new Binder("org.example", constructsMapping("c"), getClass().getClassLoader(), mapped)
@@ -235,7 +238,7 @@ class BinderTest {
         new Binder("org.example", new Mapping(Map.of("urn:none", new Mapping.NamespaceMapping("n")), Map.of()),
                 getClass().getClassLoader(), unknown).bind(constructs);
         assertTrue(unknown.getEntries().contains(new Report.Entry(Report.Level.ERROR, "urn:none",
-                "The mapping file entry matches no namespace of the schema.")));
+                "The configuration file entry matches no namespace of the schema.")));
     }
 
     @Test
@@ -261,7 +264,7 @@ class BinderTest {
         new Binder("org.example", new Mapping(Map.of(), Map.of("constructs:FacilityType/height",
                 new Mapping.PropertyMapping(null, null, 1))), getClass().getClassLoader(), nonHook).bind(constructs);
         assertTrue(nonHook.getEntries().contains(new Report.Entry(Report.Level.ERROR,
-                "constructs:FacilityType/height", "maxOccurs in the mapping file is only allowed for hook " +
+                "constructs:FacilityType/height", "maxOccurs in the configuration file is only allowed for hook " +
                 "properties; the schema declares the multiplicity of this property.")),
                 nonHook.getEntries()::toString);
     }
@@ -314,7 +317,7 @@ class BinderTest {
                 .map(Report.Entry::message)
                 .collect(Collectors.toCollection(TreeSet::new));
         assertEquals(Set.of("isValidBoundary accepts ClosureSurface, GenericThematicSurface and the boundaries of " +
-                "every ADE. Set the boundaries with \"types\" in the mapping file."), messages);
+                "every ADE. Set the boundaries with \"types\" in the configuration file."), messages);
 
         Set<String> open = new TreeSet<>();
         for (BoundType type : binding.namespaces().getFirst().types()) {
@@ -373,25 +376,25 @@ class BinderTest {
 
         String space = "test:AbstractBuildingUndergroundType";
         assertEquals(Set.of(
-                new Report.Entry(Report.Level.ERROR, space, "The boundary WallSurfaceType from the mapping file is " +
+                new Report.Entry(Report.Level.ERROR, space, "The boundary WallSurfaceType from the configuration file is " +
                         "not a type name of the form <prefix>:<TypeName>."),
-                new Report.Entry(Report.Level.ERROR, space, "The boundary con:WallSurface from the mapping file is " +
+                new Report.Entry(Report.Level.ERROR, space, "The boundary con:WallSurface from the configuration file is " +
                         "not a type name of the form <prefix>:<TypeName>."),
-                new Report.Entry(Report.Level.ERROR, space, "The boundary xyz:WallSurfaceType from the mapping " +
+                new Report.Entry(Report.Level.ERROR, space, "The boundary xyz:WallSurfaceType from the configuration " +
                         "file is not a type of the schema or of CityGML 3.0."),
-                new Report.Entry(Report.Level.ERROR, space, "The boundary con:UnknownType from the mapping file " +
+                new Report.Entry(Report.Level.ERROR, space, "The boundary con:UnknownType from the configuration file " +
                         "is not a type of the schema or of CityGML 3.0."),
-                new Report.Entry(Report.Level.ERROR, space, "The boundary bldg:WallSurfaceType from the mapping " +
+                new Report.Entry(Report.Level.ERROR, space, "The boundary bldg:WallSurfaceType from the configuration " +
                         "file is not a type of the schema or of CityGML 3.0."),
-                new Report.Entry(Report.Level.ERROR, space, "The boundary bldg:BuildingRoomType from the mapping " +
+                new Report.Entry(Report.Level.ERROR, space, "The boundary bldg:BuildingRoomType from the configuration " +
                         "file is not a space boundary type."),
-                new Report.Entry(Report.Level.ERROR, space, "The boundary test:FacilityType from the mapping file " +
+                new Report.Entry(Report.Level.ERROR, space, "The boundary test:FacilityType from the configuration file " +
                         "is not a space boundary type."),
                 new Report.Entry(Report.Level.ERROR, "test:EnergyPerformanceCertificationType", "boundaries in " +
-                        "the mapping file is only allowed for space types."),
-                new Report.Entry(Report.Level.ERROR, "test:BuildingPropertiesType", "boundaries in the mapping " +
+                        "the configuration file is only allowed for space types."),
+                new Report.Entry(Report.Level.ERROR, "test:BuildingPropertiesType", "boundaries in the configuration " +
                         "file is only allowed for space types."),
-                new Report.Entry(Report.Level.ERROR, "test:UnknownType", "The mapping file entry matches no type " +
+                new Report.Entry(Report.Level.ERROR, "test:UnknownType", "The configuration file entry matches no type " +
                         "of the schema.")), new HashSet<>(report.getEntries()));
         assertEquals(10, report.getEntries().size(), () -> report.getEntries().toString());
         assertEquals(List.of(), boundClass(binding, "AbstractBuildingUnderground").boundaries());
@@ -428,16 +431,16 @@ class BinderTest {
     void mappingFileRejectsInvalidChoiceGroups() throws Exception {
         Map<Map<String, Mapping.PropertyMapping>, Report.Entry> cases = Map.of(
                 Map.of("val:ValuesType/text", group("content")),
-                new Report.Entry(Report.Level.ERROR, "val:ValuesType/text", "group in the mapping file is only " +
+                new Report.Entry(Report.Level.ERROR, "val:ValuesType/text", "group in the configuration file is only " +
                         "allowed for the alternatives of a choice."),
                 Map.of("val:ValuesType/codeValue", group("content"), "val:ValuesType/stringValue", group("other")),
-                new Report.Entry(Report.Level.ERROR, "val:ValuesType/stringValue", "The mapping file gives the " +
+                new Report.Entry(Report.Level.ERROR, "val:ValuesType/stringValue", "The configuration file gives the " +
                         "choice the group names Content and Other."),
                 Map.of("val:ValuesType/codeValue", group("a-b")),
                 new Report.Entry(Report.Level.ERROR, "val:ValuesType/codeValue", "The group name a-b from the " +
-                        "mapping file is not valid in a Java method name."),
+                        "configuration file is not valid in a Java method name."),
                 Map.of("val:ValuesType/codeValue", group("text")),
-                new Report.Entry(Report.Level.ERROR, "val:ValuesType", "The group name Text from the mapping file " +
+                new Report.Entry(Report.Level.ERROR, "val:ValuesType", "The group name Text from the configuration file " +
                         "clashes with another method of the class."));
 
         for (Map.Entry<Map<String, Mapping.PropertyMapping>, Report.Entry> entry : cases.entrySet()) {
