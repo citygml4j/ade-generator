@@ -1074,7 +1074,7 @@ citygml4j-ade-generator generate --schema noise.xsd --output out --config-file n
   subcommand; a subcommand leaves room for others, such as compiling `.ext.json` schemas. Plugins, the PID file and
   log rotation of citydb-tool were left out.
 - **Logging:** the generator logs with SLF4J, and only `cli` configures Log4j, with the pattern of citydb-tool on
-  stderr. `info` shows what is read from where, the types found per namespace, the steps and a summary; `debug` adds
+  stderr. `info` shows the output folders, what is read from where, the types found per namespace, the steps and a summary; `debug` adds
   the Java class and the adapter of each type and every written file. `Report` stays the result for API users; its
   new entries are logged after each step, notes as `info`.
 - **`--preview`** runs `generate()` and shows the summary without writing files.

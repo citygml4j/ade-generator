@@ -63,6 +63,10 @@ public class GenerateCommand implements Callable<Integer> {
             logger.info("Generation is running in preview mode. No files will be written.");
         }
 
+        Path outputDir = output.toAbsolutePath().normalize();
+        logger.info("Output folder for Java sources: {}", outputDir.resolve(ADEGenerator.JAVA_FOLDER));
+        logger.info("Output folder for schema files: {}", outputDir.resolve(ADEGenerator.RESOURCES_FOLDER));
+
         ADEGenerator generator = new ADEGenerator(new GeneratorConfig(schema, output, basePackage, adeName,
                 className, version, configFile));
         Report report;

@@ -102,6 +102,8 @@ class LauncherTest {
         assertEquals(CommandLine.ExitCode.OK, generate(TESTADE, "--preview"));
         assertFalse(Files.exists(dir.resolve("out")));
         assertTrue(log().contains("INFO] Files to be written: "), log());
+        assertTrue(log().contains("INFO] Output folder for Java sources: " + dir.resolve("out").resolve("java")
+                .toAbsolutePath().normalize()), log());
     }
 
     @Test
