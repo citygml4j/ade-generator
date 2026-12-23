@@ -102,12 +102,15 @@ class CorpusRoundTripTest {
     private static final ADE UTILITY = new ADE("Utility", CityGMLVersion.v3_0,
             corpus("utility/schema/CityGML3.0_UtilityNetworkADE.xsd"), null, List.of(), List.of(), Set.of());
 
+    private static final ADE UTILITY_20 = new ADE("Utility20", CityGMLVersion.v2_0,
+            corpus("utility20/schema/CityGML_UtilityNetworkADE.xsd"), null, List.of(), List.of(), Set.of());
+
     // CityGML 3.0 hooks with subtypes, over two namespaces
     private static final ADE HOOKS = new ADE("Hooks", CityGMLVersion.v3_0, resource("hooks/hooks.xsd"), null,
             List.of(resource("hooks/hooks.gml")), List.of(), Set.of());
 
     static Stream<ADE> ades() {
-        return Stream.of(CONSTRUCTS, HOOKS, NOISE, ENERGY, IUR, IUR_32, IUR_40, CIM, UTILITY);
+        return Stream.of(CONSTRUCTS, HOOKS, NOISE, ENERGY, IUR, IUR_32, IUR_40, CIM, UTILITY, UTILITY_20);
     }
 
     static Stream<Arguments> datasets() throws Exception {

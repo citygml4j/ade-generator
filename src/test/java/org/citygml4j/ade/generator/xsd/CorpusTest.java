@@ -41,6 +41,9 @@ class CorpusTest {
                         List.of()),
                 Arguments.of("Utility Network ADE",
                         resource("corpus/utility/schema/CityGML3.0_UtilityNetworkADE.xsd"), 1,
+                        List.of()),
+                Arguments.of("Utility Network ADE 2.0",
+                        resource("corpus/utility20/schema/CityGML_UtilityNetworkADE.xsd"), 1,
                         List.of()));
     }
 

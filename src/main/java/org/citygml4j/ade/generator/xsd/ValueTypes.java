@@ -18,7 +18,10 @@ public final class ValueTypes {
     static final String GML = "http://www.opengis.net/gml/3.2";
     static final String GML_3_1 = "http://www.opengis.net/gml";
     private static final String GML_MODEL = "org.xmlobjects.gml.model.";
+    private static final String GML_ADAPTER = "org.xmlobjects.gml.adapter.";
     private static final String APPEARANCE_MODEL = "org.citygml4j.core.model.appearance.";
+    private static final String CORE_MODEL = "org.citygml4j.core.model.core.";
+    private static final String CORE_ADAPTER = "org.citygml4j.xml.adapter.core.";
     private static final String UNIT_OF_MEASURE = "UnitOfMeasureType";
     static final String GENERIC_ELEMENT = GML_MODEL + "common.GenericElement";
 
@@ -31,7 +34,7 @@ public final class ValueTypes {
     record LibraryType(String className, Encoding encoding) {
         String adapterClassName() {
             return encoding == Encoding.ADAPTER ?
-                    className.replace(".model.", ".adapter.") + "Adapter" :
+                    className.replace(CORE_MODEL, CORE_ADAPTER).replace(GML_MODEL, GML_ADAPTER) + "Adapter" :
                     null;
         }
     }
@@ -81,6 +84,7 @@ public final class ValueTypes {
         doubleList("http://www.opengis.net/citygml/appearance/3.0", "ColorType", "Color");
         doubleList("http://www.opengis.net/citygml/appearance/3.0", "ColorPlusOpacityType", "ColorPlusOpacity");
 
+        core("ExternalReferenceType", "ExternalReference");
     }
 
     private ValueTypes() {
@@ -114,6 +118,12 @@ public final class ValueTypes {
         LibraryType libraryType = new LibraryType(GML_MODEL + className, encoding);
         LIBRARY_TYPES.put(new QName(GML, type), libraryType);
         LIBRARY_TYPES.put(new QName(GML_3_1, type), libraryType);
+    }
+
+    private static void core(String type, String className) {
+        LibraryType libraryType = new LibraryType(CORE_MODEL + className, Encoding.ADAPTER);
+        LIBRARY_TYPES.put(new QName("http://www.opengis.net/citygml/2.0", type), libraryType);
+        LIBRARY_TYPES.put(new QName("http://www.opengis.net/citygml/3.0", type), libraryType);
     }
 
     private static void doubleList(String namespace, String type, String className) {

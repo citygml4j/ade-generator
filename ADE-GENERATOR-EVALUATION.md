@@ -1274,6 +1274,18 @@ The ADE needs no configuration file. It is generated without errors and compiles
 The 3 warnings say that `Node`, `Network` and `FeatureGraph` are used with several kinds of property. The synthetic
 dataset round-trips with the same ADE content, input and output are valid, and the parent check finds no violation.
 
+### Utility Network ADE for CityGML 2.0
+
+The ADE also exists for CityGML 2.0 (https://github.com/TatjanaKutzner/CityGML-UtilityNetwork-ADE, version 0.9.9), with
+82 object types, 2 hooks and 9 enumerations. The generator reported 2 errors with one cause: `externalReference` of
+`AbstractMediumType` and `MaterialType` has the type `core:ExternalReferenceType` itself, not a property type with an
+object element inside, so nothing led to a Java class. `ValueTypes` now maps the type to `ExternalReference`, for both
+CityGML versions.
+
+The ADE needs no configuration file, is generated without errors and warnings, and compiles: 123 model classes and
+126 adapters. It has no sample data either; its schemas are part of the test corpus, and the synthetic dataset
+round-trips and is valid.
+
 ## One model for both versions
 
 ### Shared model for two existing schemas: not in v1
