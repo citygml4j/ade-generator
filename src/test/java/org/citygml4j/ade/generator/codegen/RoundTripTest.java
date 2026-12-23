@@ -320,6 +320,31 @@ class RoundTripTest {
         assertArrayEquals(first, Files.readAllBytes(jar));
     }
 
+    @Test
+    void jarFileHasTheReferencedSchemaFiles(@TempDir Path dir) throws Exception {
+        URLConnection.setDefaultUseCaches("jar", false);
+        Path jar = dir.resolve("split.jar");
+        ADEGenerator.Result result = new ADEGenerator(new GeneratorConfig(
+                Path.of(getClass().getResource("split/ade/split.xsd").toURI()), dir.resolve("out"),
+                "org.example.split", "Split", null, null, null, jar)).run();
+        assertFalse(result.report().hasErrors(), () -> result.report().getEntries().toString());
+
+        try (JarFile file = new JarFile(jar.toFile())) {
+            assertEquals(List.of("org/example/split/schema/ade/parts/types.xsd",
+                            "org/example/split/schema/ade/split.xsd", "org/example/split/schema/common/helper.xsd"),
+                    file.stream().map(Object::toString).filter(name -> name.endsWith(".xsd")).sorted().toList());
+        }
+
+        String adeClass = "org.example.split.Split";
+        String output = (String) run(jar, "roundTrip", adeClass,
+                Path.of(getClass().getResource("split/split.gml").toURI()).toString());
+        assertTrue(output.contains(">oil<") && output.contains(">north<"), output);
+        assertEquals(List.of(), run(jar, "validate", adeClass, output));
+
+        // the restriction of the helper schema applies
+        assertNotEquals(List.of(), run(jar, "validate", adeClass, output.replace(">north<", ">much too long<")));
+    }
+
     // the generated classes replace the samples, each run gets a class loader of its own
     private Object run(Path classes, String method, String... arguments) throws Exception {
         List<URL> urls = new ArrayList<>();

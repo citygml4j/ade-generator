@@ -217,7 +217,8 @@ public class Binder {
             mapped.add(new ADENamespace(namespace.uri(), namespace.prefix(), namespace.source(), types));
         }
 
-        return new ADEModel(model.name(), model.className(), model.version(), model.cityGMLVersion(), mapped);
+        return new ADEModel(model.name(), model.className(), model.version(), model.cityGMLVersion(), mapped,
+                model.schemaFiles());
     }
 
     private HookType applyMaxOccurs(HookType hookType) {

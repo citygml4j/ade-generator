@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- a namespace split over several files, with a helper schema and a local copy of a CityGML schema -->
+<schema xmlns="http://www.w3.org/2001/XMLSchema" xmlns:core="http://www.opengis.net/citygml/3.0"
+        xmlns:sp="http://example.org/ade/split" elementFormDefault="qualified"
+        targetNamespace="http://example.org/ade/split" version="1.0">
+  <include schemaLocation="parts/types.xsd"/>
+  <!-- not there on purpose: citygml4j has its own schema for the namespace -->
+  <import namespace="http://www.opengis.net/citygml/3.0" schemaLocation="../citygml/core.xsd"/>
+  <element name="Tank" substitutionGroup="core:AbstractCityObject" type="sp:TankType"/>
+  <complexType name="TankType">
+    <complexContent>
+      <extension base="core:AbstractCityObjectType">
+        <sequence>
+          <element name="content" type="sp:ContentType"/>
+          <element name="label" type="sp:LabelType"/>
+        </sequence>
+      </extension>
+    </complexContent>
+  </complexType>
+</schema>

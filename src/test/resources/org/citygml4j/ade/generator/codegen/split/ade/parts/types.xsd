@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema xmlns="http://www.w3.org/2001/XMLSchema" xmlns:h="http://example.org/helper"
+        xmlns:sp="http://example.org/ade/split" elementFormDefault="qualified"
+        targetNamespace="http://example.org/ade/split">
+  <!-- a cycle -->
+  <include schemaLocation="../split.xsd"/>
+  <import namespace="http://example.org/helper" schemaLocation="../../common/helper.xsd"/>
+  <simpleType name="ContentType">
+    <restriction base="string">
+      <enumeration value="water"/>
+      <enumeration value="oil"/>
+    </restriction>
+  </simpleType>
+  <simpleType name="LabelType">
+    <restriction base="h:ShortText"/>
+  </simpleType>
+</schema>

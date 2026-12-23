@@ -249,7 +249,7 @@ class BinderTest {
         Map<String, Mapping.NamespaceMapping> mappings = new HashMap<>();
         packages.forEach((uri, name) -> mappings.put(uri, new Mapping.NamespaceMapping(null, name)));
         return new Binder("org.example", new Mapping(mappings, Map.of()), BinderTest.class.getClassLoader(), report)
-                .bind(new ADEModel("Test", "Test", "1.0", model.cityGMLVersion(), namespaces));
+                .bind(new ADEModel("Test", "1.0", model.cityGMLVersion(), namespaces));
     }
 
     private static List<String> modelPackages(Binding binding) {

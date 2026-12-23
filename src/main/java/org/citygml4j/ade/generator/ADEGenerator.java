@@ -308,7 +308,7 @@ public class ADEGenerator {
         ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report)
                 .read(config.schema(), name);
         model = new ADEModel(name, className, version != null ? version : model.version(), model.cityGMLVersion(),
-                model.namespaces());
+                model.namespaces(), model.schemaFiles());
         if (model.version() == null) {
             report.warning("ade.version", "The schema declares no version, and none is given. The generated " +
                     "getVersion() returns null; set the version with --ade-version or \"version\" in the \"ade\" " +

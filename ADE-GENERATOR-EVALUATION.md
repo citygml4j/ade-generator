@@ -1106,6 +1106,13 @@ without setting up a project.
 - **Contents:** classes, index files, schema files and a manifest with the name and version of the ADE and the
   citygml4j version, but no dependencies. The same input gives the same JAR.
 - **`--preview`** does not compile.
+- **Schema files:** the module, with or without JAR, gets the files of the ADE namespaces and every local file they
+  include, redefine or import, directly or not (`SchemaFiles`), in their relative layout. Before, it got one file per
+  namespace, so included files and helper schemas were missing. Imports of namespaces that citygml4j has its own
+  schemas for (CityGML, GML, xAL) are not followed, because the schema handler never opens those locations: i-UR
+  imports local copies of GML and CityGML, which stay out of the module. Remote files are not downloaded but
+  reported with a warning, such as the ShapeChange schema imported by 3CIM: it is requested from
+  the network whenever the schema of the ADE is parsed. 3CIM also works offline, since it uses nothing from it.
 - **Stubs are warnings now:** a method left open by the superclass gets a stub to be edited by hand (see "Binding").
   This was a note, but in a JAR the stub cannot be edited.
 

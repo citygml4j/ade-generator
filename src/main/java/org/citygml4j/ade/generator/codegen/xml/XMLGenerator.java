@@ -8,6 +8,7 @@ package org.citygml4j.ade.generator.codegen.xml;
 import com.palantir.javapoet.JavaFile;
 import com.palantir.javapoet.TypeSpec;
 import org.citygml4j.ade.generator.binding.Binding;
+import org.citygml4j.ade.generator.model.ADEModel;
 import org.citygml4j.ade.generator.model.ADENamespace;
 import org.citygml4j.ade.generator.report.Report;
 import org.citygml4j.ade.generator.resolve.AdapterLookup;
@@ -15,6 +16,7 @@ import org.citygml4j.ade.generator.resolve.AdapterResolver;
 import org.citygml4j.xml.CityGMLContext;
 import org.citygml4j.xml.CityGMLContextException;
 
+import java.net.URI;
 import java.nio.file.Path;
 import java.util.*;
 
@@ -68,31 +70,14 @@ public class XMLGenerator {
         return files;
     }
 
-    // schema resource path of each namespace; the schema files keep their relative layout
+    // schema resource path of each namespace
     public Map<String, String> schemaResources(Binding binding) {
-        Map<String, Path> sources = new LinkedHashMap<>();
-        for (ADENamespace namespace : binding.model().namespaces()) {
-            if (namespace.source() != null && "file".equals(namespace.source().getScheme())) {
-                sources.put(namespace.uri(), Path.of(namespace.source()).toAbsolutePath().normalize());
-            }
-        }
-
-        Path root = null;
-        for (Path source : sources.values()) {
-            Path parent = source.getParent();
-            if (root == null) {
-                root = parent;
-            } else {
-                while (!parent.startsWith(root)) {
-                    root = root.getParent();
-                }
-            }
-        }
-
+        Map<Path, String> paths = resourcePaths(binding.model());
         Map<String, String> resources = new LinkedHashMap<>();
-        String folder = "/" + basePackage.replace('.', '/') + "/" + SCHEMA_FOLDER + "/";
-        for (Map.Entry<String, Path> entry : sources.entrySet()) {
-            resources.put(entry.getKey(), folder + root.relativize(entry.getValue()).toString().replace('\\', '/'));
+        for (ADENamespace namespace : binding.model().namespaces()) {
+            if (isFile(namespace.source())) {
+                resources.put(namespace.uri(), paths.get(path(namespace.source())));
+            }
         }
 
         return resources;
@@ -101,15 +86,39 @@ public class XMLGenerator {
     // schema files to copy, keyed by resource path
     public Map<String, Path> schemaFiles(Binding binding) {
         Map<String, Path> files = new LinkedHashMap<>();
-        Map<String, String> resources = schemaResources(binding);
-        for (ADENamespace namespace : binding.model().namespaces()) {
-            String resource = resources.get(namespace.uri());
-            if (resource != null) {
-                files.put(resource, Path.of(namespace.source()));
+        resourcePaths(binding.model()).forEach((file, resource) -> files.put(resource, file));
+        return files;
+    }
+
+    // the schema files keep their relative layout, so that the references between them still work
+    private Map<Path, String> resourcePaths(ADEModel model) {
+        Set<Path> files = new LinkedHashSet<>();
+        model.namespaces().stream().map(ADENamespace::source).filter(this::isFile).map(this::path).forEach(files::add);
+        model.schemaFiles().stream().map(this::path).forEach(files::add);
+
+        Path root = null;
+        for (Path file : files) {
+            root = root == null ? file.getParent() : root;
+            while (!file.startsWith(root)) {
+                root = root.getParent();
             }
         }
 
-        return files;
+        Map<Path, String> resources = new LinkedHashMap<>();
+        String folder = "/" + basePackage.replace('.', '/') + "/" + SCHEMA_FOLDER + "/";
+        for (Path file : files) {
+            resources.put(file, folder + root.relativize(file).toString().replace('\\', '/'));
+        }
+
+        return resources;
+    }
+
+    private boolean isFile(URI source) {
+        return source != null && "file".equals(source.getScheme());
+    }
+
+    private Path path(URI source) {
+        return Path.of(source).toAbsolutePath().normalize();
     }
 
     static JavaFile javaFile(String packageName, TypeSpec spec) {

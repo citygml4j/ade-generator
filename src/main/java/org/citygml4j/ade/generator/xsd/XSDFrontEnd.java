@@ -7,6 +7,7 @@ package org.citygml4j.ade.generator.xsd;
 
 import com.sun.xml.xsom.*;
 import com.sun.xml.xsom.util.DomAnnotationParserFactory;
+import org.citygml4j.ade.generator.binding.JavaNames;
 import org.citygml4j.ade.generator.model.*;
 import org.citygml4j.ade.generator.report.Report;
 import org.citygml4j.ade.generator.resolve.SupertypeResolver;
@@ -136,7 +137,11 @@ public class XSDFrontEnd {
                     readTypes(schema)));
         }
 
-        return new ADEModel(adeName, header.version(), version, namespaces);
+        List<URI> schemaFiles = new SchemaFiles(knownNamespaces, report).collect(namespaces.stream()
+                .map(ADENamespace::source)
+                .toList());
+        return new ADEModel(adeName, JavaNames.className(adeName), header.version(), version, namespaces,
+                schemaFiles);
     }
 
     private List<TypeDef> readTypes(XSSchema schema) {
