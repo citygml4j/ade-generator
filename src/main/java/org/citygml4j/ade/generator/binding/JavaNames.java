@@ -8,9 +8,11 @@ package org.citygml4j.ade.generator.binding;
 import javax.lang.model.SourceVersion;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 public class JavaNames {
     private static final Set<String> PREPOSITIONS = Set.of("With", "Of", "By", "In", "On", "To", "For", "From", "At");
+    private static final Pattern NEGATIVE_LOD = Pattern.compile("^(lod)-(?=\\d)", Pattern.CASE_INSENSITIVE);
 
     private JavaNames() {
     }
@@ -25,8 +27,9 @@ public class JavaNames {
         return capitalize(identifier(name));
     }
 
+    // lod-1MultiSurface becomes lodMinus1MultiSurface, so that it differs from lod1MultiSurface
     public static String fieldName(String elementName, boolean list) {
-        String name = identifier(elementName);
+        String name = identifier(NEGATIVE_LOD.matcher(elementName).replaceFirst("$1Minus"));
         if (name.equals("class")) {
             return "classifier";
         }

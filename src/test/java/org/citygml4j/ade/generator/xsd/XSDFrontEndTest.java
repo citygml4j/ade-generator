@@ -187,8 +187,9 @@ class XSDFrontEndTest {
         assertNull(namespace.prefix());
 
         // hooks on the boundary surfaces of two modules get the module in front
-        assertEquals(List.of("Facility", "CityObjectProperties", "BuildingProperties",
-                        "BridgeBoundarySurfaceProperties", "TunnelBoundarySurfaceProperties"),
+        assertEquals(List.of("Facility", "Kind", "AbstractConstruction", "Tower", "_Plant", "Plant", "PowerPlant",
+                        "CityObjectProperties", "BuildingProperties", "BridgeBoundarySurfaceProperties",
+                        "TunnelBoundarySurfaceProperties"),
                 namespace.types().stream().map(TypeDef::name).toList());
         assertEquals(new CoreRef("org.citygml4j.core.model.core.ADEOfAbstractThematicSurface"),
                 ((HookType) type(namespace, "BridgeBoundarySurfaceProperties")).target());
@@ -198,6 +199,12 @@ class XSDFrontEndTest {
         assertEquals(new ValueRef.Library("org.xmlobjects.gml.model.common.GenericElement"),
                 facility.properties().get(1).value());
         assertEquals(new Multiplicity(0, -1), facility.properties().get(1).multiplicity());
+        assertEquals(List.of(gml("deprecated.StringOrRef"), gml("geometry.DirectPosition"),
+                        gml("geometry.complexes.GeometricComplexProperty")),
+                facility.properties().subList(3, 6).stream().map(PropertyDef::value).toList());
+
+        // a value listed twice in the schema
+        assertEquals(List.of("NOTDEFINED", "USERDEFINED"), ((EnumType) type(namespace, "Kind")).values());
     }
 
     @Test

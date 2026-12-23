@@ -874,6 +874,20 @@ every adapter with a superclass adapter reads with `return` in the cases and cal
 - i-UR's `urt:RouteType/description` clashes with `getDescription()`; it is generated with the existing `name`
   entry (`routeDescription`).
 
+### Fixes from i-UR 2.0 to 3.2
+
+Found on 2026-12-23 by generating the published schemas of i-UR 2.0, 3.0, 3.1 and 3.2. The constructs schema covers
+each case.
+
+- `gml:StringOrRefType`, `gml:DirectPositionType` and `gml:GeometricComplexPropertyType` map to the gml-objects
+  classes `StringOrRef`, `DirectPosition` and `GeometricComplexProperty`.
+- Negative LoDs: `lod-1MultiSurface` becomes `lodMinus1MultiSurface`, so that it differs from `lod1MultiSurface`.
+- An enumeration value listed twice gives one constant.
+- The generic adapter of a concrete class is named `Generic<Name>Adapter` where `Abstract<Name>Adapter` is not free:
+  if the class name itself starts with `Abstract`, or if the ADE also has a class `Abstract<Name>`.
+- Name clashes with inherited getters (`id`, `location`, `validFrom`, `boundedBy`) stay errors, to be solved with
+  `name` in the configuration file.
+
 ### Not generator issues
 
 - **Times without offset** (`14:00:00`) are read by xml-objects with year 0 and the system zone, which gives the

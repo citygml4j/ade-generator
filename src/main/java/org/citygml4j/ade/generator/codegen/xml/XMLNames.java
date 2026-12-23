@@ -81,9 +81,17 @@ class XMLNames {
         return isGeneric(boundClass) ? genericAdapter(boundClass) : adapter(boundClass);
     }
 
+    // Abstract<X>Adapter, or Generic<X>Adapter if that is the name of another adapter: the concrete one of a class
+    // that is named Abstract<X> without being abstract, or one of the ADE's own class Abstract<X>
     ClassName genericAdapter(BoundClass boundClass) {
-        String name = boundClass.className().simpleName();
-        return adapterClass(boundClass.className(), name.startsWith("Abstract") ? name : "Abstract" + name);
+        ClassName className = boundClass.className();
+        String name = className.simpleName();
+        if (boundClass.isAbstract()) {
+            return adapterClass(className, name.startsWith("Abstract") ? name : "Abstract" + name);
+        }
+
+        boolean taken = name.startsWith("Abstract") || classes.containsKey(className.peerClass("Abstract" + name));
+        return adapterClass(className, (taken ? "Generic" : "Abstract") + name);
     }
 
     // the concrete adapter, null for abstract classes

@@ -24,6 +24,7 @@ class JavaNamesTest {
         assertEquals("function", JavaNames.fieldName("function", false));
         assertEquals("defaultValue", JavaNames.fieldName("default", false));
         assertEquals("lod0GenericGeometry", JavaNames.fieldName("lod0GenericGeometry", false));
+        assertEquals("lodMinus1MultiSurface", JavaNames.fieldName("lod-1MultiSurface", false));
         assertEquals("lengthInM", JavaNames.fieldName("length-in-m", false));
     }
 

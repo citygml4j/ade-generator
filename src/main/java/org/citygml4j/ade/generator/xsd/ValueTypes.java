@@ -69,6 +69,9 @@ public final class ValueTypes {
         gml("GridLengthType", "measures.GridLength");
         gml("TimeIntervalLengthType", "temporal.TimeIntervalLength");
         gml("ReferenceType", "base.Reference");
+        gml("StringOrRefType", "deprecated.StringOrRef");
+        gml("DirectPositionType", "geometry.DirectPosition");
+        gml("GeometricComplexPropertyType", "geometry.complexes.GeometricComplexProperty");
 
         doubleList("http://www.opengis.net/citygml/appearance/2.0", "Color", "Color");
         doubleList("http://www.opengis.net/citygml/appearance/2.0", "ColorPlusOpacity", "ColorPlusOpacity");

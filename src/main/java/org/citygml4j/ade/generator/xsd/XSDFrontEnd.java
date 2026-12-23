@@ -314,6 +314,7 @@ public class XSDFrontEnd {
 
         List<String> values = type.asRestriction().getDeclaredFacets(XSFacet.FACET_ENUMERATION).stream()
                 .map(facet -> facet.getValue().value)
+                .distinct()
                 .toList();
 
         return new EnumType(typeDefName(type), values, List.of(new TypeEncoding.XML(null, qName(type), null, null)));

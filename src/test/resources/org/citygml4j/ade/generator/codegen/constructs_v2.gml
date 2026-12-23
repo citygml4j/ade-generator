@@ -7,7 +7,45 @@
       <c:anything>text and <c:nested level="1">elements</c:nested> mixed</c:anything>
       <c:anything>plain text</c:anything>
       <c:height uom="m">12.5</c:height>
+      <c:note>a note</c:note>
+      <c:position>1 2 3</c:position>
+      <c:network>
+        <gml:CompositeCurve>
+          <gml:curveMember>
+            <gml:LineString>
+              <gml:posList>0 0 0 1 1 1</gml:posList>
+            </gml:LineString>
+          </gml:curveMember>
+        </gml:CompositeCurve>
+      </c:network>
+      <c:kind>NOTDEFINED</c:kind>
+      <c:lod-1MultiSurface><gml:MultiSurface><gml:surfaceMember><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList>0 0 -5 1 0 -5 1 1 -5 0 0 -5</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></gml:surfaceMember></gml:MultiSurface></c:lod-1MultiSurface>
+      <c:lod1MultiSurface><gml:MultiSurface><gml:surfaceMember><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList>0 0 0 1 0 0 1 1 0 0 0 0</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></gml:surfaceMember></gml:MultiSurface></c:lod1MultiSurface>
     </c:Facility>
+  </core:cityObjectMember>
+  <core:cityObjectMember>
+    <c:AbstractConstruction gml:id="ID_construction">
+      <c:owner>city</c:owner>
+    </c:AbstractConstruction>
+  </core:cityObjectMember>
+  <core:cityObjectMember>
+    <c:Tower gml:id="ID_tower">
+      <c:owner>city</c:owner>
+      <c:antennas>3</c:antennas>
+    </c:Tower>
+  </core:cityObjectMember>
+  <core:cityObjectMember>
+    <c:Plant gml:id="ID_plant">
+      <c:operator>city</c:operator>
+      <c:capacity>1.5</c:capacity>
+    </c:Plant>
+  </core:cityObjectMember>
+  <core:cityObjectMember>
+    <c:PowerPlant gml:id="ID_power_plant">
+      <c:operator>city</c:operator>
+      <c:capacity>2.5</c:capacity>
+      <c:fuel>wood</c:fuel>
+    </c:PowerPlant>
   </core:cityObjectMember>
   <core:cityObjectMember>
     <bldg:Building gml:id="ID_building">

@@ -30,6 +30,7 @@ import org.xmlobjects.gml.model.geometry.aggregates.MultiSurface;
 import org.xmlobjects.gml.model.geometry.complexes.CompositeCurve;
 import org.xmlobjects.gml.model.geometry.complexes.CompositeSolid;
 import org.xmlobjects.gml.model.geometry.complexes.CompositeSurface;
+import org.xmlobjects.gml.model.geometry.complexes.GeometricComplexProperty;
 import org.xmlobjects.gml.model.geometry.primitives.*;
 import org.xmlobjects.gml.model.temporal.TimeIntervalLength;
 import org.xmlobjects.gml.model.temporal.TimePeriod;
@@ -345,6 +346,10 @@ class SyntheticData {
             return type.getConstructor(String.class).newInstance("#" + STRING);
         } else if (type == Code.class) {
             return new Code(STRING);
+        } else if (type == DirectPosition.class) {
+            return new DirectPosition(1, 2, 3);
+        } else if (type == GeometricComplexProperty.class) {
+            return new GeometricComplexProperty(new CompositeCurve(List.of(new CurveProperty(lineString()))));
         } else if (type == TimeIntervalLength.class) {
             return new TimeIntervalLength(1.0, "day");
         } else if (AbstractGeometry.class.isAssignableFrom(type)) {
