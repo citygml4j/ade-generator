@@ -7,7 +7,7 @@ package org.citygml4j.ade.generator.codegen;
 
 import org.citygml4j.ade.generator.ADEGenerator;
 import org.citygml4j.ade.generator.config.GeneratorConfig;
-import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -19,16 +19,13 @@ import org.w3c.dom.NodeList;
 import org.xml.sax.InputSource;
 
 import javax.xml.parsers.DocumentBuilderFactory;
-import java.io.File;
 import java.io.StringReader;
-import java.net.URL;
-import java.net.URLClassLoader;
 import java.net.URLConnection;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -41,11 +38,16 @@ import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RoundTripTest {
+    // the runners by classes folder; null for the samples
+    private static final Map<Path, IsolatedRunner> RUNNERS = new HashMap<>();
+    private static final Map<String, Path> CLASSES = new HashMap<>();
     private static final String BASE_PACKAGE = "generated.testade";
     private static final String TEST_ADE_NAMESPACE = "http://www.citygml.org/ade/TestADE/2.0";
     private static final String VALUES_NAMESPACE = "http://example.org/ade/values";
     private static final String TEST_ADE_2_NAMESPACE = "http://www.citygml.org/ade/TestADE/1.0";
-    private static final Path TEST_ADE_2_DATASETS = Path.of("C:/devel/java/extension-test-ade/resources/datasets");
+
+    @TempDir
+    static Path modules;
 
     private static Path testADESchema() {
         return samplesDir().resolve("src/main/resources/org/citygml4j/ade/testade/schemas/testADE.xsd");
@@ -60,14 +62,28 @@ class RoundTripTest {
         return Path.of(RoundTripTest.class.getResource("test_ade_all_v3.gml").toURI());
     }
 
-    private static GeneratedModule testADE(Path tmp) throws Exception {
-        return GeneratedModule.generate(testADESchema(), resource("testADE-config.json"), "TestADE", BASE_PACKAGE,
-                tmp);
+    private static Path testADE() throws Exception {
+        return classes("testADE", testADESchema(), "testADE-config.json", "TestADE");
     }
 
-    private static GeneratedModule testADE2(Path tmp) throws Exception {
-        return GeneratedModule.generate(resource("testADE_v2.xsd"), resource("testADE_v2-config.json"), "TestADE",
-                BASE_PACKAGE, tmp);
+    private static Path testADE2() throws Exception {
+        return classes("testADE2", resource("testADE_v2.xsd"), "testADE_v2-config.json", "TestADE");
+    }
+
+    private static Path values() throws Exception {
+        return classes("values", resource("values.xsd"), null, "Values");
+    }
+
+    // generates and compiles each module once
+    private static Path classes(String key, Path schema, String config, String adeName) throws Exception {
+        Path classes = CLASSES.get(key);
+        if (classes == null) {
+            classes = GeneratedModule.generate(schema, config != null ? resource(config) : null, adeName, BASE_PACKAGE,
+                    modules.resolve(key)).classes();
+            CLASSES.put(key, classes);
+        }
+
+        return classes;
     }
 
     private static Path resource(String name) throws Exception {
@@ -81,8 +97,8 @@ class RoundTripTest {
     }
 
     @Test
-    void generatedTestADEWritesWhatTheSampleWrites(@TempDir Path tmp) throws Exception {
-        Path classes = testADE(tmp).classes();
+    void generatedTestADEWritesWhatTheSampleWrites() throws Exception {
+        Path classes = testADE();
         Path input = testADEDataset();
         String expected = roundTrip(null, "implementing_ades.TestADE", input);
         String actual = roundTrip(classes, BASE_PACKAGE + ".TestADE", input);
@@ -92,8 +108,8 @@ class RoundTripTest {
     }
 
     @Test
-    void generatedTestADEWritesWhatTheSampleWritesForEveryElement(@TempDir Path tmp) throws Exception {
-        Path classes = testADE(tmp).classes();
+    void generatedTestADEWritesWhatTheSampleWritesForEveryElement() throws Exception {
+        Path classes = testADE();
         Path input = allElementsDataset();
         Map<String, Integer> inputElements = adeElements(Files.readString(input), "test");
         assertEquals(schemaElements(Files.readString(testADESchema())), inputElements.keySet());
@@ -113,14 +129,12 @@ class RoundTripTest {
         assertEquals(1, validate(classes, BASE_PACKAGE + ".TestADE", invalid).size());
     }
 
-    // the datasets of the citygml4j 2.x TestADE module, if available locally
+    // the datasets of the citygml4j 2.x TestADE module
     @ParameterizedTest
     @ValueSource(strings = {"TestLod2OtherConstructions.gml", "TestLod4IndustrialBuildings.gml"})
-    void generatedTestADE2ReadsAndWritesTheDatasets(String dataset, @TempDir Path tmp) throws Exception {
-        Path input = TEST_ADE_2_DATASETS.resolve(dataset);
-        Assumptions.assumeTrue(Files.exists(input), "Dataset not available locally: " + input);
-
-        Path classes = testADE2(tmp).classes();
+    void generatedTestADE2ReadsAndWritesTheDatasets(String dataset) throws Exception {
+        Path input = resource("/org/citygml4j/ade/generator/corpus/testade/datasets/" + dataset);
+        Path classes = testADE2();
         String actual = roundTrip(classes, BASE_PACKAGE + ".TestADE", input, "v2_0");
         List<String> expected = adeContent(Files.readString(input), TEST_ADE_2_NAMESPACE);
         assertFalse(expected.isEmpty());
@@ -134,8 +148,8 @@ class RoundTripTest {
     }
 
     @Test
-    void generatedTestADE2ReadsAndWritesEveryElement(@TempDir Path tmp) throws Exception {
-        Path classes = testADE2(tmp).classes();
+    void generatedTestADE2ReadsAndWritesEveryElement() throws Exception {
+        Path classes = testADE2();
         Path input = resource("test_ade_all_v2.gml");
         Map<String, Integer> inputElements = adeElements(Files.readString(input), "test");
         assertEquals(schemaElements(Files.readString(resource("testADE_v2.xsd"))), inputElements.keySet());
@@ -156,9 +170,8 @@ class RoundTripTest {
     }
 
     @Test
-    void generatedCodeReadsAndWritesEveryKindOfValue(@TempDir Path tmp) throws Exception {
-        Path classes = GeneratedModule.generate(Path.of(getClass().getResource("values.xsd").toURI()), "Values",
-                BASE_PACKAGE, tmp).classes();
+    void generatedCodeReadsAndWritesEveryKindOfValue() throws Exception {
+        Path classes = values();
         Path input = Path.of(getClass().getResource("values.gml").toURI());
         String actual = roundTrip(classes, BASE_PACKAGE + ".Values", input);
         assertEquals(adeContent(Files.readString(input), VALUES_NAMESPACE), adeContent(actual, VALUES_NAMESPACE),
@@ -166,8 +179,8 @@ class RoundTripTest {
     }
 
     @Test
-    void childrenReadByTheGeneratedTestADEHaveTheirParents(@TempDir Path tmp) throws Exception {
-        Path classes = testADE(tmp).classes();
+    void childrenReadByTheGeneratedTestADEHaveTheirParents() throws Exception {
+        Path classes = testADE();
         Map<String, Object> generated = checkParents(classes, BASE_PACKAGE + ".TestADE", testADEDataset(),
                 BASE_PACKAGE);
         Map<String, Object> sample = checkParents(null, "implementing_ades.TestADE", testADEDataset(),
@@ -180,8 +193,8 @@ class RoundTripTest {
     }
 
     @Test
-    void childrenOfEveryTestADEElementHaveTheirParents(@TempDir Path tmp) throws Exception {
-        Path classes = testADE(tmp).classes();
+    void childrenOfEveryTestADEElementHaveTheirParents() throws Exception {
+        Path classes = testADE();
         Map<String, Object> generated = checkParents(classes, BASE_PACKAGE + ".TestADE", allElementsDataset(),
                 BASE_PACKAGE);
         Map<String, Object> sample = checkParents(null, "implementing_ades.TestADE", allElementsDataset(),
@@ -194,9 +207,8 @@ class RoundTripTest {
     }
 
     @Test
-    void childrenReadByTheGeneratedValuesHaveTheirParents(@TempDir Path tmp) throws Exception {
-        Path classes = GeneratedModule.generate(Path.of(getClass().getResource("values.xsd").toURI()), "Values",
-                BASE_PACKAGE, tmp).classes();
+    void childrenReadByTheGeneratedValuesHaveTheirParents() throws Exception {
+        Path classes = values();
         Map<String, Object> result = checkParents(classes, BASE_PACKAGE + ".Values",
                 Path.of(getClass().getResource("values.gml").toURI()), BASE_PACKAGE);
 
@@ -309,11 +321,14 @@ class RoundTripTest {
             assertNotNull(file.getEntry("org/example/testade/schema/testADE.xsd"));
         }
 
-        assertEquals(List.of("org.example.testade.TestADE"), run(jar, "loadADEs"));
+        // the round trip uses the ADE that citygml4j has found by itself
         String adeClass = "org.example.testade.TestADE";
-        String output = (String) run(jar, "roundTrip", adeClass, allElementsDataset().toString());
-        assertTrue(output.contains("http://www.citygml.org/ade/TestADE/2.0"), output);
-        assertEquals(List.of(), run(jar, "validate", adeClass, output));
+        try (IsolatedRunner runner = new IsolatedRunner(jar)) {
+            assertEquals(List.of(adeClass), runner.run("loadADEs"));
+            String output = (String) runner.run("roundTrip", adeClass, allElementsDataset().toString());
+            assertTrue(output.contains("http://www.citygml.org/ade/TestADE/2.0"), output);
+            assertEquals(List.of(), runner.run("validate", adeClass, output));
+        }
 
         byte[] first = Files.readAllBytes(jar);
         generator.run();
@@ -336,35 +351,31 @@ class RoundTripTest {
         }
 
         String adeClass = "org.example.split.Split";
-        String output = (String) run(jar, "roundTrip", adeClass,
-                Path.of(getClass().getResource("split/split.gml").toURI()).toString());
-        assertTrue(output.contains(">oil<") && output.contains(">north<"), output);
-        assertEquals(List.of(), run(jar, "validate", adeClass, output));
+        try (IsolatedRunner runner = new IsolatedRunner(jar)) {
+            String output = (String) runner.run("roundTrip", adeClass, resource("split/split.gml").toString());
+            assertTrue(output.contains(">oil<") && output.contains(">north<"), output);
+            assertEquals(List.of(), runner.run("validate", adeClass, output));
 
-        // the restriction of the helper schema applies
-        assertNotEquals(List.of(), run(jar, "validate", adeClass, output.replace(">north<", ">much too long<")));
+            // the restriction of the helper schema applies
+            assertNotEquals(List.of(), runner.run("validate", adeClass,
+                    output.replace(">north<", ">much too long<")));
+        }
     }
 
-    // the generated classes replace the samples, each run gets a class loader of its own
     private Object run(Path classes, String method, String... arguments) throws Exception {
-        List<URL> urls = new ArrayList<>();
-        if (classes != null) {
-            urls.add(classes.toUri().toURL());
+        IsolatedRunner runner = RUNNERS.get(classes);
+        if (runner == null) {
+            runner = new IsolatedRunner(classes);
+            RUNNERS.put(classes, runner);
         }
 
-        for (String entry : System.getProperty("java.class.path").split(File.pathSeparator)) {
-            if (classes == null || !entry.contains("citygml4j-samples")) {
-                urls.add(Path.of(entry).toUri().toURL());
-            }
-        }
+        return runner.run(method, arguments);
+    }
 
-        Class<?>[] types = new Class<?>[arguments.length];
-        Arrays.fill(types, String.class);
-        try (URLClassLoader loader = new URLClassLoader(urls.toArray(URL[]::new),
-                ClassLoader.getPlatformClassLoader())) {
-            return loader.loadClass(RoundTripRunner.class.getName())
-                    .getMethod(method, types)
-                    .invoke(null, (Object[]) arguments);
+    @AfterAll
+    static void closeRunners() throws Exception {
+        for (IsolatedRunner runner : RUNNERS.values()) {
+            runner.close();
         }
     }
 }

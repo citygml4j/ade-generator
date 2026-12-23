@@ -6,7 +6,7 @@
 package org.citygml4j.ade.generator.codegen;
 
 import org.citygml4j.ade.generator.binding.BoundNamespace;
-import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -32,12 +32,12 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-// the CityGML 2.0 ADEs of milestone 3, generated from their schemas if these are available locally, and a schema
-// with their constructs
+// the CityGML 2.0 ADEs of milestone 3, generated from their schemas, and a schema with their constructs
 class CorpusRoundTripTest {
     private static final Pattern NUMBER = Pattern.compile("[-+]?\\d+(\\.\\d+)?([eE][-+]?\\d+)?");
     private static final Pattern TIME_WITH_OFFSET = Pattern.compile("(.*\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?)(Z|\\+00:00)");
     private static final Map<String, GeneratedModule> MODULES = new ConcurrentHashMap<>();
+    private static final Map<GeneratedModule, IsolatedRunner> RUNNERS = new IdentityHashMap<>();
 
     @TempDir
     static Path tmp;
@@ -57,18 +57,15 @@ class CorpusRoundTripTest {
         }
     }
 
-    private static final ADE NOISE = new ADE("Noise", Path.of("C:/devel/java/noise-ade-citygml4j/src/main/" +
-            "resources/org/citygml/ade/noise/schema/xml/CityGML-NoiseADE.xsd"), "noise-config.json",
-            List.of(Path.of("C:/devel/java/noise-ade-citygml4j/noise-ade-samples/datasets")));
-    private static final ADE ENERGY = new ADE("Energy", Path.of("C:/devel/vcs/Energy_ADE/xsd/" +
-            "Energy_ADE_3.0_beta7.xsd"), null, List.of(Path.of("C:/devel/vcs/Energy_ADE/test_data"),
-            Path.of("C:/devel/vcs/Energy_ADE/FME/input_citygml")));
-    private static final ADE IUR = new ADE("IUR", Path.of("C:/devel/java/iur-ade-citygml4j/resources/ade-xjc/" +
-            "UrbanRevitalizationADE.xsd"), "iur-config.json", List.of());
-    private static final ADE CIM = new ADE("CIM", Path.of("C:/devel/java/citygml-ade-3cim/resources/schema/" +
-            "CityGML-3CIM.xsd"), null, List.of());
+    private static final ADE NOISE = new ADE("Noise", corpus("noise/schema/CityGML-NoiseADE.xsd"),
+            "noise-config.json", List.of(corpus("noise/datasets")));
+    private static final ADE ENERGY = new ADE("Energy", corpus("energy/schema/Energy_ADE_3.0_beta7.xsd"), null,
+            List.of(corpus("energy/datasets"), corpus("energy/datasets-fme")));
+    private static final ADE IUR = new ADE("IUR", corpus("iur/schema/UrbanRevitalizationADE.xsd"), "iur-config.json",
+            List.of());
+    private static final ADE CIM = new ADE("CIM", corpus("3cim/schema/CityGML-3CIM.xsd"), null, List.of());
 
-    // the constructs of the corpus in a schema of the test resources, available everywhere
+    // the constructs of the corpus in one schema
     private static final ADE CONSTRUCTS = new ADE("Constructs", resource("constructs_v2.xsd"),
             "constructs_v2-config.json", List.of(resource("constructs_v2.gml")));
 
@@ -165,6 +162,10 @@ class CorpusRoundTripTest {
         assertTrue((int) result.get("checks") > 0);
     }
 
+    private static Path corpus(String name) {
+        return resource("/org/citygml4j/ade/generator/corpus/" + name);
+    }
+
     private static Path resource(String name) {
         try {
             return Path.of(CorpusRoundTripTest.class.getResource(name).toURI());
@@ -174,7 +175,6 @@ class CorpusRoundTripTest {
     }
 
     private static GeneratedModule module(ADE ade) throws Exception {
-        Assumptions.assumeTrue(Files.exists(ade.schema()), "Schema not available locally: " + ade.schema());
         GeneratedModule module = MODULES.get(ade.name());
         if (module == null) {
             Path mapping = ade.mapping() != null ? resource(ade.mapping()) : null;
@@ -271,23 +271,20 @@ class CorpusRoundTripTest {
         return String.join(" ", tokens);
     }
 
-    // the generated classes replace the samples, each run gets a class loader of its own
     private Object run(GeneratedModule module, String method, String... arguments) throws Exception {
-        List<URL> urls = new ArrayList<>();
-        urls.add(module.classes().toUri().toURL());
-        for (String entry : System.getProperty("java.class.path").split(File.pathSeparator)) {
-            if (!entry.contains("citygml4j-samples")) {
-                urls.add(Path.of(entry).toUri().toURL());
-            }
+        IsolatedRunner runner = RUNNERS.get(module);
+        if (runner == null) {
+            runner = new IsolatedRunner(module.classes());
+            RUNNERS.put(module, runner);
         }
 
-        Class<?>[] types = new Class<?>[arguments.length];
-        Arrays.fill(types, String.class);
-        try (URLClassLoader loader = new URLClassLoader(urls.toArray(URL[]::new),
-                ClassLoader.getPlatformClassLoader())) {
-            return loader.loadClass(RoundTripRunner.class.getName())
-                    .getMethod(method, types)
-                    .invoke(null, (Object[]) arguments);
+        return runner.run(method, arguments);
+    }
+
+    @AfterAll
+    static void closeRunners() throws Exception {
+        for (IsolatedRunner runner : RUNNERS.values()) {
+            runner.close();
         }
     }
 }

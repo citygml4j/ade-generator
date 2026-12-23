@@ -1116,6 +1116,19 @@ without setting up a project.
 - **Stubs are warnings now:** a method left open by the superclass gets a stub to be edited by hand (see "Binding").
   This was a note, but in a JAR the stub cannot be edited.
 
+## Running the tests
+
+- **Offline:** the tests need no internet connection. `NetworkGuard`, a JUnit extension registered for all tests,
+  refuses every request to another host and fails the test that made it. References to `schemas.opengis.net` in the
+  test schemas are fine, because citygml4j resolves them to its own copies. 3CIM imports a schema from
+  `shapechange.net`, so the copy in the test corpus lacks that import.
+- **Speed:** setting up citygml4j (finding the adapters, parsing the CityGML and GML schemas) takes 1 to 2 seconds.
+  Round trips need a class loader of their own per ADE, but not per dataset: `IsolatedRunner` keeps the class loader
+  and the context for all tests of a generated module. The test classes run in up to three processes.
+- **Corpus:** the schemas and datasets of the Noise, Energy, i-UR, 3CIM and 2.0 TestADE are copied to
+  `src/test/resources/org/citygml4j/ade/generator/corpus`, so no test is skipped on other machines. The README there
+  has the origins and licences.
+
 ## One model for both versions
 
 ### Shared model for two existing schemas: not in v1

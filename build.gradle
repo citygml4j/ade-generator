@@ -50,4 +50,7 @@ tasks.named('compileTestJava') {
 
 tasks.named('test') {
     systemProperty 'citygml4j.samples.dir', project(':citygml4j-samples').projectDir.absolutePath
+    // registers NetworkGuard for all tests
+    systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
+    maxParallelForks = Math.max(1, Math.min(3, Runtime.runtime.availableProcessors().intdiv(2)))
 }

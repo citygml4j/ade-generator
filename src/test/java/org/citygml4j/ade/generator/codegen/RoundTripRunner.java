@@ -20,6 +20,7 @@ import org.xmlobjects.xml.TextContent;
 
 import javax.xml.XMLConstants;
 import javax.xml.transform.stream.StreamSource;
+import javax.xml.validation.Schema;
 import javax.xml.validation.SchemaFactory;
 import javax.xml.validation.Validator;
 
@@ -33,8 +34,11 @@ import java.nio.file.Path;
 import java.time.ZoneOffset;
 import java.util.*;
 
-// runs in a class loader of its own, so that each ADE gets its own citygml4j registries
+// runs in a class loader of its own, so that each ADE gets its own citygml4j registries, see IsolatedRunner; the
+// context and the schema are kept for all calls in that class loader
 public class RoundTripRunner {
+    private static CityGMLContext context;
+    private static Schema schema;
 
     public static String roundTrip(String adeClassName, String input) throws Exception {
         return roundTrip(adeClassName, input, CityGMLVersion.v3_0.name());
@@ -110,9 +114,12 @@ public class RoundTripRunner {
     }
 
     private static Validator validator(CityGMLContext context) throws Exception {
-        return SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI)
-                .newSchema(context.getDefaultSchemaHandler().getSchemas())
-                .newValidator();
+        if (schema == null) {
+            schema = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI)
+                    .newSchema(context.getDefaultSchemaHandler().getSchemas());
+        }
+
+        return schema.newValidator();
     }
 
     private static List<String> validate(Validator validator, String document) throws Exception {
@@ -140,9 +147,18 @@ public class RoundTripRunner {
 
     private static CityGMLContext context(String adeClassName) throws Exception {
         ClassLoader loader = RoundTripRunner.class.getClassLoader();
-        ADE ade = (ADE) loader.loadClass(adeClassName).getDeclaredConstructor().newInstance();
-        ADERegistry.getInstance().loadADE(ade);
-        return CityGMLContext.newInstance(loader);
+        Class<?> adeClass = loader.loadClass(adeClassName);
+        ADERegistry registry = ADERegistry.getInstance();
+        if (registry.getADEs().stream().noneMatch(adeClass::isInstance)) {
+            registry.loadADE((ADE) adeClass.getDeclaredConstructor().newInstance());
+            context = null;
+        }
+
+        if (context == null) {
+            context = CityGMLContext.newInstance(loader);
+        }
+
+        return context;
     }
 
     private static AbstractFeature read(CityGMLContext context, String input) throws Exception {

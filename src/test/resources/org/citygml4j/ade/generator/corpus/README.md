@@ -1,0 +1,15 @@
+# Test corpus
+
+Schemas and datasets of existing CityGML 2.0 ADEs, copied unchanged unless noted. They keep the licence of their
+origin.
+
+| Folder | Origin | Commit | Licence |
+|---|---|---|---|
+| `noise` | https://github.com/citygml4j/noise-ade-citygml4j | a8b6bf3 | Apache License 2.0 |
+| `energy` | https://github.com/tudelft3d/Energy_ADE (`xsd`, `test_data`; `datasets-fme` from `FME/input_citygml`) | ef8e25d | Apache License 2.0 |
+| `iur` | https://github.com/citygml4j/iur-ade-citygml4j (`resources/ade-xjc`) | 495817b | Apache License 2.0 |
+| `testade` | https://github.com/3dcitydb/extension-test-ade (`resources/datasets`) | 9844e65 | Apache License 2.0 |
+| `3cim` | https://github.com/3CIM/3CIM2.0 (`CityGML-3CIM.xsd`) | 053b255 | CC0 1.0 |
+
+Change: `3cim/schema/CityGML-3CIM.xsd` lacks the import of the ShapeChange schema from shapechange.net, because the
+tests must not use the network. The schema only describes the tagged values in the annotations.
