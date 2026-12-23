@@ -25,6 +25,7 @@ Change: `3cim/schema/CityGML-3CIM.xsd` lacks the import of the ShapeChange schem
 tests must not use the network. The schema only describes the tagged values in the annotations.
 
 Change: `utility20/datasets/nanaimo_water_pipes.gml` is an excerpt of the Nanaimo sample with 24 of 4579 pipes, upgraded
-from version 0.9.2 of the Utility Network ADE to 0.9.9. Street addresses and parcel numbers are left out. Contains
-information licenced under the Open Government Licence – Nanaimo
+from version 0.9.2 of the Utility Network ADE to 0.9.9. A `Construction` was added as a direct member of the city model.
+Street addresses and parcel numbers are left out. Contains information licenced under the Open Government Licence –
+Nanaimo
 (https://www.nanaimo.ca/your-government/maps-data/open-data-catalogue/open-data-catalogue-licence).
