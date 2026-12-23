@@ -25,4 +25,4 @@ jobs:
         with:
           cache-disabled: true
       - name: Execute Gradle build
-        run: ./gradlew build -Pskip.signing
+        run: ./gradlew build
