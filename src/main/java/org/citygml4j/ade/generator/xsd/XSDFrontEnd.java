@@ -36,7 +36,6 @@ public class XSDFrontEnd {
     private static final String GML_TARGET_ELEMENT = "targetElement";
     private static final String HOOK_PREFIX_3 = "ADEOf";
     private static final String HOOK_PREFIX_2 = "_GenericApplicationPropertyOf";
-    private static final String SHAPE_CHANGE = "http://www.interactive-instruments.de/ShapeChange/AppInfo";
     private static final String TAGGED_VALUE = "taggedValue";
 
     private final SupertypeResolver<QName> resolver;
@@ -249,13 +248,24 @@ public class XSDFrontEnd {
         }
     }
 
+    private Integer lod(XSElementDecl element) {
+        String lod = taggedValue(element, "lod");
+        if (lod != null && !lod.matches("\\d")) {
+            report.warning(name(element), "The tagged value lod is not valid and is ignored: " + lod + ".");
+            return null;
+        }
+
+        return lod != null ? Integer.valueOf(lod) : null;
+    }
+
+    // some schemas do not use the ShapeChange namespace for the tagged values
     private String taggedValue(XSElementDecl element, String tag) {
         XSAnnotation annotation = element.getAnnotation();
         if (annotation == null || !(annotation.getAnnotation() instanceof Element root)) {
             return null;
         }
 
-        NodeList nodes = root.getElementsByTagNameNS(SHAPE_CHANGE, TAGGED_VALUE);
+        NodeList nodes = root.getElementsByTagNameNS("*", TAGGED_VALUE);
         for (int i = 0; i < nodes.getLength(); i++) {
             Element node = (Element) nodes.item(i);
             if (tag.equals(node.getAttribute("tag"))) {
@@ -303,7 +313,7 @@ public class XSDFrontEnd {
             return new HookType(typeDefName(type), isAbstract, supertype(type, subject), properties, encodings);
         } else {
             return new ObjectType(typeDefName(type), isAbstract, supertype(type, subject), properties,
-                    encodings);
+                    encodings, element != null && "true".equals(taggedValue(element, "topLevel")));
         }
     }
 
@@ -415,7 +425,7 @@ public class XSDFrontEnd {
                 reference(element, subject) :
                 value(type, subject);
         return value != null ?
-                new PropertyDef(element.getName(), multiplicity, value.ref(), value.association(), choice, null,
+                new PropertyDef(element.getName(), multiplicity, value.ref(), value.association(), choice, lod(element),
                         List.of(new PropertyEncoding.XML(qName(element), type.isLocal() ? null : qName(type)))) :
                 null;
     }

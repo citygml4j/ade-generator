@@ -5,6 +5,7 @@
 
 package org.citygml4j.ade.generator.xsd;
 
+import org.citygml4j.ade.generator.TestResources;
 import org.citygml4j.ade.generator.model.*;
 import org.citygml4j.ade.generator.report.Report;
 import org.citygml4j.ade.generator.resolve.SupertypeResolver;
@@ -16,7 +17,9 @@ import javax.xml.namespace.QName;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import static org.citygml4j.ade.generator.xsd.TestADESchemaTest.TESTADE_NAMESPACE;
 import static org.citygml4j.ade.generator.xsd.TestADESchemaTest.testADESchema;
@@ -203,6 +206,28 @@ class XSDFrontEndTest {
         HookType hook = assertInstanceOf(HookType.class, type(namespace, name));
         assertEquals(isAbstract, hook.isAbstract(), name);
         assertEquals(supertype, hook.supertype(), name);
+    }
+
+    @Test
+    void readsTaggedValuesWithoutTheShapeChangeNamespace() throws Exception {
+        ADEModel model = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), new Report())
+                .read(TestResources.sample("energy/schema/Energy_ADE_3.0_beta7.xsd"), "Energy");
+        ADENamespace namespace = model.namespaces().get(0);
+
+        assertTrue(objectType(namespace, "WeatherStation").topLevel());
+        assertFalse(objectType(namespace, "AbstractLibrary").topLevel());
+
+        HookType hook = assertInstanceOf(HookType.class, type(namespace, "BuildingProperties"));
+        Map<String, Multiplicity> multiplicities = hook.properties().stream()
+                .collect(Collectors.toMap(PropertyDef::name, PropertyDef::multiplicity));
+        assertEquals(new Multiplicity(0, 1), multiplicities.get("bdgIsProtected"));
+        assertEquals(List.of(1, 2, 3, 2, 3), namespace.types().stream()
+                .filter(ObjectType.class::isInstance)
+                .flatMap(type -> ((ObjectType) type).properties().stream())
+                .map(PropertyDef::lod)
+                .filter(Objects::nonNull)
+                .toList());
+        assertEquals(new Multiplicity(0, -1), multiplicities.get("thermalZone"));
     }
 
     @Test

@@ -13,6 +13,7 @@ import org.citygml4j.ade.generator.resolve.SupertypeResolver;
 import org.citygml4j.ade.generator.resolve.XMLObjectsSupertypeResolver;
 import org.citygml4j.core.model.CityGMLVersion;
 import org.citygml4j.core.model.ade.ADEObject;
+import org.citygml4j.core.model.common.TopLevelFeature;
 import org.citygml4j.core.model.core.*;
 import org.citygml4j.core.model.generics.GenericThematicSurface;
 import org.citygml4j.core.util.CityGMLPatterns;
@@ -306,10 +307,17 @@ public class Binder {
         ADERef ref = new ADERef(namespace.uri(), typeDef.name());
         ClassName className = classNames.get(ref);
         String key = typeSubject(typeDef);
-        if (mapping.types().containsKey(key)) {
+        Mapping.TypeMapping typeMapping = mapping.types().get(key);
+        if (typeMapping != null) {
             usedMappings.add(key);
             if (!(typeDef instanceof ObjectType)) {
-                report.error(key, "boundaries in the configuration file is only allowed for space types.");
+                if (typeMapping.boundaries() != null) {
+                    report.error(key, "boundaries in the configuration file is only allowed for space types.");
+                }
+
+                if (typeMapping.topLevel() != null) {
+                    report.error(key, "topLevel in the configuration file is only allowed for feature types.");
+                }
             }
         }
 
@@ -373,6 +381,10 @@ public class Binder {
             interfaces.add(ClassName.get(ADEObject.class));
         }
 
+        if (addsTopLevel(objectType, coreClass, subject)) {
+            interfaces.add(ClassName.get(TopLevelFeature.class));
+        }
+
         List<BoundField> fields = bindFields(namespace, objectType, objectType.properties(), coreClass,
                 inheritedFieldNames(objectType), classifier, subject);
 
@@ -381,6 +393,43 @@ public class Binder {
                 adeSuperclass ? List.of() : stubs(coreClass, subject),
                 groupNames(objectType, fields, coreClass, subject),
                 boundaries(coreClass, !adeSuperclass && leavesBoundariesOpen(coreClass), subject));
+    }
+
+    private boolean addsTopLevel(ObjectType objectType, Class<?> coreClass, String subject) {
+        Mapping.TypeMapping typeMapping = mapping.types().get(subject);
+        Boolean setting = typeMapping != null ? typeMapping.topLevel() : null;
+        if (setting != null && !AbstractFeature.class.isAssignableFrom(coreClass)) {
+            report.error(subject, "topLevel in the configuration file is only allowed for feature types.");
+            return false;
+        }
+
+        boolean inherited = TopLevelFeature.class.isAssignableFrom(coreClass) || hasTopLevelSupertype(objectType);
+        if (inherited && Boolean.FALSE.equals(setting)) {
+            report.error(subject, "topLevel in the configuration file cannot be false because the superclass is " +
+                    "a top-level feature.");
+        }
+
+        return !inherited && AbstractFeature.class.isAssignableFrom(coreClass) && isTopLevel(objectType);
+    }
+
+    private boolean isTopLevel(ObjectType objectType) {
+        Mapping.TypeMapping typeMapping = mapping.types().get(typeSubject(objectType));
+        return typeMapping != null && typeMapping.topLevel() != null ? typeMapping.topLevel() : objectType.topLevel();
+    }
+
+    private boolean hasTopLevelSupertype(ObjectType objectType) {
+        Set<ADERef> visited = new HashSet<>();
+        SuperRef supertype = objectType.supertype();
+        while (supertype instanceof ADERef ref && visited.add(ref)
+                && typeDefs.get(ref) instanceof ObjectType superType) {
+            if (isTopLevel(superType)) {
+                return true;
+            }
+
+            supertype = superType.supertype();
+        }
+
+        return false;
     }
 
     private BoundClass bindHook(ADENamespace namespace, HookType hookType, ClassName className) {

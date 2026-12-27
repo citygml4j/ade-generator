@@ -360,6 +360,7 @@ The key is `<prefix>:<TypeName>`.
 | Setting | Description |
 |---|---|
 | `boundaries` | The boundary surfaces that a space type accepts, as names of XML Schema types. |
+| `topLevel` | `true` if a feature type is a top-level feature, otherwise `false`. Default: the [tagged value](#tagged-values) of the schema, otherwise `false`. |
 
 In CityGML 3.0, a space only accepts certain types of boundaries. citygml4j calls the method `isValidBoundary` to check
 them, and **drops boundaries that are not accepted when it reads a file**. The generator does not know which types a new
@@ -377,8 +378,8 @@ elements. Their key is `<prefix>:<element>`.
 | Setting | Description |
 |---|---|
 | `name` | Name of the Java field. The names of the getter and setter follow from it. |
-| `lod` | Level of detail of a geometry property. Default: taken from the element name, such as `lod2Geometry`. |
-| `maxOccurs` | Upper bound of an additional property in CityGML 2.0, see [below](#additional-properties-of-citygml-types). |
+| `lod` | Level of detail of a geometry property. Default: the [tagged value](#tagged-values) of the schema, otherwise taken from the element name, such as `lod2Geometry`. |
+| `maxOccurs` | Upper bound of an additional property in CityGML 2.0. With 1, the property becomes a single value, with a higher number a list. Default: the [tagged value](#tagged-values) of the schema, otherwise a list. |
 | `group` | Name of a choice, set on any of its elements, see [below](#choices). |
 
 `name` is needed if a property clashes with a method that the class inherits. For example, every feature already has a
@@ -406,6 +407,9 @@ This only changes the Java code. The XML element keeps its name.
   with a preposition, such as `equippedWith`, stay as they are.
 - `class` becomes `classifier`, as in citygml4j. A type that has the code properties `class`, `function`, and `usage`
   implements the interface `StandardObjectClassifier`.
+- A top-level feature implements the interface `TopLevelFeature`, as `Building` and `Road` do in citygml4j. The generator
+  only knows this from the [tagged value](#tagged-values) or the configuration file setting `topLevel`. Subclasses of a
+  top-level feature are top-level features, too.
 - Enumeration values become constants: `isOnlyHeated` becomes `IS_ONLY_HEATED`.
 
 ### Additional properties of CityGML types
@@ -417,13 +421,29 @@ Such a type can have subtypes, and the Java classes then have the same hierarchy
 the same CityGML type in one class. For example, the elements for `_AbstractBuilding` become the fields of the class
 `BuildingProperties`.
 
-An XML Schema cannot express how often such a CityGML 2.0 property may occur. The generator uses the tagged values
-`minOccurs` and `maxOccurs` that ShapeChange can write to the schema. Without them, the property becomes a list. If it
-can occur only once, set `maxOccurs` in the configuration file:
+XML Schema does not allow the attribute `maxOccurs` on such a global element, so it cannot express how often the
+property may occur. The schema can have a [tagged value](#tagged-values) `maxOccurs` instead:
+
+```xml
+<element name="constructionWeight" type="gml:CodeType"
+         substitutionGroup="bldg:_GenericApplicationPropertyOfAbstractBuilding">
+  <annotation>
+    <appinfo>
+      <taggedValue xmlns="http://www.interactive-instruments.de/ShapeChange/AppInfo" tag="maxOccurs">1</taggedValue>
+    </appinfo>
+  </annotation>
+</element>
+```
+
+Without the tagged value, the property becomes a list. If it can occur only once, set `maxOccurs` in the configuration
+file:
 
 ```json
 "energy:constructionWeight": { "maxOccurs": 1 }
 ```
+
+The tagged value and the setting are only needed for these properties. Everywhere else, the generator uses the attribute
+`maxOccurs` of the schema.
 
 ### Property values
 
@@ -441,8 +461,8 @@ can occur only once, set `maxOccurs` in the configuration file:
 - Simple types are mapped like the built-in type they are derived from. Restrictions such as patterns are not checked by
   the Java code. A union of simple types becomes a `String`.
 - If there is no property class for an object, the generator writes one into the `model` package.
-- For a `gml:ReferenceType`, the generator writes a typed reference class if the schema names the target type in a
-  `gml:targetElement` annotation.
+- For a `gml:ReferenceType`, the generator writes a typed reference class if the schema names the target in the
+  annotation [`gml:targetElement`](#target-of-a-reference).
 
 ### Choices
 
@@ -457,6 +477,98 @@ type are numbered, as in `isSetChoice1()`. You can set a better name with `group
 - Geometry properties with a known level of detail are annotated with `@LevelOfDetail`.
 - Envelopes and geometry information need no generated code: citygml4j computes both from the fields of the classes.
 - The generated classes set themselves as the parent of their child objects, as the classes of citygml4j do.
+
+### Annotations in the schema
+
+Some information cannot be expressed with the XML Schema types alone. ADE schemas can have it in the annotation of an
+element. The generator uses these annotations:
+
+| Annotation | Element | Meaning | Configuration file |
+|---|---|---|---|
+| Tagged value `topLevel` | Feature type | `true` if the feature type is a top-level feature | `topLevel` in [`mapping.types`](#mappingtypes) |
+| Tagged value `maxOccurs` | Additional property in CityGML 2.0 | How often the property may occur: a number, or `unbounded` | `maxOccurs` in [`mapping.properties`](#mappingproperties) |
+| Tagged value `lod` | Geometry property | Level of detail of the geometry | `lod` in [`mapping.properties`](#mappingproperties) |
+| `gml:targetElement` | Property of the type `gml:ReferenceType` | The element that the reference points to | – |
+
+#### Tagged values
+
+Schemas have tagged values, for example, if they were created with ShapeChange or for the 3D City Database. This is how
+the feature type `WindTurbine` from [Section 2](#2-a-first-example) is marked as a top-level feature:
+
+```xml
+<element name="WindTurbine" type="energy:WindTurbineType" substitutionGroup="core:AbstractOccupiedSpace">
+  <annotation>
+    <appinfo>
+      <taggedValue xmlns="http://www.interactive-instruments.de/ShapeChange/AppInfo" tag="topLevel">true</taggedValue>
+    </appinfo>
+  </annotation>
+</element>
+```
+
+And this is a geometry property of `WindTurbineType` with a level of detail:
+
+```xml
+<element name="rotorGeometry" type="gml:GeometryPropertyType" minOccurs="0">
+  <annotation>
+    <appinfo>
+      <taggedValue xmlns="http://www.interactive-instruments.de/ShapeChange/AppInfo" tag="lod">2</taggedValue>
+    </appinfo>
+  </annotation>
+</element>
+```
+
+The tagged value `maxOccurs` is only used for the
+[additional properties of CityGML 2.0 types](#additional-properties-of-citygml-types).
+
+The namespace of `taggedValue` does not matter. Other tagged values, such as `relationType`, are ignored.
+
+If the schema has no tagged values, or if they are wrong, use the configuration file. You do not have to change the
+schema:
+
+```json
+"mapping": {
+  "types": {
+    "energy:WindTurbineType": { "topLevel": true }
+  },
+  "properties": {
+    "energy:WindTurbineType/rotorGeometry": { "lod": 2 }
+  }
+}
+```
+
+For each of these values, the generator uses the first one that is available:
+
+1. the setting in the configuration file
+2. the tagged value in the schema
+3. the default: for `lod`, the level of detail in the element name, such as `lod2Geometry`; for `maxOccurs`, a list; for
+   `topLevel`, `false`
+
+There is one exception: `topLevel` cannot be set to `false` if the superclass is a top-level feature. The generator
+reports this as an error.
+
+#### Target of a reference
+
+A property of the type `gml:ReferenceType` only holds a link to another object. The annotation `gml:targetElement` is
+part of the GML standard and names the element of this object. For example, `WindTurbineType` can have a property that
+points to another wind turbine:
+
+```xml
+<element name="connectedTo" type="gml:ReferenceType" minOccurs="0">
+  <annotation>
+    <appinfo>
+      <gml:targetElement>energy:WindTurbine</gml:targetElement>
+    </appinfo>
+  </annotation>
+</element>
+```
+
+The property then gets a typed reference class, here `WindTurbineReference`. Without the annotation, it is an untyped
+`Reference`. This cannot be set in the configuration file.
+
+- `targetElement` must be in the GML namespace. The prefix does not matter.
+- The name of the target needs the prefix of its namespace, as declared in the schema. It can only be left out if the
+  target is in the default namespace. If the target is not found, the generator reports a warning, and the reference is
+  untyped.
 
 ## 8. ADEs with Several Namespaces
 

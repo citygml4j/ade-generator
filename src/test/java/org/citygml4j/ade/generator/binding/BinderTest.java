@@ -13,6 +13,7 @@ import org.citygml4j.ade.generator.model.*;
 import org.citygml4j.ade.generator.report.Report;
 import org.citygml4j.ade.generator.resolve.XMLObjectsSupertypeResolver;
 import org.citygml4j.ade.generator.xsd.XSDFrontEnd;
+import org.citygml4j.core.model.common.TopLevelFeature;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.xmlobjects.gml.model.geometry.primitives.PolygonPatch;
@@ -459,6 +460,109 @@ class BinderTest {
                         "of the schema.")), new HashSet<>(report.getEntries()));
         assertEquals(10, report.getEntries().size(), () -> report.getEntries().toString());
         assertEquals(List.of(), boundClass(binding, "AbstractBuildingUnderground").boundaries());
+    }
+
+    @Test
+    void schemaMarksTopLevelFeatures() throws Exception {
+        ADEModel testADE2 = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), new Report())
+                .read(TestResources.sample("testade/schema/CityGML-TestADE.xsd"), "TestADE");
+        Report report = new Report();
+        Binding binding = new Binder("org.example", new Mapping(Map.of(), Map.of(
+                "TestADE:OtherConstructionType", new Mapping.TypeMapping(null, false),
+                "TestADE:FacilitiesType", new Mapping.TypeMapping(null, true)), Map.of(
+                "TestADE:OtherConstructionType/boundedBy",
+                new Mapping.PropertyMapping(null, "boundedBySurface", null))),
+                getClass().getClassLoader(), report).bind(testADE2);
+
+        assertEquals(List.of(), errors(report));
+        assertTrue(isTopLevel(binding, "IndustrialBuilding"));
+        assertFalse(isTopLevel(binding, "IndustrialBuildingPart"));
+        assertFalse(isTopLevel(binding, "OtherConstruction"));
+        assertTrue(isTopLevel(binding, "Facilities"));
+    }
+
+    @Test
+    void topLevelIsOnlySetOnceAndForFeatures() {
+        Report report = new Report();
+        Binding binding = bind(new Mapping(Map.of(), Map.of(
+                "test:AbstractBuildingUndergroundType", new Mapping.TypeMapping(null, true),
+                "test:BuildingUndergroundType", new Mapping.TypeMapping(null, false),
+                "test:EnergyPerformanceCertificationType", new Mapping.TypeMapping(null, true),
+                "test:BuildingPropertiesType", new Mapping.TypeMapping(null, true)), Map.of()), report);
+
+        String onlyFeatures = "topLevel in the configuration file is only allowed for feature types.";
+        assertEquals(Set.of(
+                new Report.Entry(Report.Level.ERROR, "test:BuildingUndergroundType", "topLevel in the configuration " +
+                        "file cannot be false because the superclass is a top-level feature."),
+                new Report.Entry(Report.Level.ERROR, "test:EnergyPerformanceCertificationType", onlyFeatures),
+                new Report.Entry(Report.Level.ERROR, "test:BuildingPropertiesType", onlyFeatures)),
+                new HashSet<>(errors(report)));
+        assertTrue(isTopLevel(binding, "AbstractBuildingUnderground"));
+        assertFalse(isTopLevel(binding, "BuildingUnderground"));
+    }
+
+    @Test
+    void configurationOverridesTaggedValues(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        String element = """
+                <element name="%s" type="gml:GeometryPropertyType">
+                  <annotation><appinfo><taggedValue tag="lod">%s</taggedValue></appinfo></annotation>
+                </element>
+                """;
+        Path schema = Files.writeString(dir.resolve("lods.xsd"), """
+                <schema xmlns="http://www.w3.org/2001/XMLSchema" xmlns:l="http://example.org/lods"
+                        xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:core="http://www.opengis.net/citygml/3.0"
+                        targetNamespace="http://example.org/lods" elementFormDefault="qualified">
+                  <import namespace="http://www.opengis.net/gml/3.2"
+                          schemaLocation="http://schemas.opengis.net/gml/3.2.1/gml.xsd"/>
+                  <import namespace="http://www.opengis.net/citygml/3.0"
+                          schemaLocation="http://schemas.opengis.net/citygml/3.0/core.xsd"/>
+                  <element name="Shapes" type="l:ShapesType" substitutionGroup="gml:AbstractObject"/>
+                  <complexType name="ShapesType">
+                    <sequence>
+                      <element name="lod1Name" type="gml:GeometryPropertyType"/>
+                      %s
+                    </sequence>
+                  </complexType>
+                </schema>
+                """.formatted(element.formatted("lod1Tag", "2") + element.formatted("lod1Config", "2") +
+                element.formatted("lod1Invalid", "high") + element.formatted("tagOnly", "3")));
+
+        Report report = new Report();
+        ADEModel lods = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), report).read(schema, "LoDs");
+        Binding binding = new Binder("org.example", new Mapping(Map.of(), Map.of(
+                "l:ShapesType/lod1Config", new Mapping.PropertyMapping(0, null, null))),
+                getClass().getClassLoader(), report).bind(lods);
+
+        assertEquals(List.of(1, 2, 0, 1, 3), boundClass(binding, "Shapes").fields().stream()
+                .map(BoundField::lod)
+                .toList());
+        assertEquals(List.of("The tagged value lod is not valid and is ignored: high."), report.getEntries().stream()
+                .map(Report.Entry::message)
+                .toList());
+    }
+
+    @Test
+    void configurationOverridesTheTaggedMaxOccurs() throws Exception {
+        ADEModel energy = new XSDFrontEnd(XMLObjectsSupertypeResolver.newInstance(), new Report())
+                .read(TestResources.sample("energy/schema/Energy_ADE_3.0_beta7.xsd"), "Energy");
+        Report report = new Report();
+        Binding binding = new Binder("org.example", new Mapping(Map.of(), Map.of(
+                "nrg3:bdgType", new Mapping.PropertyMapping(null, null, 2),
+                "nrg3:thermalZone", new Mapping.PropertyMapping(null, null, 1))),
+                getClass().getClassLoader(), report).bind(energy);
+
+        assertEquals(List.of(), errors(report));
+        Map<String, Boolean> lists = new HashMap<>();
+        boundClass(binding, "BuildingProperties").fields().forEach(field ->
+                lists.put(field.def().name(), field.list()));
+        assertFalse(lists.get("bdgIsProtected"));
+        assertTrue(lists.get("bdgType"));
+        assertFalse(lists.get("thermalZone"));
+        assertTrue(lists.get("usageZone"));
+    }
+
+    private static boolean isTopLevel(Binding binding, String simpleName) {
+        return boundClass(binding, simpleName).interfaces().contains(ClassName.get(TopLevelFeature.class));
     }
 
     private static Binding bindValues(Map<String, Mapping.PropertyMapping> properties, Report report)

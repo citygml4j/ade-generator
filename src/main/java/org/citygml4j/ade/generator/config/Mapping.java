@@ -28,13 +28,18 @@ public record Mapping(Map<String, NamespaceMapping> namespaces, Map<String, Type
     public record NamespaceMapping(String prefix, @JsonProperty("package") String packageName) {
     }
 
-    public record TypeMapping(List<String> boundaries) {
+    public record TypeMapping(List<String> boundaries, Boolean topLevel) {
 
         public TypeMapping {
             boundaries = boundaries != null ? List.copyOf(boundaries) : null;
         }
+
+        public TypeMapping(List<String> boundaries) {
+            this(boundaries, null);
+        }
     }
 
+    // lod and maxOccurs: override the tagged values of the schema
     // maxOccurs: only for hook properties, whose multiplicity the schema cannot declare
     // group: the name of the choice the property belongs to, used in isSet<group> and unset<group>
     public record PropertyMapping(Integer lod, String name, Integer maxOccurs, String group) {
