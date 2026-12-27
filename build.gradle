@@ -48,7 +48,7 @@ dependencies {
     implementation "org.citygml4j:citygml4j-xml:$citygml4jVersion"
     implementation 'com.palantir.javapoet:javapoet:0.24.0'
     implementation 'org.slf4j:slf4j-api:2.0.20'
-    implementation 'tools.jackson.core:jackson-databind:3.3.0'
+    implementation 'tools.jackson.core:jackson-databind:3.3.1'
     cli 'info.picocli:picocli:4.7.7'
     cli 'org.apache.logging.log4j:log4j-core:2.26.1'
     cli 'org.apache.logging.log4j:log4j-slf4j2-impl:2.26.1'
@@ -107,9 +107,7 @@ tasks.named('test') {
     inputs.dir('resources/samples')
             .withPropertyName('samples')
             .withPathSensitivity(PathSensitivity.RELATIVE)
-    // registers NetworkGuard for all tests
     systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
-    // only tests marked with @Execution(CONCURRENT) run in parallel threads
     systemProperty 'junit.jupiter.execution.parallel.enabled', 'true'
     systemProperty 'junit.jupiter.execution.parallel.config.strategy', 'fixed'
     systemProperty 'junit.jupiter.execution.parallel.config.fixed.parallelism',
