@@ -196,7 +196,8 @@ With Maven, in addition to the dependency on `citygml4j-xml`:
 ```
 
 The code is generated for the citygml4j version that the generator itself uses. The version is logged at the start, and
-the manifest of the JAR file has it as `Citygml4j-Version`. With another citygml4j version, the code may need changes,
+the manifest of the JAR file has it as `Citygml4j-Version`. A comment at the top of the ADE class names the versions of
+ade-generator and citygml4j that the code was generated with. With another citygml4j version, the code may need changes,
 as any ADE module does.
 
 ### Reading
