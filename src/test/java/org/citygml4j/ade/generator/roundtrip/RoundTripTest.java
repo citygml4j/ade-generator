@@ -52,10 +52,6 @@ class RoundTripTest {
         return TestResources.path("schemas/testADE.xsd");
     }
 
-    private static Path testADEDataset() throws Exception {
-        return resource("schemas/test_ade_objects_v3.gml");
-    }
-
     private static Path allElementsDataset() throws Exception {
         return resource("schemas/test_ade_all_v3.gml");
     }
@@ -86,17 +82,6 @@ class RoundTripTest {
 
     private static Path resource(String name) throws Exception {
         return Path.of(RoundTripTest.class.getResource("/org/citygml4j/ade/generator/" + name).toURI());
-    }
-
-    @Test
-    void generatedTestADEReadsAndWritesTheDataset() throws Exception {
-        Path module = testADE();
-        Path input = testADEDataset();
-        String actual = roundTrip(module, BASE_PACKAGE + ".TestADE", input);
-        assertTrue(actual.contains("<test:BuildingUnderground"), actual);
-        assertEquals(adeContent(Files.readString(input), TEST_ADE_NAMESPACE),
-                adeContent(actual, TEST_ADE_NAMESPACE), actual);
-        assertEquals(List.of(), validate(module, BASE_PACKAGE + ".TestADE", actual));
     }
 
     @Test
@@ -170,7 +155,7 @@ class RoundTripTest {
     @Test
     void childrenReadByTheGeneratedTestADEHaveTheirParents() throws Exception {
         Path module = testADE();
-        Map<String, Object> generated = checkParents(module, BASE_PACKAGE + ".TestADE", testADEDataset(),
+        Map<String, Object> generated = checkParents(module, BASE_PACKAGE + ".TestADE", allElementsDataset(),
                 BASE_PACKAGE);
 
         assertEquals(List.of(), generated.get("violations"));
@@ -204,7 +189,7 @@ class RoundTripTest {
                 (name, source) -> name.equals("BuildingProperties") ?
                         source.replace("this.floorArea = asChild(floorArea);", "this.floorArea = floorArea;") :
                         source).jar();
-        Map<String, Object> result = checkParents(module, BASE_PACKAGE + ".TestADE", testADEDataset(),
+        Map<String, Object> result = checkParents(module, BASE_PACKAGE + ".TestADE", allElementsDataset(),
                 BASE_PACKAGE);
 
         assertEquals(List.of("BuildingProperties.floorArea: the parent is not the object holding it"),
