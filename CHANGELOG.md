@@ -11,7 +11,7 @@
 
 ### Fixed
 - Fixed the tagged values `minOccurs` and `maxOccurs` being ignored if the schema does not use the ShapeChange namespace
-  for them, as in the Energy ADE. Additional properties that can occur only once became lists.
+  for them. Additional properties that can occur only once became lists.
   If you generate such an ADE again, these properties get other getters and setters, and code that uses them must be
   adapted.
 
