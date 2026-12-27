@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+- The classes of top-level features implement the `TopLevelFeature` interface of citygml4j. They are taken from the
+  tagged value `topLevel` of the schema, or from the new setting `topLevel` in the configuration file.
+- The level of detail of a geometry property is taken from the tagged value `lod` of the schema, if there is one.
+
+### Fixed
+- Fixed the tagged values `minOccurs` and `maxOccurs` being ignored if the schema does not use the ShapeChange namespace
+  for them, as in the Energy ADE. Additional properties that can occur only once became lists.
+
 ## [1.0.0] - 2026-12-27
 
 This is the initial release of ade-generator.
