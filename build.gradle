@@ -61,6 +61,15 @@ application {
     executableDir = ''
 }
 
+tasks.named('startScripts') {
+    doLast {
+        windowsScript.text = replaceOrFail(windowsScript.text, '(?m)^set CLASSPATH=.*',
+                'set CLASSPATH=%APP_HOME%\\\\lib\\\\*', windowsScript.name)
+        unixScript.text = replaceOrFail(unixScript.text, '(?m)^CLASSPATH=.*',
+                'CLASSPATH=\\$APP_HOME/lib/*', unixScript.name)
+    }
+}
+
 tasks.named('compileJava') {
     options.javaModuleVersion = provider { project.version }
 }
@@ -160,4 +169,12 @@ nexusPublishing {
             snapshotRepositoryUrl.set(uri('https://central.sonatype.com/repository/maven-snapshots/'))
         }
     }
+}
+
+static String replaceOrFail(String text, String regex, String replacement, String file) {
+    def matcher = text =~ regex
+    if (!matcher.find()) {
+        throw new GradleException("Pattern '$regex' not found in start script $file.")
+    }
+    matcher.replaceFirst(replacement)
 }
