@@ -52,10 +52,6 @@ public class Launcher implements Callable<Integer>, CommandLine.IVersionProvider
             description = "Write log messages to this file.")
     private Path logFile;
 
-    @Option(names = "--quiet", scope = ScopeType.INHERIT,
-            description = "Disable console log messages.")
-    private boolean quiet;
-
     private final Logger logger = LoggerFactory.getLogger(Launcher.class);
     private String subCommandName;
 
@@ -161,7 +157,7 @@ public class Launcher implements Callable<Integer>, CommandLine.IVersionProvider
             }
         }
 
-        LoggerManager.configure(logLevel.level, !quiet, logFile);
+        LoggerManager.configure(logLevel.level, logFile);
         if (logFile != null) {
             logger.debug("Writing log messages to {}.", logFile);
         }

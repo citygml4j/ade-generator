@@ -29,7 +29,7 @@ class LauncherTest {
     // closes the log file, which could not be deleted otherwise
     @AfterEach
     void resetLogging() {
-        LoggerManager.configure(Level.INFO, true, null);
+        LoggerManager.configure(Level.INFO, null);
     }
 
     private static int run(String... args) {
@@ -38,8 +38,8 @@ class LauncherTest {
 
     private int generate(Path schema, String... options) {
         List<String> args = new ArrayList<>(List.of("generate", "--schema", schema.toString(), "--output",
-                dir.resolve("out").toString(), "--package", "org.example.testade", "--name", "TestADE", "--quiet",
-                "--log-file", dir.resolve("run.log").toString()));
+                dir.resolve("out").toString(), "--package", "org.example.testade", "--name", "TestADE", "--log-file",
+                dir.resolve("run.log").toString()));
         args.addAll(List.of(options));
         return run(args.toArray(String[]::new));
     }

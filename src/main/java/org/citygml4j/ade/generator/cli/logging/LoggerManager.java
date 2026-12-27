@@ -25,18 +25,16 @@ public class LoggerManager {
     private LoggerManager() {
     }
 
-    public static void configure(org.slf4j.event.Level level, boolean console, Path logFile) {
+    public static void configure(org.slf4j.event.Level level, Path logFile) {
         Level logLevel = Level.valueOf(level.name());
         ConfigurationBuilder<BuiltConfiguration> builder = ConfigurationBuilderFactory.newConfigurationBuilder();
         RootLoggerComponentBuilder rootLogger = builder.newRootLogger(logLevel);
 
-        if (console) {
-            String pattern = logLevel.isMoreSpecificThan(Level.INFO) ? LOG_PATTERN + "%ex{0}" : LOG_PATTERN;
-            rootLogger.add(builder.newAppenderRef(CONSOLE_APPENDER_NAME));
-            builder.add(builder.newAppender(CONSOLE_APPENDER_NAME, "CONSOLE")
-                    .addAttribute("target", ConsoleAppender.Target.SYSTEM_ERR)
-                    .add(builder.newLayout("PatternLayout").addAttribute("pattern", pattern)));
-        }
+        String pattern = logLevel.isMoreSpecificThan(Level.INFO) ? LOG_PATTERN + "%ex{0}" : LOG_PATTERN;
+        rootLogger.add(builder.newAppenderRef(CONSOLE_APPENDER_NAME));
+        builder.add(builder.newAppender(CONSOLE_APPENDER_NAME, "CONSOLE")
+                .addAttribute("target", ConsoleAppender.Target.SYSTEM_ERR)
+                .add(builder.newLayout("PatternLayout").addAttribute("pattern", pattern)));
 
         if (logFile != null) {
             rootLogger.add(builder.newAppenderRef(FILE_APPENDER_NAME));

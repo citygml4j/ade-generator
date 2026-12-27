@@ -269,7 +269,6 @@ ade-generator generate --schema=<xsd> --output=<dir> [OPTIONS]
 | `--preview` | Generate the module without compiling it or writing any files. |
 | `-L`, `--log-level=<level>` | `error`, `warn`, `info` (default), `debug`, or `trace`. |
 | `--log-file=<file>` | Also write the log messages to this file. |
-| `--quiet` | Do not log to the console. |
 | `-h`, `--help` | Show the help. |
 | `-V`, `--version` | Show the version of ade-generator. |
 
