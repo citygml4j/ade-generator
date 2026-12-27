@@ -33,7 +33,6 @@ repositories {
     mavenCentral()
 }
 
-// needed to run the command line tool, but not published as dependencies of the library
 configurations {
     cli {
         canBeConsumed = false
@@ -62,7 +61,6 @@ application {
     executableDir = ''
 }
 
-// only the public API, everything else is internal
 tasks.named('javadoc') {
     include 'org/citygml4j/ade/generator/ADEGenerator.java'
     include 'org/citygml4j/ade/generator/config/GeneratorConfig.java'
@@ -109,11 +107,9 @@ tasks.named('test') {
             .withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
     systemProperty 'junit.jupiter.execution.parallel.enabled', 'true'
-    systemProperty 'junit.jupiter.execution.parallel.config.strategy', 'fixed'
-    systemProperty 'junit.jupiter.execution.parallel.config.fixed.parallelism',
-            Math.max(1, Math.min(4, Runtime.runtime.availableProcessors().intdiv(4)))
-    maxHeapSize = '1g'
-    maxParallelForks = Math.max(1, Math.min(3, Runtime.runtime.availableProcessors().intdiv(2)))
+    systemProperty 'junit.jupiter.execution.parallel.mode.classes.default', 'concurrent'
+    // the tests are too short for the optimizing JIT compiler to pay off
+    jvmArgs '-XX:TieredStopAtLevel=1'
 }
 
 publishing {
