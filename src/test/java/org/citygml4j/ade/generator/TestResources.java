@@ -19,9 +19,9 @@ public class TestResources {
         }
     }
 
-    // relative to resources/samples, the tests run in the project directory
+    // relative to samples, the tests run in the project directory
     public static Path sample(String name) {
-        Path path = Path.of("resources", "samples").resolve(name).toAbsolutePath();
+        Path path = Path.of("samples").resolve(name).toAbsolutePath();
         if (!Files.exists(path)) {
             throw new IllegalStateException("Missing sample " + path);
         }

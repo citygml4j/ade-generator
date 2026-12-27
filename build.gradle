@@ -98,15 +98,15 @@ tasks.named('jar') {
 }
 
 distributions.main.contents {
-    from 'LICENSE'
+    from 'LICENSE', 'README.md', 'USER-GUIDE.md', 'CHANGELOG.md'
     into('samples') {
-        from 'resources/samples'
+        from 'samples'
     }
 }
 
 tasks.named('test') {
     useJUnitPlatform()
-    inputs.dir('resources/samples')
+    inputs.dir('samples')
             .withPropertyName('samples')
             .withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'

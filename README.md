@@ -23,7 +23,7 @@ CityGML 2.0 with data for energy simulations. It creates the Java sources in the
 
     > ade-generator generate --schema samples/energy/schema/Energy_ADE_3.0_beta7.xsd --name "Energy ADE" --package org.example.energy --output out --jar energy-ade.jar
 
-The schema is part of the [samples](resources/samples), which contain the schemas of several ADEs and datasets for most
+The schema is part of the [samples](samples), which contain the schemas of several ADEs and datasets for most
 of them. The Energy ADE needs no further configuration. The generated module has 109 model classes and 103 XML adapters.
 
 Put the JAR file on the classpath of your citygml4j application and load the ADE before creating the CityGML context:
@@ -43,7 +43,7 @@ ade-generator is licensed under the [Apache License, Version 2.0](http://www.apa
 See the `LICENSE` file for more details.
 
 The ADE schemas and datasets in the samples come from other projects, see the
-[README of the samples](resources/samples/README.md) for their origins and licenses.
+[README of the samples](samples/README.md) for their origins and licenses.
 
 ## Latest release
 The latest release of ade-generator is 1.1.0.
