@@ -1,4 +1,6 @@
 ![build](https://img.shields.io/github/actions/workflow/status/citygml4j/ade-generator/ade-generator-build.yml?logo=Gradle)
+![release](https://img.shields.io/github/v/release/citygml4j/ade-generator?display_name=tag)
+![maven](https://img.shields.io/maven-central/v/org.citygml4j/ade-generator)
 [![license](https://img.shields.io/badge/license-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
 # ade-generator
@@ -44,7 +46,10 @@ The ADE schemas and datasets in the samples come from other projects, see the
 [README of the samples](resources/samples/README.md) for their origins and licenses.
 
 ## Latest release
-There is no release yet. Please build ade-generator from source.
+The latest release of ade-generator is 1.0.0.
+
+Download the latest ade-generator release binaries [here](https://github.com/citygml4j/ade-generator/releases/latest).
+Previous releases are available from the [releases section](https://github.com/citygml4j/ade-generator/releases).
 
 ## Contributing
 * To file bugs found in the software create a GitHub issue.
@@ -64,3 +69,25 @@ to the internet.
 The build process creates the output files in the folder `build/install/ade-generator`. It contains the start
 scripts `ade-generator.bat` for Windows and `ade-generator` for Linux and macOS, and the `samples` folder with ADE
 schemas and datasets for trying out the tool.
+
+## Maven artifact
+ade-generator is also available as Maven artifact from the
+[Maven Central Repository](https://search.maven.org/search?q=g:org.citygml4j), for example to run the generator from
+your own Java code. See the [user guide](USER-GUIDE.md#11-java-api) for how to use the Java API.
+
+To add ade-generator to your project with Maven, add the following code to your `pom.xml`. You may have to adapt the
+ade-generator version number.
+
+```xml
+<dependency>
+  <groupId>org.citygml4j</groupId>
+  <artifactId>ade-generator</artifactId>
+  <version>1.0.0</version>
+</dependency>
+```
+
+Here is how you use ade-generator with your Gradle project.
+
+```groovy
+implementation 'org.citygml4j:ade-generator:1.0.0'
+```

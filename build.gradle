@@ -11,7 +11,7 @@ plugins {
 }
 
 group = 'org.citygml4j'
-version = '1.0.0-SNAPSHOT'
+version = '1.0.0'
 description = 'Generates citygml4j ADE modules from CityGML ADE XML Schemas'
 
 ext {

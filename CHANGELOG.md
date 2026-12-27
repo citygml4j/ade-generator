@@ -2,7 +2,9 @@
 
 ## [Unreleased]
 
-This will be the initial release of ade-generator.
+## [1.0.0] - 2026-12-27
+
+This is the initial release of ade-generator.
 
 ### Added
 - Generate citygml4j modules from the XML Schemas of CityGML 3.0 and 2.0 ADEs, with model classes, XML adapters, the ADE
@@ -14,4 +16,5 @@ This will be the initial release of ade-generator.
 - Samples for trying out and testing the tool, with the schemas of publicly available ADEs and datasets for most of them:
   Energy ADE, Noise ADE, i-UR, Utility Network ADE, 3CIM, and TestADE.
 
-[Unreleased]: https://github.com/citygml4j/ade-generator/commits/main
+[Unreleased]: https://github.com/citygml4j/ade-generator/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/citygml4j/ade-generator/releases/tag/v1.0.0
