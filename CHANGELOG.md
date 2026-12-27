@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-27
+
 ### Added
 - The classes of top-level features implement the `TopLevelFeature` interface of citygml4j. They are taken from the
   tagged value `topLevel` of the schema, or from the new setting `topLevel` in the configuration file.
@@ -10,6 +12,8 @@
 ### Fixed
 - Fixed the tagged values `minOccurs` and `maxOccurs` being ignored if the schema does not use the ShapeChange namespace
   for them, as in the Energy ADE. Additional properties that can occur only once became lists.
+  If you generate such an ADE again, these properties get other getters and setters, and code that uses them must be
+  adapted.
 
 ## [1.0.0] - 2026-12-27
 
@@ -25,5 +29,6 @@ This is the initial release of ade-generator.
 - Samples for trying out and testing the tool, with the schemas of publicly available ADEs and datasets for most of them:
   Energy ADE, Noise ADE, i-UR, Utility Network ADE, 3CIM, and TestADE.
 
-[Unreleased]: https://github.com/citygml4j/ade-generator/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/citygml4j/ade-generator/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/citygml4j/ade-generator/releases/tag/v1.1.0
 [1.0.0]: https://github.com/citygml4j/ade-generator/releases/tag/v1.0.0

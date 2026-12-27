@@ -46,7 +46,7 @@ The ADE schemas and datasets in the samples come from other projects, see the
 [README of the samples](resources/samples/README.md) for their origins and licenses.
 
 ## Latest release
-The latest release of ade-generator is 1.0.0.
+The latest release of ade-generator is 1.1.0.
 
 Download the latest ade-generator release binaries [here](https://github.com/citygml4j/ade-generator/releases/latest).
 Previous releases are available from the [releases section](https://github.com/citygml4j/ade-generator/releases).
@@ -82,12 +82,12 @@ ade-generator version number.
 <dependency>
   <groupId>org.citygml4j</groupId>
   <artifactId>ade-generator</artifactId>
-  <version>1.0.0</version>
+  <version>1.1.0</version>
 </dependency>
 ```
 
 Here is how you use ade-generator with your Gradle project.
 
 ```groovy
-implementation 'org.citygml4j:ade-generator:1.0.0'
+implementation 'org.citygml4j:ade-generator:1.1.0'
 ```
