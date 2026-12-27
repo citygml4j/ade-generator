@@ -70,7 +70,6 @@ public class XMLGenerator {
         return files;
     }
 
-    // schema resource path of each namespace
     public Map<String, String> schemaResources(Binding binding) {
         Map<Path, String> paths = resourcePaths(binding.model());
         Map<String, String> resources = new LinkedHashMap<>();
@@ -83,14 +82,13 @@ public class XMLGenerator {
         return resources;
     }
 
-    // schema files to copy, keyed by resource path
     public Map<String, Path> schemaFiles(Binding binding) {
         Map<String, Path> files = new LinkedHashMap<>();
         resourcePaths(binding.model()).forEach((file, resource) -> files.put(resource, file));
         return files;
     }
 
-    // the schema files keep their relative layout, so that the references between them still work
+    // the files keep their relative layout, so that the references between them still work
     private Map<Path, String> resourcePaths(ADEModel model) {
         Set<Path> files = new LinkedHashSet<>();
         model.namespaces().stream().map(ADENamespace::source).filter(this::isFile).map(this::path).forEach(files::add);

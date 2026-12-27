@@ -14,8 +14,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-// calls RoundTripRunner in a class loader of its own, so that the ADE gets its own citygml4j registries; setting up
-// citygml4j takes 1 to 2 seconds, so a runner is meant to be used for all tests of a module
+// a class loader of its own gives the ADE its own citygml4j registries; setting up citygml4j takes 1 to 2 seconds,
+// so a runner is meant to be used for all tests of a module
 class IsolatedRunner implements AutoCloseable {
     private final URLClassLoader loader;
 

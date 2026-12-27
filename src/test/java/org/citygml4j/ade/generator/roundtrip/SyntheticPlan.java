@@ -19,7 +19,6 @@ import tools.jackson.databind.json.JsonMapper;
 import java.util.ArrayList;
 import java.util.List;
 
-// the plan of SyntheticData, written from the binding: every generated class with its fields
 final class SyntheticPlan {
 
     private SyntheticPlan() {
@@ -39,7 +38,6 @@ final class SyntheticPlan {
         return JsonMapper.builder().build().writeValueAsString(new SyntheticData.Plan(classes));
     }
 
-    // the head of a CityGML 2.0 hook, as {namespace}localName
     private static String hookHead(BoundClass boundClass) {
         if (boundClass.def() instanceof HookType hookType) {
             for (TypeEncoding encoding : hookType.encodings()) {

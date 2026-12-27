@@ -34,9 +34,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import static org.citygml4j.ade.generator.TestResources.sample;
 import static org.junit.jupiter.api.Assertions.*;
 
-// the CityGML 2.0 ADEs of milestone 3, generated from their schemas, and a schema with their constructs
 @Execution(ExecutionMode.CONCURRENT)
 class CorpusRoundTripTest {
     private static final Pattern NUMBER = Pattern.compile("[-+]?\\d+(\\.\\d+)?([eE][-+]?\\d+)?");
@@ -50,9 +50,9 @@ class CorpusRoundTripTest {
     static Path tmp;
 
     // withoutSubclass: abstract classes without a concrete one; unused: elements that no other element can hold
-    record ADE(String name, CityGMLVersion version, Path schema, String mapping, List<Path> datasets,
+    record ADE(String name, CityGMLVersion version, Path schema, Path mapping, List<Path> datasets,
                List<String> withoutSubclass, Set<String> unused) {
-        ADE(String name, Path schema, String mapping, List<Path> datasets) {
+        ADE(String name, Path schema, Path mapping, List<Path> datasets) {
             this(name, CityGMLVersion.v2_0, schema, mapping, datasets, List.of(), Set.of());
         }
 
@@ -70,28 +70,27 @@ class CorpusRoundTripTest {
         }
     }
 
-    private static final ADE NOISE = new ADE("Noise", corpus("noise/schema/CityGML-NoiseADE.xsd"),
-            "corpus/noise/config.json", List.of(corpus("noise/datasets")));
-    private static final ADE ENERGY = new ADE("Energy", corpus("energy/schema/Energy_ADE_3.0_beta7.xsd"), null,
-            List.of(corpus("energy/datasets"), corpus("energy/datasets-fme")));
-    private static final ADE IUR = new ADE("IUR", corpus("iur/schema/UrbanRevitalizationADE.xsd"),
-            "corpus/iur/config.json", List.of());
-    private static final ADE IUR_32 = new ADE("IUR32", CityGMLVersion.v2_0, corpus("iur32/schema/iur-3.2.xsd"),
-            "corpus/iur32/config.json",
-            List.of(corpus("iur32/datasets"), corpus("iur32/datasets-fixture")), List.of("RoomAttribute"),
+    private static final ADE NOISE = new ADE("Noise", sample("noise/schema/CityGML-NoiseADE.xsd"),
+            sample("noise/config.json"), List.of(sample("noise/datasets")));
+    private static final ADE ENERGY = new ADE("Energy", sample("energy/schema/Energy_ADE_3.0_beta7.xsd"), null,
+            List.of(sample("energy/datasets"), sample("energy/datasets-fme")));
+    private static final ADE IUR = new ADE("IUR", sample("iur/1.4/schema/UrbanRevitalizationADE.xsd"),
+            sample("iur/1.4/config.json"), List.of());
+    private static final ADE IUR_32 = new ADE("IUR32", CityGMLVersion.v2_0, sample("iur/3.2/schema/iur-3.2.xsd"),
+            sample("iur/3.2/config.json"),
+            List.of(sample("iur/3.2/datasets"), sample("iur/3.2/datasets-fixture")), List.of("RoomAttribute"),
             Set.of("uro/3.2 IfcCoordinateReferenceSystemSelect", "urf/3.2 ItemRecordType",
                     "urf/3.2 NumberOfHouseholds", "urf/3.2 SummaryRecordType",
                     "urf/3.2 UrbanPlanningBasicSurveyTable", "urf/3.2 classCode", "urf/3.2 classLabel",
                     "urf/3.2 dataItemNumber", "urf/3.2 item", "urf/3.2 record", "urf/3.2 referenceDate",
                     "urf/3.2 tableName", "urf/3.2 unit"));
-    private static final ADE CIM = new ADE("CIM", corpus("3cim/schema/CityGML-3CIM.xsd"), null, List.of());
+    private static final ADE CIM = new ADE("CIM", sample("3cim/schema/CityGML-3CIM.xsd"), null, List.of());
 
-    // the constructs of the corpus in one schema
     private static final ADE CONSTRUCTS = new ADE("Constructs", resource("schemas/constructs_v2.xsd"),
-            "schemas/constructs_v2-config.json", List.of(resource("schemas/constructs_v2.gml")));
+            resource("schemas/constructs_v2-config.json"), List.of(resource("schemas/constructs_v2.gml")));
 
-    private static final ADE IUR_40 = new ADE("IUR40", CityGMLVersion.v3_0, corpus("iur40/schema/iur-4.0.xsd"),
-            "corpus/iur40/config.json", List.of(corpus("iur40/datasets")), List.of("RoomAttribute"),
+    private static final ADE IUR_40 = new ADE("IUR40", CityGMLVersion.v3_0, sample("iur/4.0/schema/iur-4.0.xsd"),
+            sample("iur/4.0/config.json"), List.of(sample("iur/4.0/datasets")), List.of("RoomAttribute"),
             Set.of("urf/4.0 AccessControlledSpace", "urf/4.0 DisasterPreventionBlockImprovementZonePlan",
                     "urf/4.0 DistrictPlan", "urf/4.0 HistoricSceneryMaintenanceAndImprovementDistrictPlan",
                     "urf/4.0 NumberOfHouseholds", "urf/4.0 RoadsideDistrictPlan", "urf/4.0 RuralDistrictPlan",
@@ -105,13 +104,13 @@ class CorpusRoundTripTest {
                     "uro/4.0 minWidth"));
 
     private static final ADE UTILITY = new ADE("Utility", CityGMLVersion.v3_0,
-            corpus("utility/schema/CityGML3.0_UtilityNetworkADE.xsd"), null, List.of(), List.of(), Set.of());
+            sample("utility/citygml-3.0/schema/CityGML3.0_UtilityNetworkADE.xsd"), null, List.of(), List.of(),
+            Set.of());
 
     private static final ADE UTILITY_20 = new ADE("Utility20", CityGMLVersion.v2_0,
-            corpus("utility20/schema/CityGML_UtilityNetworkADE.xsd"), null, List.of(corpus("utility20/datasets")),
-            List.of(), Set.of());
+            sample("utility/citygml-2.0/schema/CityGML_UtilityNetworkADE.xsd"), null,
+            List.of(sample("utility/citygml-2.0/datasets")), List.of(), Set.of());
 
-    // CityGML 3.0 hooks with subtypes, over two namespaces
     private static final ADE HOOKS = new ADE("Hooks", CityGMLVersion.v3_0, resource("schemas/hooks/hooks.xsd"), null,
             List.of(resource("schemas/hooks/hooks.gml")), List.of(), Set.of());
 
@@ -160,8 +159,7 @@ class CorpusRoundTripTest {
         String output = (String) result.get("output");
         String input = Files.readString(dataset);
 
-        // CityGML 2.0 hook elements may come in any order and are written in schema order, so the elements are
-        // compared as multisets
+        // 2.0 hook elements may come in any order but are written in schema order, so they are compared as multisets
         for (BoundNamespace namespace : module.binding().namespaces()) {
             String uri = namespace.namespace().uri();
             assertEquals(sorted(adeContent(input, uri, true)), sorted(adeContent(output, uri, true)),
@@ -211,10 +209,6 @@ class CorpusRoundTripTest {
         assertTrue((int) result.get("checks") > 0);
     }
 
-    private static Path corpus(String name) {
-        return resource("corpus/" + name);
-    }
-
     private static Path resource(String name) {
         try {
             return Path.of(CorpusRoundTripTest.class.getResource("/org/citygml4j/ade/generator/" + name).toURI());
@@ -227,8 +221,7 @@ class CorpusRoundTripTest {
         synchronized (LOCKS.computeIfAbsent(ade.name(), k -> new Object())) {
             GeneratedModule module = MODULES.get(ade.name());
             if (module == null) {
-                Path mapping = ade.mapping() != null ? resource(ade.mapping()) : null;
-                module = GeneratedModule.generate(ade.schema(), mapping, ade.name(), ade.basePackage(),
+                module = GeneratedModule.generate(ade.schema(), ade.mapping(), ade.name(), ade.basePackage(),
                         tmp.resolve(ade.name()));
                 MODULES.put(ade.name(), module);
             }
@@ -237,14 +230,12 @@ class CorpusRoundTripTest {
         }
     }
 
-    // the package covers namespaces with a package of their own outside the base package
     @SuppressWarnings("unchecked")
     private Map<String, Object> check(GeneratedModule module, ADE ade, Path input) throws Exception {
         return (Map<String, Object>) run(module, "check", ade.adeClass(), input.toString(),
                 ade.version().name(), "generated");
     }
 
-    // the global and local elements the schema and its included files declare in the namespace, except abstract ones
     private Set<String> schemaElements(BoundNamespace namespace) throws Exception {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         factory.setNamespaceAware(true);
@@ -275,8 +266,7 @@ class CorpusRoundTripTest {
         return elements;
     }
 
-    // the ADE elements in document order, with their attributes and text; by value: numbers and booleans are
-    // compared as numbers, and a time zone of UTC equals no time zone, since times without one are read as UTC
+    // by value: numbers and booleans are compared as numbers, and no time zone equals UTC
     private List<String> adeContent(String document, String namespace, boolean byValue) throws Exception {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         factory.setNamespaceAware(true);

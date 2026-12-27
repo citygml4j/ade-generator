@@ -33,8 +33,7 @@ public class AdapterResolver {
         this.classLoader = Objects.requireNonNull(classLoader, "The class loader must not be null.");
     }
 
-    // the adapter citygml4j uses for the element, needed for CityGML 2.0, whose adapters do not follow the naming
-    // convention; it must be an adapter for the model class
+    // needed for CityGML 2.0, whose adapters do not follow the naming convention
     public Optional<Adapter> resolve(QName element, Class<?> modelClass) {
         if (element != null && lookup.modelClass(element).filter(modelClass::equals).isPresent()) {
             Optional<Adapter> adapter = lookup.adapter(element).flatMap(this::classify);
@@ -67,8 +66,7 @@ public class AdapterResolver {
         }
     }
 
-    // the adapter citygml4j uses for the property type, if it specializes the one found by convention: CityGML
-    // 2.0 property types may need one that restricts the namespaces written
+    // CityGML 2.0 property types may need a more special adapter that restricts the namespaces written
     public Optional<Class<?>> resolveConcrete(QName propertyType, Class<?> modelClass) {
         Optional<Class<?>> adapter = resolveConcrete(modelClass);
         if (propertyType != null && adapter.isPresent()) {

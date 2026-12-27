@@ -26,7 +26,6 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.*;
 
-// checks the parent relations and choices of compiled model classes against their binding
 class ModelContract {
     private final Binding binding;
     private final ClassLoader loader;

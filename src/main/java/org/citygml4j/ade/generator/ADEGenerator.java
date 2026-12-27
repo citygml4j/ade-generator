@@ -42,7 +42,7 @@ import java.util.stream.Stream;
  * files in memory instead, for example to compile them directly.
  *
  * <pre>{@code
- * GeneratorConfig config = new GeneratorConfig(schema, outputDir, "org.example.noise", "Noise ADE", configFile);
+ * GeneratorConfig config = new GeneratorConfig(schema, outputDir, "org.example.energy", "Energy ADE", configFile);
  * ADEGenerator.Result result = new ADEGenerator(config).run();
  * if (result.report().hasErrors()) {
  *     result.report().getEntries().forEach(System.out::println);
@@ -104,7 +104,7 @@ public class ADEGenerator {
      * The generated module in memory.
      *
      * <p>The keys of both maps are paths relative to the source or resource folder, with {@code /} as separator,
-     * such as {@code org/example/noise/model/Facility.java} or {@code org/example/noise/schema/noise.xsd}. They keep
+     * such as {@code org/example/energy/model/Facility.java} or {@code org/example/energy/schema/energy.xsd}. They keep
      * the order in which the files were generated.
      *
      * @param report      the notes, warnings and errors found while reading the schema and the configuration and
@@ -345,11 +345,9 @@ public class ADEGenerator {
             sources.put(SourceFormatter.path(javaFile), SourceFormatter.format(javaFile));
         }
 
-        // the resource paths of the module start with /
         Map<String, Path> schemaFiles = new LinkedHashMap<>();
         xmlGenerator.schemaFiles(binding).forEach((resource, file) -> schemaFiles.put(resource.substring(1), file));
 
-        // the XML files are the adapters, the modules, the main ADE class and the walker
         int modules = (int) model.namespaces().stream().filter(namespace -> !namespace.types().isEmpty()).count();
         statistics = new Statistics(statistics.namespaces(), statistics.objectTypes(), statistics.hooks(),
                 statistics.enumerations(), statistics.properties(), modelFiles.size(), xmlFiles.size() - modules - 2,
@@ -391,7 +389,7 @@ public class ADEGenerator {
                     "generated ones. Writing the module overwrites them.");
         }
 
-        // for example classes of an earlier run whose types were renamed or removed
+        // for example left over from an earlier run whose types were renamed or removed
         int others = 0;
         for (Path folder : new TreeSet<>(targets.stream().map(Path::getParent).toList())) {
             if (Files.isDirectory(folder)) {
@@ -456,7 +454,6 @@ public class ADEGenerator {
         return path.toAbsolutePath().normalize();
     }
 
-    // logs the report entries after the step that added them
     private class ReportLogger {
         private final Report report;
         private int logged;

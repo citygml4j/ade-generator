@@ -38,7 +38,6 @@ import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RoundTripTest {
-    // the runners by JAR file
     private static final Map<Path, IsolatedRunner> RUNNERS = new HashMap<>();
     private static final Map<String, Path> JARS = new HashMap<>();
     private static final String BASE_PACKAGE = "generated.testade";
@@ -57,29 +56,27 @@ class RoundTripTest {
         return resource("schemas/test_ade_objects_v3.gml");
     }
 
-    // uses every element of the TestADE schema
     private static Path allElementsDataset() throws Exception {
         return resource("schemas/test_ade_all_v3.gml");
     }
 
     private static Path testADE() throws Exception {
-        return module("testADE", testADESchema(), "schemas/testADE-config.json", "TestADE");
+        return module("testADE", testADESchema(), resource("schemas/testADE-config.json"), "TestADE");
     }
 
     private static Path testADE2() throws Exception {
-        return module("testADE2", resource("corpus/testade/schema/CityGML-TestADE.xsd"), "corpus/testade/config.json",
-                "TestADE");
+        return module("testADE2", TestResources.sample("testade/schema/CityGML-TestADE.xsd"),
+                TestResources.sample("testade/config.json"), "TestADE");
     }
 
     private static Path values() throws Exception {
         return module("values", resource("schemas/values.xsd"), null, "Values");
     }
 
-    // generates and compiles each module once
-    private static Path module(String key, Path schema, String config, String adeName) throws Exception {
+    private static Path module(String key, Path schema, Path config, String adeName) throws Exception {
         Path module = JARS.get(key);
         if (module == null) {
-            module = GeneratedModule.generate(schema, config != null ? resource(config) : null, adeName, BASE_PACKAGE,
+            module = GeneratedModule.generate(schema, config, adeName, BASE_PACKAGE,
                     modules.resolve(key)).jar();
             JARS.put(key, module);
         }
@@ -122,11 +119,10 @@ class RoundTripTest {
         assertEquals(1, validate(module, BASE_PACKAGE + ".TestADE", invalid).size());
     }
 
-    // the datasets of the citygml4j 2.x TestADE module
     @ParameterizedTest
     @ValueSource(strings = {"TestLod2OtherConstructions.gml", "TestLod4IndustrialBuildings.gml"})
     void generatedTestADE2ReadsAndWritesTheDatasets(String dataset) throws Exception {
-        Path input = resource("corpus/testade/datasets/" + dataset);
+        Path input = TestResources.sample("testade/datasets/" + dataset);
         Path module = testADE2();
         String actual = roundTrip(module, BASE_PACKAGE + ".TestADE", input, "v2_0");
         List<String> expected = adeContent(Files.readString(input), TEST_ADE_2_NAMESPACE);
@@ -145,11 +141,10 @@ class RoundTripTest {
         Path module = testADE2();
         Path input = resource("schemas/test_ade_all_v2.gml");
         Map<String, Integer> inputElements = adeElements(Files.readString(input), "test");
-        assertEquals(schemaElements(Files.readString(resource("corpus/testade/schema/CityGML-TestADE.xsd"))),
+        assertEquals(schemaElements(Files.readString(TestResources.sample("testade/schema/CityGML-TestADE.xsd"))),
                 inputElements.keySet());
 
         String actual = roundTrip(module, BASE_PACKAGE + ".TestADE", input, "v2_0");
-        // written with the prefix the schema declares
         assertEquals(inputElements, adeElements(actual, "TestADE"));
         assertEquals(adeContent(Files.readString(input), TEST_ADE_2_NAMESPACE),
                 adeContent(actual, TEST_ADE_2_NAMESPACE), actual);
@@ -216,7 +211,6 @@ class RoundTripTest {
                 result.get("violations"));
     }
 
-    // the ADE elements in document order, with their attributes and text
     private List<String> adeContent(String document, String namespace) throws Exception {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         factory.setNamespaceAware(true);
@@ -247,7 +241,6 @@ class RoundTripTest {
         return content;
     }
 
-    // the concrete elements declared by the schema, global and local
     private Set<String> schemaElements(String schema) {
         Set<String> elements = new TreeSet<>();
         Matcher matcher = Pattern.compile("<element (abstract=\"true\" )?(maxOccurs=\"\\w+\" )?" +
@@ -340,7 +333,6 @@ class RoundTripTest {
             assertTrue(output.contains(">oil<") && output.contains(">north<"), output);
             assertEquals(List.of(), runner.run("validate", adeClass, output));
 
-            // the restriction of the helper schema applies
             assertNotEquals(List.of(), runner.run("validate", adeClass,
                     output.replace(">north<", ">much too long<")));
         }

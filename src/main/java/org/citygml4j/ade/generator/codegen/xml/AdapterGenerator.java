@@ -84,11 +84,9 @@ class AdapterGenerator {
     private record UsingAdapter(ClassName adapter) implements Codec {
     }
 
-    // the uom attribute of an empty element, gml:UnitOfMeasureType
     private record UomAttribute() implements Codec {
     }
 
-    // the whole property element, for anyType
     private record DomElement() implements Codec {
     }
 
@@ -146,8 +144,7 @@ class AdapterGenerator {
         List<TypeSpec> specs = new ArrayList<>();
 
         if (isHook2(boundClass)) {
-            // CityGML 2.0 hook elements are read into one object; without an element of its own, only the
-            // hook elements are written
+            // CityGML 2.0 hook elements are read into one object; without an element of its own, only they are written
             TypeSpec.Builder hook = TypeSpec.classBuilder(names.adapter(boundClass))
                     .addModifiers(Modifier.PUBLIC);
             addBase(hook, base, modelClass);
@@ -303,8 +300,7 @@ class AdapterGenerator {
 
             method.endControlFlow();
         } else {
-            // with an ADE superclass of the same namespace, the switch must fall through to the superclass;
-            // so must it for CityGML 2.0 hook elements of the namespace, which the core adapters read
+            // the switch must fall through if the superclass or the core adapter also reads elements of the namespace
             boolean fallThrough = base.kind() == BaseKind.ADE && superHandles(boundClass, namespaceURI)
                     || base.hasSuper() && hookNamespaces.contains(namespaceURI);
             method.beginControlFlow("if ($L.equals(name.getNamespaceURI()))", namespace)
@@ -550,7 +546,6 @@ class AdapterGenerator {
                 return libraryCodec(field, subject);
             }
             case ValueRef.Core ignored -> {
-                // a property class generated for a library class
                 if (field.type() instanceof ClassName type && names.isPropertyClass(type)) {
                     return new UsingAdapter(names.propertyAdapter(type));
                 }
@@ -598,7 +593,6 @@ class AdapterGenerator {
         }
     }
 
-    // true if an ADE superclass reads elements of the namespace itself
     private boolean superHandles(BoundClass boundClass, String namespaceURI) {
         for (BoundClass current = names.boundClass(boundClass.superclass()); current != null;
              current = current.adeSuperclass() ? names.boundClass(current.superclass()) : null) {

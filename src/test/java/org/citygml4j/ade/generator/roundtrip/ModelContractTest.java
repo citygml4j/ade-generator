@@ -35,13 +35,12 @@ class ModelContractTest {
 
     @Test
     void generatedTestADE2KeepsTheContract(@TempDir Path tmp) throws Exception {
-        assertContract(GeneratedModule.generate(resource("corpus/testade/schema/CityGML-TestADE.xsd"),
-                resource("corpus/testade/config.json"), "TestADE", BASE_PACKAGE, tmp));
+        assertContract(GeneratedModule.generate(TestResources.sample("testade/schema/CityGML-TestADE.xsd"),
+                TestResources.sample("testade/config.json"), "TestADE", BASE_PACKAGE, tmp));
     }
 
     @Test
     void findsAGetterThatLosesAddedElements(@TempDir Path tmp) throws Exception {
-        // the getter creates a ChildList without assigning it to the field
         GeneratedModule module = GeneratedModule.generate(testADESchema(), "TestADE", BASE_PACKAGE, tmp,
                 (name, source) -> name.equals("BuildingUnderground") ?
                         source.replace("consistsOf = new ChildList<>(this);", "return new ChildList<>(this);") :

@@ -15,11 +15,15 @@ import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.ScopeType;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Properties;
 import java.util.concurrent.Callable;
 import java.util.stream.Collectors;
 
@@ -38,6 +42,7 @@ import java.util.stream.Collectors;
         })
 public class Launcher implements Callable<Integer>, CommandLine.IVersionProvider {
     static final String APP_COMMAND = "ade-generator";
+    private static final Properties PROPERTIES = loadProperties();
 
     @Option(names = {"-L", "--log-level"}, scope = ScopeType.INHERIT, paramLabel = "<level>",
             description = "Log level: ${COMPLETION-CANDIDATES} (default: ${DEFAULT-VALUE}).")
@@ -162,7 +167,6 @@ public class Launcher implements Callable<Integer>, CommandLine.IVersionProvider
         }
     }
 
-    // the console shows stack traces only from the debug level on, and the causes as messages otherwise
     private void logException(Throwable e) {
         String message = e instanceof ExecutionException ?
                 e.getMessage() :
@@ -185,12 +189,28 @@ public class Launcher implements Callable<Integer>, CommandLine.IVersionProvider
     }
 
     private static String version() {
-        String version = Launcher.class.getPackage().getImplementationVersion();
-        return version != null ? version : "(development build)";
+        return PROPERTIES.getProperty("version", "(development build)");
+    }
+
+    // a missing file must not break the commands, for example if an IDE has not copied the resources
+    private static Properties loadProperties() {
+        Properties properties = new Properties();
+        try (InputStream stream = Launcher.class.getResourceAsStream("application.properties")) {
+            if (stream != null) {
+                properties.load(stream);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to load the application properties.", e);
+        }
+
+        return properties;
     }
 
     @Override
     public String[] getVersion() {
-        return new String[]{APP_COMMAND + " " + version()};
+        return new String[]{
+                APP_COMMAND + " " + version(),
+                "Copyright (C) " + PROPERTIES.getProperty("copyrightYear", "2026") + " Claus Nagel <claus.nagel@gmail.com>\n"
+        };
     }
 }

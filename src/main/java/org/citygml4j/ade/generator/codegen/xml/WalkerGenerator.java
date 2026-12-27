@@ -91,7 +91,7 @@ class WalkerGenerator {
                 .build();
     }
 
-    // visits the nearest superclass that has a visit method, in this walker or in the object walker
+    // the nearest superclass that has a visit method, in this walker or in the object walker
     private CodeBlock superCall(BoundClass boundClass, String parameter) {
         BoundClass current = boundClass;
         while (current.adeSuperclass()) {
@@ -134,7 +134,6 @@ class WalkerGenerator {
                 cast = ClassName.get(ADEObject.class);
                 variable = "object";
             } else {
-                // enumeration
                 return null;
             }
         } else if (field.def().value() instanceof ValueRef.Simple) {
@@ -179,7 +178,6 @@ class WalkerGenerator {
                 CodeBlock.builder().addStatement("walker.visit($L)", value).build();
     }
 
-    // the nearest superclass for which the object walker has a visit method
     private ClassName visitedSuperclass(ClassName superclass) {
         for (Class<?> type = load(superclass.reflectionName()); type != null && type != Object.class;
              type = type.getSuperclass()) {
@@ -187,7 +185,6 @@ class WalkerGenerator {
                 ObjectWalker.class.getMethod("visit", type);
                 return ClassName.get(type);
             } catch (NoSuchMethodException e) {
-                // try the next superclass
             }
         }
 

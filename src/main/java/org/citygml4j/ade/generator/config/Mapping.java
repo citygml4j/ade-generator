@@ -10,8 +10,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 import java.util.Map;
 
-// types are keyed by <prefix>:<TypeName>; properties by <prefix>:<TypeName>/<element>, or by <prefix>:<element> for
-// a CityGML 2.0 hook element; namespaces by their URI
+// keys: <prefix>:<TypeName> for types, <prefix>:<TypeName>/<element> for properties, or <prefix>:<element> for
+// CityGML 2.0 hook elements, and the URI for namespaces
 public record Mapping(Map<String, NamespaceMapping> namespaces, Map<String, TypeMapping> types,
                       Map<String, PropertyMapping> properties) {
 
@@ -25,11 +25,9 @@ public record Mapping(Map<String, NamespaceMapping> namespaces, Map<String, Type
         this(namespaces, Map.of(), properties);
     }
 
-    // packageName: the full name of the package that holds the model, adapter and module packages of the namespace
     public record NamespaceMapping(String prefix, @JsonProperty("package") String packageName) {
     }
 
-    // boundaries: the boundary types a space accepts as <prefix>:<TypeName>, besides those of any ADE
     public record TypeMapping(List<String> boundaries) {
 
         public TypeMapping {
@@ -37,9 +35,8 @@ public record Mapping(Map<String, NamespaceMapping> namespaces, Map<String, Type
         }
     }
 
-    // name: the Java field name, for example to avoid a clash with an inherited method
-    // maxOccurs: the upper bound of a hook property, which the schema cannot declare
-    // group: the name of the choice the property is an alternative of, used in isSet<group> and unset<group>
+    // maxOccurs: only for hook properties, whose multiplicity the schema cannot declare
+    // group: the name of the choice the property belongs to, used in isSet<group> and unset<group>
     public record PropertyMapping(Integer lod, String name, Integer maxOccurs, String group) {
 
         public PropertyMapping(Integer lod, String name, Integer maxOccurs) {

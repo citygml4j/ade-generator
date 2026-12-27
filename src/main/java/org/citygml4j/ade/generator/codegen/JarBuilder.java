@@ -33,10 +33,9 @@ import java.util.jar.JarOutputStream;
 import java.util.jar.Manifest;
 import java.util.stream.Collectors;
 
-// compiles the generated sources with the compiler of the JDK and packs them with the schema files into a JAR
 public class JarBuilder {
     private static final String CLASS_INDEX_PROCESSOR = "org.atteo.classindex.processor.ClassIndexProcessor";
-    // a constant time, so that the same input gives the same JAR
+    // constant, so that the same input gives the same JAR
     private static final LocalDateTime ENTRY_TIME = LocalDateTime.of(1980, 2, 1, 0, 0);
     // one class of each library the generated code is compiled against
     private static final List<Class<?>> LIBRARIES = List.of(CityGMLContext.class, ADE.class, XMLObjects.class,
@@ -77,7 +76,6 @@ public class JarBuilder {
         return jar.toByteArray();
     }
 
-    // returns the compiled classes and the index files by their path in the JAR
     private SortedMap<String, byte[]> compile(Map<String, String> sources) throws IOException, CompilationException {
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
         List<JavaFileObject> files = new ArrayList<>();
@@ -88,8 +86,7 @@ public class JarBuilder {
                 StandardCharsets.UTF_8)) {
             fileManager.setLocationFromPaths(StandardLocation.CLASS_PATH, libraries());
 
-            // the processor writes the index files in META-INF/services that citygml4j finds the ADE and its
-            // adapters by
+            // the annotation processor writes the index files in META-INF/services by which citygml4j finds the ADE
             MemoryOutput output = new MemoryOutput(fileManager);
             boolean success = compiler.getTask(null, output, diagnostics, List.of("--release", release(),
                     "-processor", CLASS_INDEX_PROCESSOR), null, files).call();
@@ -162,7 +159,6 @@ public class JarBuilder {
         }
     }
 
-    // keeps the compiler output in memory
     private static class MemoryOutput extends ForwardingJavaFileManager<StandardJavaFileManager> {
         private final Map<String, OutputFile> files = new HashMap<>();
 

@@ -14,7 +14,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-// the JSON configuration file: the identity of the generated module and the overrides for schema components
 public record ConfigFile(ADESettings ade, Mapping mapping) {
 
     public ConfigFile {
@@ -22,7 +21,7 @@ public record ConfigFile(ADESettings ade, Mapping mapping) {
         mapping = mapping != null ? mapping : Mapping.empty();
     }
 
-    // values given here are overridden by the GeneratorConfig, for example from the command line
+    // values given here are overridden by the GeneratorConfig
     public record ADESettings(String name, String className, String version,
                               @JsonProperty("package") String packageName) {
 

@@ -19,9 +19,10 @@ The following command generates a module for the [Energy ADE](https://github.com
 CityGML 2.0 with data for energy simulations. It creates the Java sources in the folder `out` and, with the option
 `--jar`, also a ready-to-use JAR file:
 
-    > ade-generator generate --schema Energy_ADE_3.0.xsd --name "Energy ADE" --package org.example.energy --output out --jar energy-ade.jar
+    > ade-generator generate --schema samples/energy/schema/Energy_ADE_3.0_beta7.xsd --name "Energy ADE" --package org.example.energy --output out --jar energy-ade.jar
 
-The Energy ADE needs no further configuration. The generated module has 109 model classes and 103 XML adapters.
+The schema is part of the [samples](resources/samples), which contain the schemas of several ADEs and datasets for most
+of them. The Energy ADE needs no further configuration. The generated module has 109 model classes and 103 XML adapters.
 
 Put the JAR file on the classpath of your citygml4j application and load the ADE before creating the CityGML context:
 
@@ -39,9 +40,8 @@ the configuration file, the mapping from XML Schema to Java, the Java API, and t
 ade-generator is licensed under the [Apache License, Version 2.0](http://www.apache.org/licenses/LICENSE-2.0).
 See the `LICENSE` file for more details.
 
-The ADE schemas and datasets used for the tests come from other projects, see the
-[README of the test corpus](src/test/resources/org/citygml4j/ade/generator/corpus/README.md) for their origins and
-licenses.
+The ADE schemas and datasets in the samples come from other projects, see the
+[README of the samples](resources/samples/README.md) for their origins and licenses.
 
 ## Latest release
 There is no release yet. Please build ade-generator from source.
@@ -61,5 +61,6 @@ repository.
 The script automatically downloads all required dependencies for building the tool. So make sure you are connected
 to the internet.
 
-The build process creates the output files in the folder `build/install/ade-generator`. The start scripts are in the
-`bin` subfolder: `ade-generator.bat` for Windows and `ade-generator` for Linux and macOS.
+The build process creates the output files in the folder `build/install/ade-generator`. It contains the start
+scripts `ade-generator.bat` for Windows and `ade-generator` for Linux and macOS, and the `samples` folder with ADE
+schemas and datasets for trying out the tool.

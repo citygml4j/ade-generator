@@ -20,8 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 
-// the local schema files an ADE module needs: those of the ADE namespaces and the files they include or import,
-// except for namespaces that citygml4j has its own schemas for
+// the schema files of the ADE and those they include or import, except for namespaces citygml4j has schemas for
 class SchemaFiles {
     private static final Set<String> REFERENCES = Set.of("include", "import", "redefine", "override");
 
@@ -79,7 +78,6 @@ class SchemaFiles {
                 return target;
             }
         } catch (IllegalArgumentException e) {
-            // reported below
         }
 
         report.warning(source.toString(), "The referenced schema file " + location + " was not found and is missing " +

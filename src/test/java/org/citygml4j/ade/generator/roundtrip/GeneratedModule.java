@@ -31,15 +31,13 @@ import java.util.jar.Manifest;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-// generates an ADE module from a schema and compiles it into a JAR, together with its schema files; a JAR, since
-// opening every class file on its own is slow on Windows
+// compiled into a JAR, since opening every class file on its own is slow on Windows
 record GeneratedModule(Binding binding, Path jar) {
 
     static GeneratedModule generate(Path schema, String adeName, String basePackage, Path tmp) throws Exception {
         return generate(schema, adeName, basePackage, tmp, (name, source) -> source);
     }
 
-    // the edit gets the simple class name and the source, and returns the source to compile
     static GeneratedModule generate(Path schema, String adeName, String basePackage, Path tmp,
                                     BinaryOperator<String> edit) throws Exception {
         return generate(schema, Mapping.empty(), adeName, basePackage, tmp, edit);

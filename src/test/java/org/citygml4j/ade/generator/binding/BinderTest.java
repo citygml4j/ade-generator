@@ -123,7 +123,6 @@ class BinderTest {
                 accept);
         assertEquals(Set.of("AbstractBuildingUnderground"), boundaries);
 
-        // unused property types such as IndustrialBuildingPropertyType produce no class
         assertEquals(Set.of(
                 "BuildingUndergroundPartProperty FEATURE BuildingUndergroundPart",
                 "BuildingUndergroundProperty FEATURE BuildingUnderground",
@@ -264,7 +263,6 @@ class BinderTest {
         assertEquals("com.other", binding.namespaces().get(2).basePackage());
         assertEquals("b", binding.namespaces().get(2).namespace().prefix());
 
-        // the base package is allowed for one namespace
         assertEquals(List.of("org.example.model", "org.example.b.model"),
                 modelPackages(bindNamespaces(prefixes, Map.of("urn:a", "org.example"), report)));
         assertEquals(List.of(), report.getEntries());

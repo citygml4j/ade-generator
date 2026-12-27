@@ -15,7 +15,6 @@ import org.apache.logging.log4j.core.config.builder.impl.BuiltConfiguration;
 
 import java.nio.file.Path;
 
-// a reduced version of the logging of citydb-tool: same pattern, console and file output
 public class LoggerManager {
     public static final String DEFAULT_LOG_FILE = "ade-generator.log";
 
@@ -32,7 +31,6 @@ public class LoggerManager {
         RootLoggerComponentBuilder rootLogger = builder.newRootLogger(logLevel);
 
         if (console) {
-            // no stack traces unless debugging
             String pattern = logLevel.isMoreSpecificThan(Level.INFO) ? LOG_PATTERN + "%ex{0}" : LOG_PATTERN;
             rootLogger.add(builder.newAppenderRef(CONSOLE_APPENDER_NAME));
             builder.add(builder.newAppender(CONSOLE_APPENDER_NAME, "CONSOLE")

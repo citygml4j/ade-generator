@@ -1,3 +1,7 @@
+import org.apache.tools.ant.filters.ReplaceTokens
+
+import java.time.Year
+
 plugins {
     id 'java-library'
     id 'application'
@@ -29,8 +33,7 @@ repositories {
     mavenCentral()
 }
 
-// the command line tool in the cli package needs these at runtime, but not the users of the published library:
-// runtimeClasspath is used for running and the distribution, but not published
+// needed to run the command line tool, but not published as dependencies of the library
 configurations {
     cli {
         canBeConsumed = false
@@ -56,9 +59,10 @@ dependencies {
 
 application {
     mainClass = 'org.citygml4j.ade.generator.cli.Launcher'
+    executableDir = ''
 }
 
-// the public API for calling the generator from Java code; everything else is internal
+// only the public API, everything else is internal
 tasks.named('javadoc') {
     include 'org/citygml4j/ade/generator/ADEGenerator.java'
     include 'org/citygml4j/ade/generator/config/GeneratorConfig.java'
@@ -67,6 +71,16 @@ tasks.named('javadoc') {
         title = "$project.name $project.version"
         header = title
         addStringOption('Xdoclint:none', '-quiet')
+    }
+}
+
+tasks.named('processResources') {
+    def year = Year.now().value
+    def copyrightYear = year > 2026 ? "2026-$year".toString() : '2026'
+    def tokens = [version: project.version.toString(), copyrightYear: copyrightYear]
+    inputs.properties(tokens)
+    filesMatching('**/application.properties') {
+        filter(ReplaceTokens, tokens: tokens)
     }
 }
 
@@ -83,10 +97,16 @@ tasks.named('jar') {
 
 distributions.main.contents {
     from 'LICENSE'
+    into('samples') {
+        from 'resources/samples'
+    }
 }
 
 tasks.named('test') {
     useJUnitPlatform()
+    inputs.dir('resources/samples')
+            .withPropertyName('samples')
+            .withPathSensitivity(PathSensitivity.RELATIVE)
     // registers NetworkGuard for all tests
     systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
     // only tests marked with @Execution(CONCURRENT) run in parallel threads

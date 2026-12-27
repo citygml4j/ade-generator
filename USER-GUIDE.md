@@ -38,17 +38,17 @@ It is tested with these ADEs:
 
 ## 2. A First Example
 
-The following schema `noise.xsd` defines an ADE for CityGML 3.0. It adds properties to buildings and a new feature
-type for noise barriers:
+The following schema `energy.xsd` defines an ADE for CityGML 3.0. It adds properties to buildings and a new feature
+type for wind turbines:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <schema xmlns="http://www.w3.org/2001/XMLSchema"
-        xmlns:noise="http://example.org/ade/noise/1.0"
+        xmlns:energy="http://example.org/ade/energy/1.0"
         xmlns:core="http://www.opengis.net/citygml/3.0"
         xmlns:bldg="http://www.opengis.net/citygml/building/3.0"
         xmlns:gml="http://www.opengis.net/gml/3.2"
-        targetNamespace="http://example.org/ade/noise/1.0"
+        targetNamespace="http://example.org/ade/energy/1.0"
         elementFormDefault="qualified" version="1.0">
   <import namespace="http://www.opengis.net/citygml/3.0"
           schemaLocation="http://schemas.opengis.net/citygml/3.0/core.xsd"/>
@@ -58,12 +58,12 @@ type for noise barriers:
           schemaLocation="http://schemas.opengis.net/gml/3.2.1/gml.xsd"/>
 
   <!-- additional properties for buildings -->
-  <element name="BuildingNoise" type="noise:BuildingNoiseType" substitutionGroup="bldg:ADEOfAbstractBuilding"/>
-  <complexType name="BuildingNoiseType">
+  <element name="BuildingEnergy" type="energy:BuildingEnergyType" substitutionGroup="bldg:ADEOfAbstractBuilding"/>
+  <complexType name="BuildingEnergyType">
     <complexContent>
       <extension base="bldg:ADEOfAbstractBuildingType">
         <sequence>
-          <element name="inhabitants" type="integer" minOccurs="0"/>
+          <element name="refurbishmentYear" type="integer" minOccurs="0"/>
           <element name="remark" type="string" minOccurs="0" maxOccurs="unbounded"/>
         </sequence>
       </extension>
@@ -71,22 +71,22 @@ type for noise barriers:
   </complexType>
 
   <!-- a new feature type -->
-  <element name="NoiseBarrier" type="noise:NoiseBarrierType" substitutionGroup="core:AbstractOccupiedSpace"/>
-  <complexType name="NoiseBarrierType">
+  <element name="WindTurbine" type="energy:WindTurbineType" substitutionGroup="core:AbstractOccupiedSpace"/>
+  <complexType name="WindTurbineType">
     <complexContent>
       <extension base="core:AbstractOccupiedSpaceType">
         <sequence>
           <element name="height" type="gml:LengthType" minOccurs="0"/>
-          <element name="material" type="noise:MaterialType" minOccurs="0"/>
+          <element name="axis" type="energy:AxisType" minOccurs="0"/>
         </sequence>
       </extension>
     </complexContent>
   </complexType>
 
-  <simpleType name="MaterialType">
+  <simpleType name="AxisType">
     <restriction base="string">
-      <enumeration value="concrete"/>
-      <enumeration value="wood"/>
+      <enumeration value="horizontal"/>
+      <enumeration value="vertical"/>
     </restriction>
   </simpleType>
 </schema>
@@ -95,36 +95,36 @@ type for noise barriers:
 This command generates the module:
 
 ```
-ade-generator generate --schema noise.xsd --name "Noise ADE" --package org.example.noise --output out --jar noise-ade.jar
+ade-generator generate --schema energy.xsd --name "Energy ADE" --package org.example.energy --output out --jar energy-ade.jar
 ```
 
 The output directory then contains the Java sources and the schema:
 
 ```
 out
-├── java/org/example/noise
-│   ├── NoiseADE.java                     the ADE class, registers the module with citygml4j
+├── java/org/example/energy
+│   ├── EnergyADE.java                    the ADE class, registers the module with citygml4j
 │   ├── adapter
-│   │   ├── BuildingNoiseAdapter.java     the XML adapters
-│   │   └── NoiseBarrierAdapter.java
+│   │   ├── BuildingEnergyAdapter.java    the XML adapters
+│   │   └── WindTurbineAdapter.java
 │   ├── model
-│   │   ├── BuildingNoise.java            the model classes
-│   │   ├── Material.java
-│   │   └── NoiseBarrier.java
+│   │   ├── Axis.java                     the model classes
+│   │   ├── BuildingEnergy.java
+│   │   └── WindTurbine.java
 │   ├── module
-│   │   └── NoiseADEModule.java           the namespace, the CityGML version, and the schema
+│   │   └── EnergyADEModule.java          the namespace, the CityGML version, and the schema
 │   └── walker
-│       └── NoiseADEWalker.java           visits the objects of the ADE
-└── resources/org/example/noise/schema
-    └── noise.xsd
+│       └── EnergyADEWalker.java          visits the objects of the ADE
+└── resources/org/example/energy/schema
+    └── energy.xsd
 ```
 
-The model classes look like those of citygml4j. This is `NoiseBarrier`, without its package and imports:
+The model classes look like those of citygml4j. This is `WindTurbine`, without its package and imports:
 
 ```java
-public class NoiseBarrier extends AbstractOccupiedSpace implements ADEObject {
+public class WindTurbine extends AbstractOccupiedSpace implements ADEObject {
     private Length height;
-    private Material material;
+    private Axis axis;
 
     @Override
     public boolean isValidBoundary(Class<? extends AbstractSpaceBoundary> type) {
@@ -141,12 +141,12 @@ public class NoiseBarrier extends AbstractOccupiedSpace implements ADEObject {
         this.height = asChild(height);
     }
 
-    public Material getMaterial() {
-        return material;
+    public Axis getAxis() {
+        return axis;
     }
 
-    public void setMaterial(Material material) {
-        this.material = material;
+    public void setAxis(Axis axis) {
+        this.axis = axis;
     }
 }
 ```
@@ -213,11 +213,11 @@ CityGMLInputFactory in = context.createCityGMLInputFactory()
 try (CityGMLReader reader = in.createCityGMLReader(Path.of("input.gml"))) {
     while (reader.hasNext()) {
         AbstractFeature feature = reader.next();
-        if (feature instanceof NoiseBarrier barrier) {
-            System.out.println("Noise barrier of " + barrier.getMaterial());
+        if (feature instanceof WindTurbine turbine) {
+            System.out.println("Wind turbine with a " + turbine.getAxis() + " axis");
         } else if (feature instanceof Building building) {
-            for (BuildingNoise noise : building.getADEProperties(BuildingNoise.class)) {
-                System.out.println("Building with " + noise.getInhabitants() + " inhabitants");
+            for (BuildingEnergy energy : building.getADEProperties(BuildingEnergy.class)) {
+                System.out.println("Building refurbished in " + energy.getRefurbishmentYear());
             }
         }
     }
@@ -230,11 +230,11 @@ New feature types are written like the features of CityGML. Additional propertie
 `addADEProperty`:
 
 ```java
-BuildingNoise noise = new BuildingNoise();
-noise.setInhabitants(12);
+BuildingEnergy energy = new BuildingEnergy();
+energy.setRefurbishmentYear(2015);
 
 Building building = new Building();
-building.addADEProperty(noise);
+building.addADEProperty(energy);
 
 CityGMLOutputFactory out = context.createCityGMLOutputFactory(CityGMLVersion.v3_0);
 try (CityGMLChunkWriter writer = out.createCityGMLChunkWriter(Path.of("output.gml")).withIndent("  ")) {
@@ -263,7 +263,7 @@ ade-generator generate --schema=<xsd> --output=<dir> [OPTIONS]
 | `--config-file=<file>` | JSON configuration file, see [Section 6](#6-configuration-file). |
 | `--package=<package>` | Base package of the generated classes. |
 | `--name=<name>` | Name of the ADE. It may contain spaces. |
-| `--class-name=<class>` | Name of the ADE class. Default: derived from the name, `Noise ADE` gives `NoiseADE`. |
+| `--class-name=<class>` | Name of the ADE class. Default: derived from the name, `Energy ADE` gives `EnergyADE`. |
 | `--ade-version=<version>` | Version of the ADE. Default: the `version` attribute of the schema. |
 | `--jar=<file>` | Also compile the module into this JAR file. An existing file is replaced. |
 | `--preview` | Generate the module without compiling it or writing any files. |
@@ -298,11 +298,11 @@ The generator reports what it finds in the schema and in the configuration file:
 Most messages start with the part of the schema they are about:
 
 ```
-[16:41:25 INFO] noise:NoiseBarrierType: isValidBoundary accepts ClosureSurface, GenericThematicSurface and the
+[16:41:25 INFO] energy:WindTurbineType: isValidBoundary accepts ClosureSurface, GenericThematicSurface and the
 boundaries of every ADE. Set the boundaries with "types" in the configuration file.
 ```
 
-`noise:NoiseBarrierType` is a type, and `noise:NoiseBarrierType/height` is a property of this type. The keys in the
+`energy:WindTurbineType` is a type, and `energy:WindTurbineType/height` is a property of this type. The keys in the
 configuration file have the same form, so you can copy them from the log.
 
 ## 6. Configuration File
@@ -312,25 +312,25 @@ Some things cannot be derived from the schema. They are set in a JSON file, whic
 ```json
 {
   "ade": {
-    "name": "Noise ADE",
-    "className": "NoiseADE",
+    "name": "Energy ADE",
+    "className": "EnergyADE",
     "version": "1.0",
-    "package": "org.example.noise"
+    "package": "org.example.energy"
   },
   "mapping": {
     "namespaces": {
-      "http://example.org/ade/noise/1.0": {
-        "prefix": "noise",
-        "package": "org.example.noise.objects"
+      "http://example.org/ade/energy/1.0": {
+        "prefix": "energy",
+        "package": "org.example.energy.objects"
       }
     },
     "types": {
-      "noise:NoiseBarrierType": {
+      "energy:WindTurbineType": {
         "boundaries": ["con:AbstractConstructionSurfaceType", "core:ClosureSurfaceType"]
       }
     },
     "properties": {
-      "noise:NoiseBarrierType/height": { "name": "barrierHeight" }
+      "energy:WindTurbineType/height": { "name": "turbineHeight" }
     }
   }
 }
@@ -386,7 +386,7 @@ method `getDescription()`. If a feature type of the ADE has a property `descript
 an error, and you have to choose another name:
 
 ```json
-"noise:NoiseBarrierType/description": { "name": "barrierDescription" }
+"energy:WindTurbineType/description": { "name": "turbineDescription" }
 ```
 
 This only changes the Java code. The XML element keeps its name.
@@ -401,7 +401,7 @@ This only changes the Java code. The XML element keeps its name.
 | Additional properties of a CityGML type | A class that extends the matching `ADEOf…` class of citygml4j |
 | Simple type with enumeration values | An `enum` with `toValue()` and `fromValue(String)` |
 
-- The suffix `Type` is dropped: `NoiseBarrierType` becomes `NoiseBarrier`.
+- The suffix `Type` is dropped: `WindTurbineType` becomes `WindTurbine`.
 - An element that can occur more than once becomes a list with a plural name: `remark` becomes `remarks`. Names that end
   with a preposition, such as `equippedWith`, stay as they are.
 - `class` becomes `classifier`, as in citygml4j. A type that has the code properties `class`, `function`, and `usage`
@@ -410,7 +410,7 @@ This only changes the Java code. The XML element keeps its name.
 
 ### Additional properties of CityGML types
 
-**CityGML 3.0:** a type that extends an `ADEOf…Type` of CityGML becomes a class, such as `BuildingNoise` in the example.
+**CityGML 3.0:** a type that extends an `ADEOf…Type` of CityGML becomes a class, such as `BuildingEnergy` in the example.
 Such a type can have subtypes, and the Java classes then have the same hierarchy.
 
 **CityGML 2.0:** every additional property is a separate element in the schema. The generator collects all elements for
@@ -422,7 +422,7 @@ An XML Schema cannot express how often such a CityGML 2.0 property may occur. Th
 can occur only once, set `maxOccurs` in the configuration file:
 
 ```json
-"noise:buildingImmissionPoints": { "maxOccurs": 1 }
+"energy:constructionWeight": { "maxOccurs": 1 }
 ```
 
 ### Property values
@@ -499,8 +499,8 @@ stub, and reports a warning. Complete the stub by hand. `--jar` also works with 
 The generator can also be called from Java code:
 
 ```java
-GeneratorConfig config = new GeneratorConfig(Path.of("noise.xsd"), Path.of("out"),
-        "org.example.noise", "Noise ADE", null);
+GeneratorConfig config = new GeneratorConfig(Path.of("energy.xsd"), Path.of("out"),
+        "org.example.energy", "Energy ADE", null);
 
 ADEGenerator.Result result = new ADEGenerator(config).run();
 if (result.report().hasErrors()) {

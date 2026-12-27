@@ -10,7 +10,6 @@ import com.palantir.javapoet.JavaFile;
 import java.util.ArrayList;
 import java.util.List;
 
-// brings JavaPoet output in line with the citygml4j code style
 public class SourceFormatter {
     private static final int MEMBER_INDENT = 4;
     private static final int CONTINUATION_INDENT = 8;
@@ -18,7 +17,6 @@ public class SourceFormatter {
     private SourceFormatter() {
     }
 
-    // the path of the source file relative to the source folder, with / as separator
     public static String path(JavaFile file) {
         String name = file.typeSpec().name() + ".java";
         return file.packageName().isEmpty() ? name : file.packageName().replace('.', '/') + "/" + name;
@@ -49,7 +47,6 @@ public class SourceFormatter {
                     result.set(result.size() - 1, previous + (previous.endsWith("(") ? "" : " ") + stripped);
                     continue;
                 } else if (stripped.equals(")") && previous.strip().startsWith("@")) {
-                    // closing parenthesis of a wrapped annotation
                     result.set(result.size() - 1, previous + stripped);
                     continue;
                 }

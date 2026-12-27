@@ -21,23 +21,23 @@ import java.util.Objects;
  * <pre>{@code
  * {
  *   "ade": {
- *     "name": "Noise ADE",
- *     "className": "NoiseADE",
+ *     "name": "Energy ADE",
+ *     "className": "EnergyADE",
  *     "version": "2.0",
- *     "package": "org.example.noise"
+ *     "package": "org.example.energy"
  *   },
  *   "mapping": {
  *     "namespaces": {
- *       "http://example.org/ade/noise": { "prefix": "noise", "package": "org.example.noise.objects" }
+ *       "http://example.org/ade/energy": { "prefix": "energy", "package": "org.example.energy.objects" }
  *     },
  *     "types": {
- *       "noise:FacilityType": { "boundaries": ["con:AbstractConstructionSurfaceType"] }
+ *       "energy:FacilityType": { "boundaries": ["con:AbstractConstructionSurfaceType"] }
  *     },
  *     "properties": {
- *       "noise:FacilityType/description": { "name": "facilityDescription" },
- *       "noise:FacilityType/lod2Geometry": { "lod": 2 },
- *       "noise:FacilityType/textValue": { "group": "value" },
- *       "noise:immissionPoints": { "maxOccurs": 1 }
+ *       "energy:FacilityType/description": { "name": "facilityDescription" },
+ *       "energy:FacilityType/lod2Geometry": { "lod": 2 },
+ *       "energy:FacilityType/textValue": { "group": "value" },
+ *       "energy:constructionWeight": { "maxOccurs": 1 }
  *     }
  *   }
  * }
@@ -54,7 +54,7 @@ import java.util.Objects;
  * @param outputDir   the directory {@link org.citygml4j.ade.generator.ADEGenerator#run()} writes the generated
  *                    files to, or {@code null} if the files are only generated in memory with
  *                    {@link org.citygml4j.ade.generator.ADEGenerator#generate()}
- * @param basePackage the Java package of the generated module, for example {@code org.example.noise}, or
+ * @param basePackage the Java package of the generated module, for example {@code org.example.energy}, or
  *                    {@code null} to take it from the configuration file
  * @param adeName     the descriptive name of the ADE, which may contain spaces, or {@code null} to take it from the
  *                    configuration file

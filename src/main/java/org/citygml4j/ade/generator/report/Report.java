@@ -38,8 +38,8 @@ public class Report {
      * A report entry.
      *
      * @param level   the severity
-     * @param subject the schema component the entry is about, such as {@code noise:FacilityType} for a type,
-     *                {@code noise:FacilityType/height} for a property or a namespace URI; the same form is used
+     * @param subject the schema component the entry is about, such as {@code energy:FacilityType} for a type,
+     *                {@code energy:FacilityType/height} for a property or a namespace URI; the same form is used
      *                for the keys of the configuration file. Entries that are not about the schema use
      *                {@code ade.<setting>} for a setting of the ADE , {@code output} for the output directory and
      *                {@code jar} for the JAR file

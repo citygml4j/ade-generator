@@ -27,8 +27,7 @@ public class XMLObjectsSupertypeResolver implements SupertypeResolver<QName> {
             new QName(GML, "AbstractFeature"), AbstractFeature.class,
             new QName(GML_3_1, "_Object"), GMLObject.class,
             new QName(GML_3_1, "_GML"), AbstractGML.class,
-            // CityGML 2.0 has no core:AbstractFeature; citygml4j reads gml:_Feature subtypes such as
-            // core:Address into subclasses of its own AbstractFeature
+            // CityGML 2.0 has no core:AbstractFeature; citygml4j reads gml:_Feature types into its own AbstractFeature
             new QName(GML_3_1, "_Feature"), org.citygml4j.core.model.core.AbstractFeature.class);
     // 2.0 hooks whose element does not resolve to the class citygml4j reads the hook into
     private static final Map<QName, QName> HOOK_ELEMENTS = Map.of(
@@ -58,8 +57,7 @@ public class XMLObjectsSupertypeResolver implements SupertypeResolver<QName> {
         return resolveClass(name).map(type -> new CoreRef(type.getName()));
     }
 
-    // the head _GenericApplicationPropertyOf<X> names the element X or _X; the hook class is the first ADEOf
-    // class found for the class of that element or one of its superclasses
+    // _GenericApplicationPropertyOf<X> names the element X or _X; its class or a superclass has the ADEOf class
     @Override
     public Optional<CoreRef> resolveHook(QName head) {
         if (!head.getLocalPart().startsWith(HOOK_PREFIX_2)) {

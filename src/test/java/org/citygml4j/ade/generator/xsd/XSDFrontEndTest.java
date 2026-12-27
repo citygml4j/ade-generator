@@ -192,7 +192,6 @@ class XSDFrontEndTest {
         assertHook(model.namespaces().get(1), "Risk", true, core("core.ADEOfAbstractCityObject"));
         assertHook(model.namespaces().get(1), "FloodRisk", false, new ADERef(base, "Risk"));
         assertHook(model.namespaces().get(0), "TsunamiRisk", false, new ADERef(base, "FloodRisk"));
-        // only the element is abstract
         assertHook(model.namespaces().get(0), "DamageRisk", true, new ADERef(base, "Risk"));
         assertHook(model.namespaces().get(0), "FireRisk", false, new ADERef(hooks, "DamageRisk"));
         assertHook(model.namespaces().get(0), "InstallationRisk", false, core("building.ADEOfBuildingInstallation"));
@@ -238,7 +237,6 @@ class XSDFrontEndTest {
         assertTrue(objectType(namespace, "Hazard").isAbstract());
         assertFalse(objectType(namespace, "FloodHazard").isAbstract());
 
-        // a value listed twice in the schema
         assertEquals(List.of("NOTDEFINED", "USERDEFINED"), ((EnumType) type(namespace, "Kind")).values());
     }
 

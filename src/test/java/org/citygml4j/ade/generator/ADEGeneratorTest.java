@@ -71,7 +71,6 @@ class ADEGeneratorTest {
                 "org.example.testade", "TestADE", null));
         assertEquals(List.of(), problems(generator.run().report()));
 
-        // the same files again, also with other line endings, are no problem
         Path model = output.resolve("java/org/example/testade/model");
         Path edited = model.resolve("BuildingUnderground.java");
         Files.writeString(edited, Files.readString(edited).replace("\n", "\r\n"));
@@ -200,7 +199,6 @@ class ADEGeneratorTest {
         assertTrue(given.report().getEntries().stream().noneMatch(entry -> entry.subject().equals("ade.version")));
     }
 
-    // warnings and errors, without the note on the generated isValidBoundary
     private static List<Report.Entry> problems(Report report) {
         return report.getEntries().stream().filter(entry -> entry.level() != Report.Level.NOTE).toList();
     }

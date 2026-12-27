@@ -168,7 +168,6 @@ public class Binder {
         return JavaNames.identifier(namespace.prefix()).toLowerCase(Locale.ROOT);
     }
 
-    // namespace prefixes and the multiplicities of hook properties from the configuration file
     private ADEModel applyMapping(ADEModel model) {
         Set<String> uris = new HashSet<>();
         long withTypes = model.namespaces().stream().filter(namespace -> !namespace.types().isEmpty()).count();
@@ -355,7 +354,7 @@ public class Binder {
                 return null;
             }
         } else {
-            // unresolved supertype, already reported by the front end
+            // already reported by the front end
             return null;
         }
 
@@ -390,7 +389,7 @@ public class Binder {
         ClassName superclass = switch (hookType.supertype()) {
             case ADERef ref -> classNames.get(ref);
             case CoreRef ref -> className(ref.className(), subject);
-            // unresolved hook target, already reported by the front end
+            // already reported by the front end
             case null -> null;
         };
 
@@ -414,7 +413,6 @@ public class Binder {
         List<BoundField> fields = new ArrayList<>();
         Set<String> names = new HashSet<>(inherited);
         for (PropertyDef property : properties) {
-            // CityGML 2.0 hook properties are reported by their configuration file key
             String key = typeDef instanceof HookType && type(typeDef) == null ? mappingKey(typeDef, property) : null;
             String propertySubject = key != null ? key : subject + "/" + elementName(property);
             BoundField field = bindField(namespace, typeDef, property, classifier, propertySubject);
@@ -753,7 +751,6 @@ public class Binder {
 
         List<Method> stubs = new ArrayList<>();
         abstractMethods.forEach((signature, method) -> {
-            // isValidBoundary is generated, see boundaries
             if (!implemented.contains(signature) && !isValidBoundaryMethod(method)) {
                 stubs.add(method);
                 report.warning(subject, "The method " + method.getName() + " inherited from " +
@@ -777,9 +774,7 @@ public class Binder {
         }
     }
 
-    // the boundary classes isValidBoundary accepts besides ADEObject: from the configuration file, or ClosureSurface and
-    // GenericThematicSurface as in the core spaces without surfaces of their own if the core class leaves the
-    // method open; null if the class does not generate isValidBoundary
+    // the boundary classes accepted besides ADEObject; null if the class does not generate isValidBoundary
     private List<ClassName> boundaries(Class<?> coreClass, boolean open, String subject) {
         Mapping.TypeMapping typeMapping = mapping.types().get(subject);
         if (typeMapping != null && typeMapping.boundaries() != null) {
@@ -806,7 +801,6 @@ public class Binder {
         return null;
     }
 
-    // <prefix>:<TypeName> of an ADE type of the schema or of a CityGML type
     private ClassName boundaryClass(String name, String subject) {
         int colon = name.indexOf(':');
         if (colon < 1 || !name.endsWith("Type") || name.length() == colon + 1 + "Type".length()) {
@@ -865,7 +859,6 @@ public class Binder {
         return coreResolver;
     }
 
-    // the citygml4j class at the end of the ADE supertype chain, without reporting
     private Class<?> rootClass(ObjectType objectType) {
         SuperRef supertype = objectType.supertype();
         Set<ADERef> visited = new HashSet<>();
@@ -880,7 +873,6 @@ public class Binder {
         return supertype instanceof CoreRef(String className) ? load(className) : null;
     }
 
-    // choice id to the group name from the configuration file
     private Map<String, String> groupNames(TypeDef typeDef, List<BoundField> fields, Class<?> coreClass,
                                            String subject) {
         Map<String, String> groups = new LinkedHashMap<>();
@@ -947,7 +939,6 @@ public class Binder {
         return type;
     }
 
-    // the ADE gets a property class for a library class that has none
     private ClassName libraryPropertyClass(ADENamespace namespace, Class<?> target, Association association,
                                            String subject) {
         ClassName className = ClassName.get(packages.get(namespace.uri()) + ".model",
@@ -964,7 +955,6 @@ public class Binder {
         return className;
     }
 
-    // the property class of the target or of its nearest superclass that has one
     private Class<?> propertyClass(String targetClassName) {
         for (Class<?> target = load(targetClassName); target != null; target = target.getSuperclass()) {
             String simpleName = target.getSimpleName();

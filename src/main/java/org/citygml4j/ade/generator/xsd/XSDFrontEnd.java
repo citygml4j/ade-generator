@@ -197,8 +197,8 @@ public class XSDFrontEnd {
                 List.of(new TypeEncoding.XML(null, null, qName(head), null)));
     }
 
-    // <X>Properties without a leading Abstract, unless another hook of the namespace gets the same name; hooks
-    // that still share a name get the CityGML module of their head in front (BridgeBoundarySurfaceProperties)
+    // <X>Properties without a leading Abstract, unless another hook gets the same name; hooks that still share a name
+    // get the CityGML module of their head in front, for example BridgeBoundarySurfaceProperties
     private Map<XSElementDecl, String> hookNames(Collection<XSElementDecl> heads) {
         Map<XSElementDecl, String> names = new LinkedHashMap<>();
         for (XSElementDecl head : heads) {
@@ -222,7 +222,6 @@ public class XSDFrontEnd {
         return names.stream().collect(Collectors.groupingBy(name -> name, Collectors.counting()));
     }
 
-    // http://www.opengis.net/citygml/bridge/2.0 -> Bridge, the core module http://www.opengis.net/citygml/2.0 -> Core
     private String moduleName(XSElementDecl head) {
         String namespace = head.getTargetNamespace();
         String[] segments = namespace.startsWith(CITYGML_NAMESPACE_PREFIX) ?
@@ -423,12 +422,11 @@ public class XSDFrontEnd {
 
     private Value value(XSType type, String subject) {
         if (type == schemaSet.getAnyType()) {
-            // the whole property element is kept
             return new Value(new ValueRef.Library(ValueTypes.GENERIC_ELEMENT), Association.NONE);
         } else if (!type.isLocal() && ValueTypes.library(qName(type)) != null) {
             return new Value(ValueTypes.library(qName(type)), Association.NONE);
         } else if (!type.isLocal() && ValueTypes.isUnitOfMeasure(qName(type))) {
-            // the unit is held by the uom attribute of an empty element, see the property's type
+            // the unit is held by the uom attribute of an empty element
             return new Value(new ValueRef.Simple(SimpleType.STRING), Association.NONE);
         } else if (type.isSimpleType()) {
             ValueRef ref = simpleValue(type.asSimpleType(), subject);
@@ -675,7 +673,6 @@ public class XSDFrontEnd {
         return head(element) != null;
     }
 
-    // the _GenericApplicationPropertyOf<X> element the hook element substitutes, directly or not
     private XSElementDecl head(XSElementDecl element) {
         for (XSElementDecl head = element.getSubstAffiliation(); head != null; head = head.getSubstAffiliation()) {
             if (head.getName().startsWith(HOOK_PREFIX_2) && !isADE(head)) {

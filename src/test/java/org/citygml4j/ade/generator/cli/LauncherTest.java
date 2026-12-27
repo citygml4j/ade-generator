@@ -54,6 +54,16 @@ class LauncherTest {
         assertEquals(CommandLine.ExitCode.OK, run("help", "generate"));
         assertEquals(CommandLine.ExitCode.OK, run("generate", "--help"));
         assertEquals(CommandLine.ExitCode.OK, run("--version"));
+        assertEquals(CommandLine.ExitCode.OK, run("-V"));
+    }
+
+    @Test
+    void versionShowsNameAndCopyright() {
+        String[] version = new Launcher().getVersion();
+        assertEquals(2, version.length);
+        assertTrue(version[0].matches("ade-generator \\d+\\.\\d+\\.\\d+.*"), version[0]);
+        assertTrue(version[1].matches("Copyright \\(C\\) 2026(-\\d{4})? Claus Nagel <claus.nagel@gmail.com>\n"),
+                version[1]);
     }
 
     @Test

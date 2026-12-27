@@ -34,8 +34,7 @@ import java.nio.file.Path;
 import java.time.ZoneOffset;
 import java.util.*;
 
-// runs in a class loader of its own, so that each ADE gets its own citygml4j registries, see IsolatedRunner; the
-// context and the schema are kept for all calls in that class loader
+// runs in the class loader of an IsolatedRunner; the context and the schema are kept for all calls
 public class RoundTripRunner {
     private static CityGMLContext context;
     private static Schema schema;
@@ -50,9 +49,7 @@ public class RoundTripRunner {
         return write(context, read(context, input), version);
     }
 
-    // reads the input with one context, and returns the output, the schema errors of input and output, and the
-    // result of the parent check; times without offset are read as UTC, so that the output does not depend on
-    // the time zone of the machine
+    // times without offset are read as UTC, so that the output does not depend on the time zone of the machine
     public static Map<String, Object> check(String adeClassName, String input, String versionName,
                                             String adePackage) throws Exception {
         TextContent.setZoneOffsetProvider(dateTime -> ZoneOffset.UTC);
@@ -72,7 +69,6 @@ public class RoundTripRunner {
                 "violations", List.copyOf(check.violations));
     }
 
-    // a city model holding every concrete ADE class, see SyntheticData
     public static String synthesize(String adeClassName, String plan, String versionName) throws Exception {
         CityGMLVersion version = CityGMLVersion.valueOf(versionName);
         CityGMLContext context = context(adeClassName);
@@ -80,7 +76,6 @@ public class RoundTripRunner {
         return write(context, cityModel, version);
     }
 
-    // the classes of the ADEs that citygml4j finds by itself
     public static List<String> loadADEs() throws Exception {
         ADERegistry.getInstance().loadADEs();
         return ADERegistry.getInstance().getADEs().stream().map(ade -> ade.getClass().getName()).toList();
@@ -100,7 +95,6 @@ public class RoundTripRunner {
         return output.toString(StandardCharsets.UTF_8);
     }
 
-    // returns the number of checked children and the violations
     public static Map<String, Object> checkParents(String adeClassName, String input, String adePackage)
             throws Exception {
         ParentCheck check = new ParentCheck(adePackage + ".");
@@ -108,7 +102,6 @@ public class RoundTripRunner {
         return Map.of("checks", check.checks, "violations", List.copyOf(check.violations));
     }
 
-    // returns the schema errors of the document, validated against the CityGML schemas and the ADE schema
     public static List<String> validate(String adeClassName, String document) throws Exception {
         return validate(validator(context(adeClassName)), document);
     }
@@ -167,8 +160,7 @@ public class RoundTripRunner {
         }
     }
 
-    // every child held in a field declared by an ADE class must have that object as parent; fields of
-    // library classes, including the referenced object of a reference, are not checked
+    // fields of library classes, including the referenced object of a reference, are not checked
     private static class ParentCheck {
         private final String adePackage;
         private final Set<Object> visited = Collections.newSetFromMap(new IdentityHashMap<>());

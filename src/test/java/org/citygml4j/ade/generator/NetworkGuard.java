@@ -22,8 +22,8 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-// the tests must run without internet connection: refuses every request to another host and fails the test, also if
-// the library that made the request ignores the exception; registered for all tests in META-INF/services
+// refuses every request to another host and fails the test, even if the library ignores the exception;
+// registered for all tests in META-INF/services
 public class NetworkGuard implements BeforeAllCallback, AfterEachCallback {
     private static final Queue<URI> REQUESTS = new ConcurrentLinkedQueue<>();
 

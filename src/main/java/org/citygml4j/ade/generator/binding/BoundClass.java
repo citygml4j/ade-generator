@@ -12,8 +12,7 @@ import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
 
-// groupNames: choice id to the group name from the configuration file
-// boundaries: the boundary classes isValidBoundary accepts besides ADEObject, or null if it is not generated
+// groupNames: choice id to group name; boundaries: null if isValidBoundary is not generated
 public record BoundClass(TypeDef def, ClassName className, ClassName superclass, boolean adeSuperclass,
                          boolean isAbstract, List<ClassName> interfaces, List<BoundField> fields,
                          boolean overridesAccept, List<Method> stubs, Map<String, String> groupNames,

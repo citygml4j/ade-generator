@@ -77,13 +77,11 @@ class XMLNames {
         return boundClass.isAbstract() || hasSubtypes(boundClass);
     }
 
-    // the adapter that subclasses extend: the generic one if there is one
     ClassName superAdapter(BoundClass boundClass) {
         return isGeneric(boundClass) ? genericAdapter(boundClass) : adapter(boundClass);
     }
 
-    // Abstract<X>Adapter, or Generic<X>Adapter if that is the name of another adapter: the concrete one of a class
-    // that is named Abstract<X> without being abstract, or one of the ADE's own class Abstract<X>
+    // Generic<X>Adapter if Abstract<X>Adapter is already the name of another adapter
     ClassName genericAdapter(BoundClass boundClass) {
         ClassName className = boundClass.className();
         String name = className.simpleName();
@@ -95,7 +93,6 @@ class XMLNames {
         return adapterClass(className, (taken ? "Generic" : "Abstract") + name);
     }
 
-    // the concrete adapter, null for abstract classes
     ClassName adapter(BoundClass boundClass) {
         return boundClass.isAbstract() ? null : adapterClass(boundClass.className(), boundClass.className().simpleName());
     }

@@ -15,8 +15,6 @@ import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
 import java.util.*;
 
-// finds the adapter citygml4j uses for an element of a CityGML or GML schema: the registered builder of a
-// concrete element, the generic abstract adapter named after an abstract element
 public class AdapterLookup {
     private static final String DEPRECATED = ".deprecated.";
 
@@ -47,7 +45,6 @@ public class AdapterLookup {
         return xmlObjects;
     }
 
-    // the local names of the concrete elements registered for the namespace
     public Set<String> localNames(String namespaceURI) {
         return localNames.getOrDefault(namespaceURI, Collections.emptySet());
     }
@@ -78,8 +75,6 @@ public class AdapterLookup {
     }
 
     // abstract elements are named _X in CityGML 2.0 and GML 3.1.1, AbstractX in CityGML 3.0 and GML 3.2
-    // the adapter named after a property type, such as deprecated.building.AbstractBoundarySurfacePropertyAdapter
-    // for bldg:BoundarySurfacePropertyType
     public List<Class<?>> propertyAdapters(QName propertyType) {
         String localName = propertyType.getLocalPart();
         Set<String> packageNames = packages.get(propertyType.getNamespaceURI());
@@ -110,8 +105,7 @@ public class AdapterLookup {
             return null;
         }
 
-        // a CityGML 2.0 namespace has builders in deprecated packages and in packages shared with 3.0, whose
-        // abstract adapters read 3.0 only
+        // 2.0 namespaces also have builders in packages shared with 3.0, whose abstract adapters read 3.0 only
         String className = abstractClassName(localName) + "Adapter";
         Class<?> adapter = find(deprecatedFirst(packageNames), className);
         return adapter != null ? adapter : find(sharedPackages, className);

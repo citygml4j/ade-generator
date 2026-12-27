@@ -57,12 +57,9 @@ import java.time.ZoneOffset;
 import java.util.*;
 import java.util.function.Supplier;
 
-// builds a city model holding every concrete class of a generated CityGML 2.0 ADE module; runs in the class loader
-// of the module (see RoundTripRunner). The plan, written by SyntheticPlan, lists the classes with their fields,
-// multiplicities, choices and element names; everything else is found by reflection. A class is filled with all
-// its fields once per branch of its largest choice, later instances get only their required fields. Core objects
-// that hold hooks, or that ADE properties point to, are read from small CityGML 2.0 snippets. CityGML 3.0 hooks name
-// their target class, so their hosts are created directly.
+// builds a city model holding every concrete class of a generated module, from the plan of SyntheticPlan and by
+// reflection; a class is filled with all its fields once per branch of its largest choice, later instances get
+// only their required fields
 class SyntheticData {
     // valid for xs:string, xs:anyURI and the UUID pattern of 3CIM
     static final String STRING = "5f2b8a1e-3c4d-4e5f-8a9b-0c1d2e3f4a5b";
@@ -127,11 +124,9 @@ class SyntheticData {
             Map.entry("tran:_GenericApplicationPropertyOfTrafficArea", "<tran:Road><tran:trafficArea>" +
                     "<tran:TrafficArea gml:id=\"host\"/></tran:trafficArea></tran:Road>"));
 
-    // objects holding CityGML 3.0 hooks of abstract classes
     private static final List<Class<? extends AbstractFeature>> HOSTS_3 = List.of(Building.class, Bridge.class,
             Tunnel.class);
 
-    // core objects for properties of the ADE, tried in this order
     private static final List<String> CORE_SAMPLES = List.of(
             "<bldg:Building gml:id=\"host\"/>",
             "<bldg:Building><bldg:boundedBy><bldg:WallSurface gml:id=\"host\"/></bldg:boundedBy></bldg:Building>",
@@ -146,7 +141,6 @@ class SyntheticData {
                     "</gml:Point></core:referencePoint></core:ImplicitGeometry></frn:lod1ImplicitRepresentation>" +
                     "</frn:CityFurniture>");
 
-    // core objects that only CityGML 3.0 has
     private static final List<Class<? extends AbstractFeature>> CORE_OBJECTS_3 = List.of(
             GenericUnoccupiedSpace.class);
 
@@ -207,7 +201,6 @@ class SyntheticData {
 
             while (fullFills.getOrDefault(type, 0) < needed(type)) {
                 if (!add(classPlan, type)) {
-                    // only reachable through properties of other classes
                     break;
                 }
             }
@@ -267,7 +260,6 @@ class SyntheticData {
         return !unfilled.isEmpty() && !Collections.disjoint(reachable(type), unfilled);
     }
 
-    // the concrete classes an object can hold, directly or through other objects
     private Set<Class<?>> reachable(Class<?> type) throws Exception {
         Set<Class<?>> result = reachable.get(type);
         if (result == null) {
@@ -298,7 +290,6 @@ class SyntheticData {
                 getter.getGenericReturnType();
     }
 
-    // a hook is held by its host, which is added to the city model as the snippet's top-level object
     private AbstractFeature host(String headName) throws Exception {
         QName name = QName.valueOf(headName);
         String prefix = PREFIXES.get(name.getNamespaceURI());
@@ -308,7 +299,6 @@ class SyntheticData {
 
         String snippet = HOSTS.get(prefix + ":" + name.getLocalPart());
         if (snippet == null) {
-            // _GenericApplicationPropertyOf<X> of a concrete top-level object
             String owner = name.getLocalPart().substring("_GenericApplicationPropertyOf".length());
             snippet = "<" + prefix + ":" + owner + " gml:id=\"host\"/>";
         }
@@ -387,7 +377,6 @@ class SyntheticData {
         for (FieldPlan field : plan.fields()) {
             boolean required = field.min() > 0;
             if (field.choice() != null) {
-                // one branch of each choice, a different one on each full fill
                 int branch = (full ? fill : 0) % branchCounts.get(field.choice());
                 if (field.branch() != branch) {
                     continue;
@@ -418,7 +407,6 @@ class SyntheticData {
                 List<Object> list = (List<Object>) getter.invoke(object);
                 int items = Math.max(1, field.min());
                 if (target != null) {
-                    // one item for each full fill still needed by the target's classes
                     items = Math.max(items, subclasses(target).stream()
                             .filter(subclass -> !path.contains(subclass))
                             .mapToInt(subclass -> Math.max(0, needed(subclass) - fullFills.getOrDefault(subclass, 0)))
@@ -478,7 +466,6 @@ class SyntheticData {
             return geometry(type);
         }
 
-        // property classes hold their object
         for (Constructor<?> constructor : type.getConstructors()) {
             Class<?>[] parameters = constructor.getParameterTypes();
             if (parameters.length == 2 && parameters[0] == Double.class && parameters[1] == String.class) {
@@ -532,8 +519,7 @@ class SyntheticData {
         return type.getSimpleName().equals("AssociationAttributes");
     }
 
-    // the object of a property: an ADE object, a geometry, a time object or a core object; null if there is no
-    // sample, so that another constructor of the property can be tried
+    // null if there is no sample, so that another constructor of the property can be tried
     private Object object(Type type, FieldPlan field) throws Exception {
         Class<?> raw = raw(type);
         if (byClass.containsKey(raw)) {
@@ -574,7 +560,6 @@ class SyntheticData {
         throw new IllegalStateException("No sample geometry for " + type.getName());
     }
 
-    // the top-level object of the snippet and the object with the id "host"
     private Object[] readSnippet(String snippet) throws Exception {
         StringBuilder document = new StringBuilder("<core:CityModel");
         PREFIXES.forEach((namespace, prefix) -> document.append(" xmlns:").append(prefix).append("=\"")
@@ -635,7 +620,6 @@ class SyntheticData {
         return null;
     }
 
-    // the ADE class whose object the value holds; references hold none
     private Class<?> adeTarget(Type valueType) {
         Class<?> type = raw(valueType);
         if (byClass.containsKey(type)) {
@@ -661,8 +645,8 @@ class SyntheticData {
                 .toList();
     }
 
-    // the concrete class to create: one that still needs a full fill, else one that holds such a class, else the type
-    // itself or its first subclass; subclasses of a concrete type are only used once the other classes are filled
+    // prefers a class that still needs a full fill, then one that holds such a class; subclasses of a concrete type
+    // are only used once the other classes are filled
     private Class<?> concrete(Class<?> type) throws Exception {
         boolean isAbstract = Modifier.isAbstract(type.getModifiers());
         if (!isAbstract && unfilled.isEmpty()) {
