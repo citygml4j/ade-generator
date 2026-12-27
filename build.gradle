@@ -61,7 +61,12 @@ application {
     executableDir = ''
 }
 
+tasks.named('compileJava') {
+    options.javaModuleVersion = provider { project.version }
+}
+
 tasks.named('javadoc') {
+    modularity.inferModulePath = false
     include 'org/citygml4j/ade/generator/ADEGenerator.java'
     include 'org/citygml4j/ade/generator/config/GeneratorConfig.java'
     include 'org/citygml4j/ade/generator/report/Report.java'
@@ -85,8 +90,7 @@ tasks.named('processResources') {
 tasks.named('jar') {
     manifest.attributes(
             'Implementation-Title': project.name,
-            'Implementation-Version': project.version,
-            'Automatic-Module-Name': 'org.citygml4j.ade.generator'
+            'Implementation-Version': project.version
     )
     into('META-INF') {
         from 'LICENSE'

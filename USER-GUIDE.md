@@ -515,7 +515,7 @@ Problems in the schema or in the configuration file do not throw an exception. T
 check `hasErrors()`. An exception is thrown if a file cannot be read or written.
 
 The public API consists of the classes `ADEGenerator`, `GeneratorConfig`, and `Report`. All other classes are internal
-and may change at any time. The library logs with SLF4J.
+and may change at any time. The library logs with SLF4J. Its module name is `org.citygml4j.ade.generator`.
 
 ## 12. Limitations
 

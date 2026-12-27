@@ -9,6 +9,7 @@ import com.palantir.javapoet.JavaFile;
 import org.citygml4j.ade.generator.binding.*;
 import org.citygml4j.ade.generator.codegen.JarBuilder;
 import org.citygml4j.ade.generator.codegen.SourceFormatter;
+import org.citygml4j.ade.generator.codegen.Versions;
 import org.citygml4j.ade.generator.codegen.model.ModelGenerator;
 import org.citygml4j.ade.generator.codegen.xml.XMLGenerator;
 import org.citygml4j.ade.generator.config.GeneratorConfig;
@@ -17,7 +18,6 @@ import org.citygml4j.ade.generator.model.*;
 import org.citygml4j.ade.generator.report.Report;
 import org.citygml4j.ade.generator.resolve.XMLObjectsSupertypeResolver;
 import org.citygml4j.ade.generator.xsd.XSDFrontEnd;
-import org.citygml4j.xml.CityGMLContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -221,17 +221,12 @@ public class ADEGenerator {
             attributes.put(Attributes.Name.IMPLEMENTATION_VERSION, model.version().replaceAll("\\R", " "));
         }
 
-        String cityGML4jVersion = cityGML4jVersion();
+        String cityGML4jVersion = Versions.cityGML4j();
         if (cityGML4jVersion != null) {
             attributes.putValue("Citygml4j-Version", cityGML4jVersion);
         }
 
         return manifest;
-    }
-
-    // null if citygml4j is not run from its JAR
-    private static String cityGML4jVersion() {
-        return CityGMLContext.class.getPackage().getImplementationVersion();
     }
 
     /**
@@ -263,7 +258,7 @@ public class ADEGenerator {
     }
 
     private Module generate(Report report, ReportLogger reportLogger) throws Exception {
-        logger.info("Using citygml4j version {}.", Objects.requireNonNullElse(cityGML4jVersion(),
+        logger.info("Using citygml4j version {}.", Objects.requireNonNullElse(Versions.cityGML4j(),
                 "(development build)"));
         ClassLoader classLoader = ADEGenerator.class.getClassLoader();
         if (config.configFile() != null) {
